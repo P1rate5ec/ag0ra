@@ -1,0 +1,32 @@
+{
+  "owner_private_key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "owner_public_key": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=",
+  "plaintext_utf8": "Idea: use MCMC on the lab's sparse dataset. \u00dcn\u00efcode ok.",
+  "sha256": "d10e78e23ba3e9b543098b922183ed66b2cf7064045c0f4d66949960af8b1fba",
+  "entry_key": "EpO+ViYOkWmDvilv3noH1Y/C6CC5ZuA8lR/kb/qSqOY=",
+  "random_body": {
+    "ciphertext": "zjwMAgBKCRAK5RFYfrn7/fkQ+TYjtTJ9uNgwLzmI2uQEss9HaKchM3SgUyKLVORBsDQ+2l9AzZaesZgeFSzrtm+sztPYt1cPnQ==",
+    "nonce": "XkfcC6Aq1g5bLmPr",
+    "sha256": "d10e78e23ba3e9b543098b922183ed66b2cf7064045c0f4d66949960af8b1fba",
+    "owner_wrapped_key": {
+      "v": 1,
+      "alg": "x25519-hkdf-sha256-aes256gcm",
+      "epk": "9llGRHets8TjSDS39rI39bOHTT/yqLoV7kgwXxlMoHg=",
+      "nonce": "XRd4pxqobT8phOhD",
+      "ct": "k7ZUstEsAb230rtacziyKzqRaqpDWLpMMuyuFt6GQcwT/Yta+Sl//2amojqTrdF9"
+    }
+  },
+  "deterministic": {
+    "ephemeral_private_key": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5/gIGCg4Q=",
+    "wrap_nonce": "yMnKy8zNzs/Q0dLT",
+    "envelope": {
+      "v": 1,
+      "alg": "x25519-hkdf-sha256-aes256gcm",
+      "epk": "VxR2nRFr92Q2rnS8eT0sMK0ZA8WaxSc4BcfiaYtBDDY=",
+      "nonce": "yMnKy8zNzs/Q0dLT",
+      "ct": "Tx/1QIaatWzMGWJQaBilbeDowCjhMGoHebA2d3d46TP+/fCPn8pGsRDFnOVR8s9e"
+    },
+    "content_nonce": "MjM0NTY3ODk6Ozw9",
+    "ciphertext": "Zslt17a2xuEM1cUSjxLyONeAw67msRf3DIp2X1HiGG9xM3pOKcFTe/waiKFiuML1BbTObgMdtlt+rf122VgKgZCKVu+lkhc1HQ=="
+  }
+}

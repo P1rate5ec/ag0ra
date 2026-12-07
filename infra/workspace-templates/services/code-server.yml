@@ -1,0 +1,6 @@
+# Code: code-server (MIT). Image tag UNVERIFIED.
+code-server:
+  image: codercom/code-server:4
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/code-server.env
+  volumes: ["/srv/workspace/code:/home/coder/project"]

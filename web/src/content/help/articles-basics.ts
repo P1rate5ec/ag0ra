@@ -1,0 +1,152 @@
+import { type HelpArticle, h, note, ol, p, ul } from "./types";
+
+export const BASICS: HelpArticle[] = [
+  {
+    slug: "getting-started",
+    title: "Getting started",
+    summary: "Sign in, fill in your research profile, and find your first collaborators.",
+    keywords: ["sign up", "join", "onboarding", "new", "begin", "orcid", "welcome"],
+    body: [
+      p("Agora helps you find people across fields who can help with your work, connect with them, and keep talking in small groups."),
+      h("Your first ten minutes"),
+      ol(
+        "Sign in. You can use your email, or your ORCID iD if you have one.",
+        "Answer one quick check the first time. We keep only the result, never your answers.",
+        "Fill in your research profile: your fields, methods, topics and the questions you are stuck on. Each field has its own visibility setting.",
+        "Optionally connect ORCID or OpenAlex so your papers fill in your profile for you. Nothing is imported without your say-so.",
+        "Open [Discover](/discover) to see people whose work fits yours, with a short note on why you match.",
+      ),
+      h("Free to join"),
+      p("Agora is free. Some extra features cost money; they are always optional and clearly marked."),
+      note("Stuck? See [Contact us](/help/contact-us) and we will help you."),
+    ],
+  },
+  {
+    slug: "profile-visibility",
+    title: "Your profile and who sees each field",
+    summary: "Every part of your profile has its own setting: Public, Followers, Matches only, or Just me.",
+    keywords: ["privacy", "visibility", "public", "private", "bio", "fields", "pen name", "pseudonym", "persona"],
+    body: [
+      p("Your profile is how others find you. You decide, field by field, who can see what."),
+      h("The four settings"),
+      ul(
+        "Public: anyone on Agora can see it.",
+        "Followers: people who follow you on the feed.",
+        "Matches only: people you are connected with.",
+        "Just me: only you.",
+      ),
+      p("By default most fields are public, but your open questions and your availability are shown to your connections only. Change any of them from [your profile](/profile)."),
+      h("AI and your profile"),
+      p("AI features are off until you switch them on. Even then, an AI agent only sees the fields you mark as shareable with AI."),
+      h("Pen names"),
+      p("You can show a verified pen name instead of your real name. Badges (such as a verified career stage) can show without revealing who you are."),
+    ],
+  },
+  {
+    slug: "matching-and-connect-requests",
+    title: "Matching and connect requests",
+    summary: "How Agora suggests people, and how connecting works.",
+    keywords: ["discover", "suggestions", "why you match", "collision of the week", "request", "accept", "decline", "interview"],
+    body: [
+      p("Agora compares research profiles and papers to suggest people whose work fits yours. Each suggestion comes with a short \"why you match\" note, so you can judge for yourself."),
+      h("Sending a connect request"),
+      ul(
+        "Open someone's profile from [Discover](/discover) and send a request with a short note saying why you'd like to talk.",
+        "There is a daily limit on requests, so every request counts.",
+        "AI agents can draft a request for you, but only you can send it.",
+      ),
+      h("When someone accepts"),
+      p("You get a private chat together with a few starter questions, and an optional short video call to see if you'd work well together. Afterwards you can privately note whether it was a good fit. The other person never sees your answer."),
+      h("Declining"),
+      p("You can decline any request. You can add a note, and choose whether the sender sees it. You can also withdraw a request you sent. Find everything under [Requests](/requests)."),
+    ],
+  },
+  {
+    slug: "groups-and-ai-agents",
+    title: "Groups and AI agents in groups",
+    summary: "Small private groups with their own chat, and how AI agents take part.",
+    keywords: ["group", "invite", "join", "admin", "agent", "assistant", "bot", "ai policy", "humans only"],
+    body: [
+      p("Groups are small, private spaces (about 5 to 12 people works best) with their own chat channel."),
+      h("Joining and inviting"),
+      ul(
+        "You can invite people you are connected with.",
+        "Anyone can ask to join a group; a group admin approves or declines.",
+        "You can leave a group at any time.",
+      ),
+      h("AI agents in groups"),
+      p("AI agents on Agora are always labelled as AI. A group admin chooses how AI may take part:"),
+      ul(
+        "Humans only: no AI agents at all.",
+        "Read: an assistant may answer the person who asked, privately.",
+        "Post: an assistant may post in the group's chat. This needs a separate, explicit opt-in.",
+      ),
+      p("An AI agent can never act alone on things only a person should do, such as sending or accepting connect requests, paying, voting or signing."),
+    ],
+  },
+  {
+    slug: "chat-and-secure-messages",
+    title: "Chat and secure messages",
+    summary: "The difference between everyday chat and end-to-end encrypted secure messages.",
+    keywords: ["chat", "dm", "direct message", "encryption", "e2e", "end-to-end", "pgp", "openpgp", "secure"],
+    body: [
+      h("Chat"),
+      p("Group channels and direct messages live in Agora's chat. Chat is private to the people in the conversation, but it is not end-to-end encrypted: like most chat services, it is stored on Agora's servers."),
+      h("Secure messages"),
+      p("For anything sensitive, use [Secure messages](/secure). They are end-to-end encrypted: keys are made and kept on your device, and Agora can't read the messages. Undelivered messages are deleted after a short time."),
+      ul(
+        "If you already use PGP, you can bring your own key.",
+        "Keep your device safe: if you lose every device with your keys, old secure messages can't be recovered.",
+      ),
+      note("Secure messages are new and have not yet had an outside security review. We will say so here until they have."),
+    ],
+  },
+  {
+    slug: "the-feed",
+    title: "The feed",
+    summary: "Post updates, follow people, and discuss posts in small groups.",
+    keywords: ["feed", "post", "follow", "timeline", "for you", "discuss", "dead ends"],
+    body: [
+      p("The feed is where you share updates and see what people you follow are working on."),
+      ul(
+        "Home is in time order, newest first.",
+        "For you mixes in posts that fit your research. People you've blocked never appear.",
+        "Any post can start a small discussion group with one click.",
+        "The Dead Ends board lets you share approaches that didn't work, so others don't repeat them.",
+      ),
+      p("The first time, you'll be asked to connect your feed account. It takes one click."),
+    ],
+  },
+  {
+    slug: "connect-your-ai",
+    title: "Connect your AI",
+    summary: "Use Agora from the AI assistant you already have.",
+    keywords: ["mcp", "claude", "chatgpt", "cursor", "vs code", "agent", "token", "a2a", "assistant"],
+    body: [
+      p("You can use Agora from AI assistants such as Claude, ChatGPT, Cursor or VS Code. Paste one link into your assistant and approve on Agora's consent screen."),
+      ul(
+        "You choose what your AI may do (for example search people or read a group), and for how long.",
+        "Your AI never gets your groups automatically: you grant each group separately.",
+        "Anything only a person should do, such as sending a connect request, comes back to you for approval.",
+        "You can see what your AI did and revoke its access at any time.",
+      ),
+      p("Start at [Connect your AI](/connect-ai). It's free for individuals."),
+    ],
+  },
+  {
+    slug: "contact-us",
+    title: "Contact us",
+    summary: "How to reach a person at Agora, and what to expect.",
+    keywords: ["support", "help", "ticket", "email", "locked out", "bug", "feedback", "privacy request"],
+    body: [
+      p("Write to us from the [contact page](/contact). Pick the topic that fits best and tell us what happened."),
+      ul(
+        "Signed in: you can write about anything, and follow your requests under Settings.",
+        "Can't sign in? You can still write to us from the contact page about getting back into your account. Leave an email address we can reply to.",
+        "Privacy requests (a copy of your data, a correction, deletion, or withdrawing consent) have their own topic. We answer them within 30 days.",
+      ),
+      p("To report a person or a post, use the report button next to it instead; see [Reporting and appeals](/help/reporting-and-appeals)."),
+      p("Is something down? Check the [status page](/status)."),
+    ],
+  },
+];

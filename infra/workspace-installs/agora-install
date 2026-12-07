@@ -1,0 +1,354 @@
+#!/usr/bin/env bash
+# agora-install: opt-in, idempotent, auditable installer for Agora workspace bundles.
+#
+#   agora-install list [bundles|tools] [--field F] [--tier T]   what is available
+#   agora-install show <bundle|tool>                              details, licence, how it installs
+#   agora-install plan  <bundle|tool|recommended>... [options]    what WOULD happen (no changes, no root needed)
+#   agora-install apply <bundle|tool|recommended>... [options]    do it (root)
+#   agora-install status | verify | update | audit [N] | doctor
+#   agora-install wall-e [status|on|off --reason "..."]
+#   agora-install licence-server <tool> <port@host> --env VAR --admin-allows "<provider>, <country>"
+#   agora-install restrict </opt/path> <unix-group>               group-licensed binaries: that group only
+#   agora-install install-self                                    copy this tool to /usr/local (root)
+#
+# Options: --tiers open,source-available,free,paid,restricted (default: open)   --with-optional
+#          --allow-unpinned (trust downloads without a published checksum on first use)   --dry-run   --yes
+#          --no-privacy-defaults   --force-hardware (ignore GPU/KVM detection)
+#          --field F (list: one field; default: the workspace's fields from /etc/agora/workspace.json)   --all
+#
+# Promises: open source first (other licences only when you allow them or name the tool); never accepts a licence
+# or signs in for you; every change is printed, logged to /var/log/agora-install/audit.jsonl and repeatable;
+# re-running is safe (installed tools are skipped); nothing is sent to Agora.
+set -Eeuo pipefail
+umask 022
+AI_VERSION=0.1.0
+SELF_DIR=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+CATALOG=${AGORA_INSTALL_CATALOG:-}
+[ -n "$CATALOG" ] || { [ -f "$SELF_DIR/catalog.json" ] && CATALOG=$SELF_DIR/catalog.json || CATALOG=/usr/local/share/agora-install/catalog.json; }
+LIB=$SELF_DIR/lib/methods.sh; [ -f "$LIB" ] || LIB=/usr/local/lib/agora-install/methods.sh
+ROOT=${AGORA_INSTALL_ROOT:-}                       # test prefix for state, logs and policy files
+STATE_DIR=$ROOT/var/lib/agora-install
+LOG_DIR=$ROOT/var/log/agora-install
+AGORA_ETC=$ROOT/etc/agora
+PROFILE_DIR=${AGORA_PROFILE_DIR:-$ROOT/etc/profile.d}
+FAKE=${AGORA_INSTALL_FAKE:-0}                      # tests: record actions instead of running them
+PINS=$STATE_DIR/pins.json
+INSTALLED=$STATE_DIR/installed.json
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)-$$
+TIERS=open DRY_RUN=0 YES=0 WITH_OPTIONAL=0 ALLOW_UNPINNED=0 PRIVACY=1 FORCE_HW=0 FIELD="" TIER_FILTER="" REASON=""
+LIST_ALL=0 LICENCE_ENV="" ADMIN_ALLOWS=""
+AUDIT=/dev/null RUN_LOG=/dev/null
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'agora-install: %s\n' "$*" >&2; exit "${2:-2}"; }
+command -v jq >/dev/null || die "needs jq (sudo apt-get install -y jq)"
+[ -f "$CATALOG" ] || die "catalogue not found at $CATALOG"
+# shellcheck source-path=SCRIPTDIR source=lib/methods.sh
+. "$LIB"
+# shellcheck source-path=SCRIPTDIR source=lib/licence.sh
+. "$(dirname "$LIB")/licence.sh"
+
+audit() {  # event key=value...  (one JSON object per line; values are passed as data, never as code)
+  local ev=$1 i=0 kv; shift
+  local args=(--arg ts "$(date -u +%FT%TZ)" --arg run "$RUN_ID" --arg actor "${SUDO_USER:-${USER:-root}}" --arg event "$ev")
+  # shellcheck disable=SC2016
+  local filt='{ts:$ts,run:$run,actor:$actor,event:$event}'
+  for kv in "$@"; do args+=(--arg "k$i" "${kv%%=*}" --arg "v$i" "${kv#*=}"); filt+=" + {(\$k$i): \$v$i}"; i=$((i + 1)); done
+  jq -nc "${args[@]}" "$filt" >> "$AUDIT"
+}
+
+run() {  # tool argv... : print, log, execute (or only print in --dry-run)
+  local id=$1 q rc=0 t0=$SECONDS; shift
+  q=$(printf '%q ' "$@"); say "  + ${q% }"
+  [ "$DRY_RUN" = 1 ] && return 0
+  "$@" >> "$RUN_LOG" 2>&1 || rc=$?
+  audit cmd tool="$id" argv="${q% }" rc="$rc" secs="$((SECONDS - t0))"
+  return "$rc"
+}
+
+t() { jq -r --arg id "$1" ".tools[\$id]$2 // empty" "$CATALOG"; }
+is_tool() { jq -e --arg id "$1" '.tools[$id]' "$CATALOG" >/dev/null; }
+is_bundle() { jq -e --arg id "$1" '.bundles[$id]' "$CATALOG" >/dev/null; }
+
+# ---- hardware and workspace facts ------------------------------------------------------------------------------
+detect_gpu() {
+  [ -n "${AGORA_FAKE_GPU:-}" ] && { [ "$AGORA_FAKE_GPU" = none ] || echo "$AGORA_FAKE_GPU"; return 0; }
+  local d c v
+  for d in /sys/bus/pci/devices/*; do
+    [ -r "$d/class" ] || continue; c=$(cat "$d/class"); v=$(cat "$d/vendor")
+    case "$c" in 0x0300*|0x0302*|0x0380*) ;; *) continue ;; esac
+    case "$v" in 0x10de) echo nvidia ;; 0x1002) echo amd ;; esac
+  done | sort -u | head -1
+}
+has_kvm() { [ -n "${AGORA_FAKE_KVM:-}" ] && { [ "$AGORA_FAKE_KVM" = 1 ]; return; }; [ -c /dev/kvm ]; }
+workspace_kind() {  # rented (through Agora) | own (group's own server) | standalone
+  if [ -f "$AGORA_ETC/own-server.json" ]; then echo own; elif [ -f "$AGORA_ETC/workspace.json" ]; then echo rented; else echo standalone; fi
+}
+workspace_fields() {  # fields the group picked for this workspace (comma list), empty when unknown
+  local f=$AGORA_ETC/workspace.json
+  if [ -f "$f" ]; then jq -r '(.fields // []) | join(",")' "$f" 2>/dev/null || true; fi
+}
+wall_e_mode() {  # on | off | offered
+  local f=$AGORA_ETC/agent-policy.json
+  if [ -f "$f" ]; then jq -r '.wall_e' "$f"; elif [ "$(workspace_kind)" = rented ]; then echo on; else echo offered; fi
+}
+
+# ---- resolving what to install ---------------------------------------------------------------------------------
+declare -A EXPLICIT=() SEEN=() WHY=()
+ORDER=()
+add_tool() {  # id why : dependencies first, each tool once
+  local id=$1 dep; [ -n "${SEEN[$id]:-}" ] && return 0; SEEN[$id]=1
+  while read -r dep; do [ -n "$dep" ] && add_tool "$dep" "needed by $id"; done < <(rl "$id" .needs)
+  ORDER+=("$id"); WHY[$id]=$2
+}
+resolve() {
+  local a b id req
+  for a in "$@"; do
+    if [ "$a" = recommended ]; then
+      while read -r b; do resolve "$b"; done < <(jq -r '.recommended[]' "$CATALOG")
+    elif is_bundle "$a"; then
+      req=$(jq -r --arg b "$a" '.bundles[$b].requires // {} | to_entries | map("\(.key)=\(.value)") | join(",")' "$CATALOG")
+      if [ "$FORCE_HW" = 0 ] && ! hw_ok "$req"; then say "skip bundle $a: needs $req (not found on this machine; --force-hardware to override)"; continue; fi
+      while read -r id; do add_tool "$id" "bundle $a"; done < <(jq -r --arg b "$a" '.bundles[$b].tools[]' "$CATALOG")
+      if [ "$WITH_OPTIONAL" = 0 ] && [ "$(jq -r --arg b "$a" '.bundles[$b].tools | length' "$CATALOG")" = 0 ]; then
+        say "bundle $a: every tool is optional. Name the ones you want, or add --with-optional. Choices:"
+        say "  $(jq -r --arg b "$a" '.bundles[$b].optional | join(" ")' "$CATALOG" | fold -s -w 100 | sed '2,$s/^/  /')"
+      fi
+      if [ "$WITH_OPTIONAL" = 1 ]; then while read -r id; do add_tool "$id" "bundle $a (optional)"; done < <(jq -r --arg b "$a" '.bundles[$b].optional // [] | .[]' "$CATALOG"); fi
+    elif is_tool "$a"; then EXPLICIT[$a]=1; add_tool "$a" "named"
+    else die "unknown bundle or tool: $a (try: agora-install list)"; fi
+  done
+}
+hw_ok() {
+  case ",$1," in *,gpu=nvidia,*) [ "$(detect_gpu)" = nvidia ] || return 1 ;; esac
+  case ",$1," in *,gpu=any,*) [ -n "$(detect_gpu)" ] || return 1 ;; esac
+  case ",$1," in *,kvm=true,*) has_kvm || return 1 ;; esac
+  return 0
+}
+
+unpinned() {  # prints why a recipe is not pinned, or nothing
+  local id=$1 m p; m=$(r "$id" .method)
+  case "$m" in
+    binary|script) [ -n "$(r "$id" .sha256)" ] || echo "no published checksum" ;;
+    apt-repo) [ -n "$(r "$id" .repo.fingerprint)" ] || echo "signing key fingerprint not published" ;;
+    npm) while read -r p; do npm_split "$p"; [ -n "$V" ] || { echo "npm package $p has no version"; break; }; done < <(rl "$id" .packages) ;;
+    uv-tool|uv-pip) while read -r p; do [[ $p == *==* ]] || { echo "Python package $p has no exact version"; break; }; done < <(rl "$id" .packages) ;;
+  esac
+}
+
+decide() {  # id -> "action<TAB>reason"; actions: install done guided skip
+  local id=$1 tier m gpu why
+  tier=$(t "$id" .tier); m=$(r "$id" .method); gpu=$(t "$id" .gpu)
+  if is_installed "$id"; then printf 'done\talready installed\n'; return; fi
+  if [ "$m" = guided ]; then printf '%s\t%s\n' "$([ "$(r "$id" .link_out)" = true ] && echo link || echo guided)" "$(r "$id" .reason)"; return; fi
+  if [[ ",$TIERS," != *",$tier,"* ]]; then
+    if [ "$tier" = restricted ] || [ -z "${EXPLICIT[$id]:-}" ]; then
+      printf 'skip\t%s licence: add %s to --tiers%s\n' "$tier" "$tier" "$([ "$tier" = restricted ] || echo ' or name the tool')"; return
+    fi
+  fi
+  if [ "$gpu" = required ] && [ "$FORCE_HW" = 0 ] && [ -z "$(detect_gpu)" ]; then printf 'skip\tneeds a GPU\n'; return; fi
+  why=$(unpinned "$id")
+  if [ -n "$why" ] && [ "$ALLOW_UNPINNED" = 0 ]; then printf 'skip\t%s: re-run with --allow-unpinned to trust it on first use\n' "$why"; return; fi
+  printf 'install\t%s%s\n' "$m" "${why:+ (unpinned: $why; first download will be recorded)}"
+}
+
+print_plan() {
+  local id a reason disk=0 n=0 walle=0
+  say "Workspace: $(workspace_kind)   GPU: $(g=$(detect_gpu); echo "${g:-none}")   KVM: $(has_kvm && echo yes || echo no)   tiers allowed: $TIERS"
+  printf '%-8s %-30s %-17s %-28s %s\n' ACTION TOOL TIER WHY DETAILS
+  PLAN_INSTALL=()
+  for id in "${ORDER[@]}"; do
+    IFS=$'\t' read -r a reason < <(decide "$id")
+    printf '%-8s %-30s %-17s %-28s %s\n' "$a" "$id" "$(t "$id" .tier)" "${WHY[$id]}" "$reason"
+    if [ "$a" = install ]; then PLAN_INSTALL+=("$id"); n=$((n + 1)); disk=$(jq -n "$disk + $(t "$id" .disk_gb)")
+      [ "$(t "$id" .wall_e)" = true ] && walle=1; fi
+    if [ "$a" = guided ] || [ "$a" = link ]; then GUIDED+=("$id"); fi
+  done
+  say "Will install $n tool(s), about $(printf '%.1f' "$disk") GB."
+  for id in "${PLAN_INSTALL[@]}"; do
+    reason=$(t "$id" .privacy_warning); [ -n "$reason" ] && say "privacy ($id): $reason"
+  done
+  if [ "$walle" = 1 ]; then
+    case "$(wall_e_mode)" in
+      on) say "wall-e: ON for this workspace. wall-e is not packaged yet, so agents will run without it until it is (logged).";;
+      off) say "wall-e: switched OFF by a group admin (see: agora-install wall-e status).";;
+      *) say "wall-e: offered, not on (not a workspace rented through Agora). Turn on with: agora-install wall-e on";;
+    esac
+  fi
+}
+
+show_guides() {
+  local id; for id in "${GUIDED[@]}"; do
+    if [ "$(r "$id" .link_out)" = true ]; then say "--- $id: not available on Linux, so nothing is installed here"
+    else say "--- $id: do this yourself (agora-install never accepts a licence or signs in for you)"; fi
+    say "    $(r "$id" .guide | fold -s -w 110 | sed '2,$s/^/    /')"; say "    source: $(t "$id" .source)"
+  done
+}
+
+# ---- commands --------------------------------------------------------------------------------------------------
+setup_state() {
+  if [ "$DRY_RUN" = 1 ]; then return 0; fi
+  [ "$FAKE" = 1 ] || [ "$(id -u)" = 0 ] || die "apply needs root (sudo agora-install ...); 'plan' works without root" 3
+  install -d -m 0755 "$STATE_DIR" "$LOG_DIR" "$AGORA_ETC"
+  AUDIT=$LOG_DIR/audit.jsonl; RUN_LOG=$LOG_DIR/run-$RUN_ID.log; touch "$AUDIT" "$RUN_LOG"; chmod 0640 "$AUDIT" "$RUN_LOG"
+  [ -f "$PINS" ] || echo '{}' > "$PINS"; [ -f "$INSTALLED" ] || echo '{}' > "$INSTALLED"
+  exec 9> "$STATE_DIR/lock"; flock -n 9 || die "another agora-install is running" 3
+}
+
+write_profile() {  # name content : /etc/profile.d/agora-<name>.sh, only when it changes
+  local f=$PROFILE_DIR/agora-$1.sh
+  [ "$(cat "$f" 2>/dev/null)" = "$2" ] && return 0
+  # shellcheck disable=SC2016
+  run profile bash -c 'install -d -m 0755 "$(dirname "$1")" && printf "%s\n" "$2" > "$1"' _ "$f" "$2"
+}
+
+privacy_defaults() {
+  [ "$PRIVACY" = 1 ] || { audit privacy_defaults state=skipped; return 0; }
+  write_profile privacy "$(jq -r '"# Telemetry off by default (Agora privacy defaults). Remove a line to opt back in.", (.privacy_env | to_entries[] | "export \(.key)=\(.value|@sh)")' "$CATALOG")"
+}
+
+record() {  # id
+  [ "$DRY_RUN" = 1 ] && return 0
+  jq --arg id "$1" --arg v "$(t "$1" .version)" --arg m "$(r "$1" .method)" --arg at "$(date -u +%FT%TZ)" \
+     --arg by "${SUDO_USER:-${USER:-root}}" --arg run "$RUN_ID" \
+     '.[$id] = {version:$v, method:$m, at:$at, by:$by, run:$run}' "$INSTALLED" > "$INSTALLED.tmp" && mv "$INSTALLED.tmp" "$INSTALLED"
+}
+
+cmd_apply() {
+  [ $# -gt 0 ] || die "name at least one bundle or tool (or 'recommended')"
+  resolve "$@"; GUIDED=(); print_plan
+  [ "${#PLAN_INSTALL[@]}" -gt 0 ] || { show_guides; say "Nothing to install."; return 0; }
+  if [ "$DRY_RUN" = 0 ] && [ "$YES" = 0 ]; then
+    [ -t 0 ] || die "not a terminal: pass --yes to confirm"
+    read -r -p "Proceed? [y/N] " ans; [[ $ans == [yY]* ]] || die "cancelled" 1
+  fi
+  setup_state
+  audit run_start version="$AI_VERSION" catalog="$(jq -r .generated_from "$CATALOG")" args="$*" tiers="$TIERS" kind="$(workspace_kind)" wall_e="$(wall_e_mode)"
+  privacy_defaults
+  local id failed=()
+  for id in "${PLAN_INSTALL[@]}"; do case "$(r "$id" .method)/$(r "$id" .format)" in apt/*|binary/deb) [ "$FAKE" = 1 ] || apt_update_once ;; esac; done
+  for id in "${PLAN_INSTALL[@]}"; do
+    say "==> $id ($(r "$id" .method))"
+    if ( set -Eeuo pipefail; install_tool "$id" ) && { [ "$DRY_RUN" = 1 ] || is_installed "$id"; }; then
+      record "$id"; audit installed tool="$id" version="$(t "$id" .version)"
+    else
+      failed+=("$id"); audit failed tool="$id"; say "  ! $id failed; see $RUN_LOG"
+    fi
+  done
+  show_guides
+  audit run_end failed="${failed[*]:-}"
+  if [ "${#failed[@]}" -gt 0 ]; then say "Failed: ${failed[*]}"; return 1; fi
+  say "Done. Log: $AUDIT"
+}
+
+cmd_list() {
+  local what=${1:-bundles} fields=$FIELD
+  # A workspace sees its own fields (plus general, AI and runtime bundles) unless --field or --all says otherwise.
+  if [ -z "$fields" ] && [ "$LIST_ALL" = 0 ]; then fields=$(workspace_fields); [ -n "$fields" ] && say "Showing fields: $fields (use --all for everything)"; fi
+  if [ "$what" = bundles ]; then
+    say "Recommended: $(jq -r '.recommended | join(", ")' "$CATALOG")"
+    jq -r --arg f "$fields" --argjson base "$([ -n "$FIELD" ] && echo '[]' || echo '["general","ai","data","writing"]')" '($f | split(",")) as $want | .bundles[]
+        | select($f == "" or ([.fields[] | IN(($want + $base)[])] | any))
+        | [.id, (.tools|length|tostring), (.optional|length|tostring), .field, ((.requires // {}) | to_entries | map("\(.key)=\(.value)") | join(",")), .label] | @tsv' "$CATALOG" |
+      while IFS=$'\t' read -r i n o f q l; do printf '%-22s %3s tools +%-3s optional  %-14s %-10s %s\n' "$i" "$n" "$o" "$f" "$q" "$l"; done
+  else
+    jq -r --arg f "$fields" --arg t "$TIER_FILTER" '($f | split(",")) as $want | .tools[] | select(($f == "" or ([.fields[] | IN(($want + ["general"])[])] | any)) and ($t == "" or .tier == $t)) | [.id, .tier, .recipe.method, .what] | @tsv' "$CATALOG" |
+      while IFS=$'\t' read -r i tr m w; do printf '%-30s %-17s %-8s %s\n' "$i" "$tr" "$m" "${w:0:80}"; done
+  fi
+}
+
+cmd_show() {
+  local id=${1:?name a bundle or tool}
+  if is_bundle "$id"; then jq --arg id "$id" '.bundles[$id]' "$CATALOG"; return; fi
+  is_tool "$id" || die "unknown: $id"
+  jq -r --arg id "$id" '.tools[$id] | "\(.name) (\(.id))\n\(.what)\nTier: \(.tier)   Licence: \(.licence)\n\(.licence_notes)\nVersion: \(.version)\nInstall: \(.recipe.method)\(if .recipe.reviewed then " (reviewed recipe)" else "" end)\nSecurity: \(.security_notes)\nTelemetry: \(.telemetry)\nOpen alternatives: \(.oss_alternatives|join(", "))\nSource: \(.source)   Checked against an official page: \(.verified)"' "$CATALOG"
+}
+
+cmd_status() {
+  local id; [ -f "$INSTALLED" ] || { say "Nothing installed by agora-install yet."; return 0; }
+  for id in $(jq -r 'keys[]' "$INSTALLED"); do
+    if is_tool "$id" && is_installed "$id"; then printf 'ok       %s\n' "$id"; else printf 'changed  %s (missing, or the catalogue now pins another version: run agora-install update)\n' "$id"; fi
+  done
+}
+
+cmd_verify() {
+  local bad=0 line addr st
+  st=$(cmd_status); say "$st"; grep -q '^changed' <<<"$st" && bad=1
+  [ -f "$PROFILE_DIR/agora-privacy.sh" ] || { say "privacy defaults file missing"; bad=1; }
+  say "wall-e: $(wall_e_mode) (workspace: $(workspace_kind))"
+  if command -v ss >/dev/null; then
+    while read -r line; do addr=$(awk '{print $4}' <<<"$line")
+      case "$addr" in 0.0.0.0:22|\[::\]:22|*:22) ;; 0.0.0.0:*|\[::\]:*|\*:*) say "PUBLIC listener: $line"; bad=1 ;; esac
+    done < <(ss -Htln 2>/dev/null)
+  fi
+  if [ "$bad" = 0 ]; then say "verify: all good"; else say "verify: problems found (above)"; return 1; fi
+}
+
+cmd_update() {
+  local ids; ids=$(jq -r 'keys[]' "$INSTALLED" 2>/dev/null || true)
+  [ -n "$ids" ] || { say "Nothing to update."; return 0; }
+  local id todo=()
+  for id in $ids; do is_tool "$id" && ! is_installed "$id" && { todo+=("$id"); EXPLICIT[$id]=1; }; done
+  [ "${#todo[@]}" -gt 0 ] || { say "Everything matches the catalogue."; return 0; }
+  cmd_apply "${todo[@]}"
+}
+
+cmd_wall_e() {
+  local sub=${1:-status} kind; kind=$(workspace_kind)
+  case "$sub" in
+    status) say "wall-e: $(wall_e_mode) (workspace: $kind)"; [ -f "$AGORA_ETC/agent-policy.json" ] && jq . "$AGORA_ETC/agent-policy.json"; return 0 ;;
+    on|off) [ "$sub" = off ] && [ "$kind" = rented ] && [ -z "$REASON" ] && die "switching wall-e off on a rented workspace needs --reason \"...\" (it is logged)"
+            setup_state
+            jq -n --arg m "$sub" --arg by "${SUDO_USER:-${USER:-root}}" --arg at "$(date -u +%FT%TZ)" --arg why "$REASON" --arg k "$kind" \
+               '{wall_e:$m, set_by:$by, set_at:$at, reason:$why, workspace:$k}' > "$AGORA_ETC/agent-policy.json"
+            audit wall_e mode="$sub" reason="$REASON" workspace="$kind"; say "wall-e is now $sub (logged)." ;;
+    *) die "wall-e status|on|off" ;;
+  esac
+}
+
+cmd_doctor() {
+  say "agora-install $AI_VERSION, catalogue $(jq -r '.generated_from[0:12]' "$CATALOG") ($(jq '.tools|length' "$CATALOG") tools, $(jq '.bundles|length' "$CATALOG") bundles)"
+  say "OS: $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")   arch: $(uname -m)   root: $([ "$(id -u)" = 0 ] && echo yes || echo no)"
+  say "workspace: $(workspace_kind)   wall-e: $(wall_e_mode)"
+  say "GPU: $(g=$(detect_gpu); echo "${g:-none}")   KVM: $(has_kvm && echo yes || echo 'no (VM bundles hidden)')"
+  say "free disk on /opt: $(df -h --output=avail /opt 2>/dev/null | tail -1 | tr -d ' ')"
+  say "unprivileged user namespaces (bubblewrap sandboxes): $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null | sed 's/1/restricted by AppArmor/;s/0/allowed/')"
+  local c; for c in docker uv pixi node npm curl gpg; do printf '  %-6s %s\n' "$c" "$(command -v "$c" || echo missing)"; done
+}
+
+cmd_audit() { [ -f "$LOG_DIR/audit.jsonl" ] || { say "no audit log yet"; return 0; }
+  tail -n "${1:-40}" "$LOG_DIR/audit.jsonl" | jq -r '"\(.ts) \(.actor) \(.event) \(.tool // "") \(.argv // .version // .mode // "")"'; }
+
+cmd_install_self() {
+  [ "$(id -u)" = 0 ] || die "needs root" 3
+  install -D -m 0755 "$SELF_DIR/agora-install" /usr/local/sbin/agora-install
+  install -D -m 0644 "$SELF_DIR/lib/methods.sh" /usr/local/lib/agora-install/methods.sh
+  install -D -m 0644 "$SELF_DIR/lib/licence.sh" /usr/local/lib/agora-install/licence.sh
+  install -D -m 0644 "$CATALOG" /usr/local/share/agora-install/catalog.json
+  say "installed /usr/local/sbin/agora-install"
+}
+
+main() {
+  local cmd=${1:-help} args=(); [ $# -gt 0 ] && shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --tiers) TIERS=${2:?}; shift ;; --tiers=*) TIERS=${1#*=} ;;
+      --with-optional) WITH_OPTIONAL=1 ;; --allow-unpinned) ALLOW_UNPINNED=1 ;; --dry-run) DRY_RUN=1 ;;
+      --yes|-y) YES=1 ;; --no-privacy-defaults) PRIVACY=0 ;; --force-hardware) FORCE_HW=1 ;;
+      --field) FIELD=${2:?}; shift ;; --tier) TIER_FILTER=${2:?}; shift ;; --reason) REASON=${2:?}; shift ;;
+      --all) LIST_ALL=1 ;; --env) LICENCE_ENV=${2:?}; shift ;; --admin-allows) ADMIN_ALLOWS=${2:?}; shift ;;
+      --*) die "unknown option $1" ;; *) args+=("$1") ;;
+    esac; shift
+  done
+  case "$cmd" in
+    list) cmd_list "${args[@]}" ;; show) cmd_show "${args[@]}" ;;
+    plan) resolve "${args[@]}"; GUIDED=(); print_plan; show_guides ;;
+    apply) cmd_apply "${args[@]}" ;; status) cmd_status ;; verify) cmd_verify ;;
+    update) cmd_update ;; audit) cmd_audit "${args[@]}" ;; doctor) cmd_doctor ;;
+    wall-e) cmd_wall_e "${args[@]}" ;; install-self) cmd_install_self ;;
+    licence-server) cmd_licence_server "${args[@]}" ;; restrict) cmd_restrict "${args[@]}" ;;
+    version) say "$AI_VERSION" ;; help|-h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown command $cmd (try: agora-install help)" ;;
+  esac
+}
+main "$@"

@@ -1,0 +1,88 @@
+# Throwaway money-rail test stack (scripts/live_money.sh). NOT a deployment and moves NO real money:
+# Bitcoin Core in REGTEST (coins are created locally and are worthless), stripe-mock (Stripe's official API mock,
+# no account, no key), and BTCPay Server + NBXplorer on the same regtest node. Ports bound to 127.0.0.1 only
+# (58200-58299), all storage on tmpfs, `down -v` deletes everything. Never touches agora-live-local-*.
+name: agora-live-money
+
+services:
+  bitcoind:
+    image: lncm/bitcoind:v27.0
+    command:
+      - -regtest=1
+      - -server=1
+      - -txindex=1
+      - -fallbackfee=0.0002
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=agora
+      - -rpcpassword=regtest-only-not-a-secret
+      - -rpcport=18443
+      - -port=18444
+      - -listen=1
+      - -whitelist=0.0.0.0/0
+      - -printtoconsole=1
+    ports: ["127.0.0.1:${LIVE_MONEY_BTC_RPC_PORT:-58201}:18443"]
+    tmpfs: ["/data/.bitcoin:uid=1000,gid=1000"]
+    healthcheck:
+      test: ["CMD", "bitcoin-cli", "-regtest", "-rpcuser=agora", "-rpcpassword=regtest-only-not-a-secret",
+             "-rpcport=18443", "getblockchaininfo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  stripe-mock:
+    image: stripe/stripe-mock:latest
+    ports: ["127.0.0.1:${LIVE_MONEY_STRIPE_PORT:-58210}:12111"]
+
+  btcpay-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: btcpay
+      POSTGRES_PASSWORD: btcpay-test-only
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U btcpay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  nbxplorer:
+    image: nicolasdorier/nbxplorer:2.6.23
+    environment:
+      NBXPLORER_NETWORK: regtest
+      NBXPLORER_CHAINS: btc
+      NBXPLORER_BIND: 0.0.0.0:32838
+      NBXPLORER_NOAUTH: "1"
+      NBXPLORER_EXPOSERPC: "1"
+      NBXPLORER_BTCRPCURL: http://bitcoind:18443/
+      NBXPLORER_BTCRPCUSER: agora
+      NBXPLORER_BTCRPCPASSWORD: regtest-only-not-a-secret
+      NBXPLORER_BTCNODEENDPOINT: bitcoind:18444
+      NBXPLORER_POSTGRES: User ID=btcpay;Password=btcpay-test-only;Host=btcpay-db;Port=5432;Database=nbxplorer
+    tmpfs: [/datadir]
+    depends_on:
+      bitcoind: {condition: service_healthy}
+      btcpay-db: {condition: service_healthy}
+    profiles: [btcpay]
+
+  btcpay:
+    image: btcpayserver/btcpayserver:2.4.7
+    environment:
+      BTCPAY_NETWORK: regtest
+      BTCPAY_CHAINS: btc
+      BTCPAY_BIND: 0.0.0.0:49392
+      BTCPAY_ROOTPATH: /
+      BTCPAY_POSTGRES: User ID=btcpay;Password=btcpay-test-only;Host=btcpay-db;Port=5432;Database=btcpay
+      BTCPAY_BTCEXPLORERURL: http://nbxplorer:32838/
+      BTCPAY_DOCKERDEPLOYMENT: "false"
+      BTCPAY_DISABLE-REGISTRATION: "false"
+      BTCPAY_CHEATMODE: "true"
+      # BTCPay refuses private-network webhook targets (SSRF protection, kept ON); the one exception is the live
+      # test's receiver on the host's docker bridge address (see scripts/live_money.sh)
+      BTCPAY_SSRFEXCEPTIONS: host.docker.internal,${LIVE_MONEY_HOOK_BIND:-172.17.0.1}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    tmpfs: [/datadir, /root/.btcpayserver, /root/.nbxplorer]
+    ports: ["127.0.0.1:${LIVE_MONEY_BTCPAY_PORT:-58220}:49392"]
+    depends_on: [nbxplorer]
+    profiles: [btcpay]

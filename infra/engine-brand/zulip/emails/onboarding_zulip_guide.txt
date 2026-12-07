@@ -1,0 +1,28 @@
+{{ _("As you are getting started with Agora, we'd love to help you discover how it can work best for your needs. Check out this guide to key Agora features for organizations like yours!") }}
+
+{% if organization_type == "business" %}
+{{ _("View Agora guide for businesses") }}:
+{% elif organization_type == "opensource" %}
+{{ _("View Agora guide for open-source projects") }}:
+{% elif organization_type == "education" %}
+{{ _("View Agora guide for education") }}:
+{% elif organization_type == "research" %}
+{{ _("View Agora guide for research") }}:
+{% elif organization_type == "event" %}
+{{ _("View Agora guide for events and conferences") }}:
+{% elif organization_type == "nonprofit" %}
+{{ _("View Agora guide for non-profits") }}:
+{% elif organization_type == "community" %}
+{{ _("View Agora guide for communities") }}:
+{% endif %}
+<{{ zulip_guide_link }}>
+
+{% if corporate_enabled %}
+    {% trans %}Do you have questions or feedback to share? Contact us at {{ support_email }} — we'd love to help!{% endtrans %}
+{% else %}
+    {% trans %}If you have any questions, please contact this Agora server's administrators at {{ support_email }}.{% endtrans %}
+{% endif %}
+
+----
+{% trans %}Unsubscribe from welcome emails for {{ realm_name }}{% endtrans %}:
+{{ unsubscribe_link }}

@@ -1,0 +1,31 @@
+{% extends "zerver/emails/email_base_default.html" %}
+
+{% block illustration %}
+{% endblock %}
+
+{% block content %}
+<p>
+    {{ _("Here are some tips for keeping your Agora conversations organized with topics.") }}
+</p>
+
+<p>
+    {{ _("In Agora, <b>channels</b> determine who gets a message. <b>Topics</b> tell you what the message is about.")}} {{ _("Using topics, you can read Agora one conversation at a time. You'll see each message in context, no matter how many different discussions are going on.") }}
+</p>
+
+<p>
+    {{ _("To kick off a new conversation, just pick a channel and start a new topic. This way, the new conversation thread won't interrupt ongoing discussions. For a good topic name, think about finishing the sentence: “Hey, can we chat about…?”") }}
+</p>
+
+<p>
+    {% trans %}Don't stress about picking the perfect name for your topic. If anything is out of place, it's easy to <a href="{{ move_messages_link }}">move messages</a>, <a href="{{ rename_topics_link }}">rename topics</a>, or even <a href="{{ move_channels_link }}">move a topic to a different channel</a>.{% endtrans %}
+</p>
+
+<a class="button" href="{{ realm_url }}">{{ _("Go to Agora") }}</a>
+
+{% endblock %}
+
+{% block manage_preferences %}
+
+<p><a href="{{ unsubscribe_link }}">{% trans %}Unsubscribe from welcome emails for {{ realm_name }}{% endtrans %}</a></p>
+
+{% endblock %}

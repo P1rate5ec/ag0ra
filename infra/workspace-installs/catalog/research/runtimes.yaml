@@ -1,0 +1,2768 @@
+# Agora workspace install catalogue: runtimes, VMs, sandboxes, notebooks, editors, env managers,
+# data/stats, writing/publishing, collaboration and security tooling.
+# Researched 2026-12-06. Versions from Ubuntu noble Packages indexes, PyPI, npm, Docker Hub, ghcr.io.
+# verified:false = not confirmed against an official page in this pass. See runtimes-notes.md.
+tools:
+- id: docker-io
+  name: Docker Engine (Ubuntu docker.io)
+  what: Ubuntu-packaged Docker daemon and CLI, already present in the base workspace.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Moby is Apache-2.0. No Docker Desktop subscription issue on Linux servers.
+  install:
+    method: apt
+    spec: docker.io docker-compose-v2 docker-buildx
+    sha256: null
+    user: root
+    notes: noble release pocket shipped 24.0.7; noble-updates now carries 29.1.3, so a plain apt upgrade keeps it
+      current enough. Security updates arrive through Ubuntu (universe, so they need Ubuntu Pro/ESM for some CVEs
+      after standard support).
+  check: docker version --format '{{.Server.Version}}'
+  version: 29.1.3-0ubuntu3~24.04.2 (checked 2026-12-06, noble-updates Packages index)
+  gpu: optional
+  disk_gb: 0.4
+  network_telemetry: none (engine). Image pulls hit Docker Hub; anonymous pulls are rate limited.
+  security_notes: Membership of the docker group equals root on the host. Published ports bypass ufw (iptables DOCKER
+    chains); use the DOCKER-USER chain or bind to 127.0.0.1 behind Caddy.
+  wall_e: false
+  source: https://launchpad.net/ubuntu/+source/docker.io-app
+  verified: true
+- id: docker-ce
+  name: Docker Engine CE (Docker's apt repo)
+  what: Upstream Docker Engine with buildx and the compose plugin from download.docker.com.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: 'Engine/CLI/containerd are Apache-2.0. Same repo also ships docker-model-plugin, docker-sbx and
+    cagent: do not install those by default.'
+  install:
+    method: apt-repo
+    spec: docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+    repo:
+      key_url: https://download.docker.com/linux/ubuntu/gpg
+      fingerprint: 9DC8 5822 9FC7 DD38 854A  E2D8 8D81 803C 0EBF CD88
+      line: deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble
+        stable
+    sha256: null
+    user: root
+    notes: 'Docker docs now write a deb822 file /etc/apt/sources.list.d/docker.sources (Types: deb / URIs / Suites:
+      noble / Components: stable / Signed-By: /etc/apt/keyrings/docker.asc). Conflicts with docker.io, docker-compose-v2,
+      docker-buildx, podman-docker, containerd, runc: switching from the base docker.io must stop compose stacks,
+      remove those packages, then install; /var/lib/docker is kept.'
+  check: docker version --format '{{.Server.Version}}' && docker compose version
+  version: docker-ce 5:29.9.3, containerd.io 2.4.2, compose plugin 5.8.1, buildx 0.39.1 (checked 2026-12-06, download.docker.com
+    noble Packages)
+  gpu: optional
+  disk_gb: 0.5
+  network_telemetry: none (engine). Docker Hub pulls are rate limited when anonymous.
+  security_notes: Fingerprint verified by downloading the key (uid 'Docker Release (CE deb)'). Same docker-group=root
+    and ufw-bypass caveats as docker.io.
+  wall_e: false
+  source: https://docs.docker.com/engine/install/ubuntu/
+  verified: true
+- id: docker-compose-v2
+  name: Docker Compose v2 (Ubuntu package)
+  what: The `docker compose` CLI plugin packaged by Ubuntu.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: docker-compose-v2
+    sha256: null
+    user: root
+    notes: Pairs with docker.io. With docker-ce use docker-compose-plugin instead. Never install the legacy Python
+      docker-compose (v1).
+  check: docker compose version
+  version: 2.40.3+ds1-0ubuntu1~24.04.1 (checked 2026-12-06, noble-updates); upstream plugin is 5.8.1 in Docker's
+    repo
+  gpu: none
+  disk_gb: 0.07
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://packages.ubuntu.com/noble-updates/docker-compose-v2
+  verified: true
+- id: docker-rootless
+  name: Rootless Docker
+  what: Per-user Docker daemon running without root via user namespaces.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: script
+    spec: dockerd-rootless-setuptool.sh install  (from docker-ce-rootless-extras; needs uidmap, slirp4netns or passt,
+      dbus-user-session)
+    sha256: null
+    user: workspace
+    notes: 'Requires the docker-ce repo (docker.io from Ubuntu does not ship dockerd-rootless-setuptool.sh; Ubuntu''s
+      rootlesskit 1.1.1 is available but setup is manual). Ubuntu 24.04 restricts unprivileged user namespaces via
+      AppArmor (kernel.apparmor_restrict_unprivileged_userns=1): the rootlesskit AppArmor profile from the setup
+      tool docs is needed. Run `loginctl enable-linger <user>`.'
+  check: systemctl --user is-active docker
+  version: ships with docker-ce 5:29.9.3 (checked 2026-12-06)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none known
+  security_notes: Better isolation per member than a shared root daemon, but no privileged ports <1024 and overlay/network
+    performance is lower.
+  wall_e: false
+  source: https://docs.docker.com/engine/security/rootless/
+  verified: false
+- id: podman
+  name: Podman
+  what: Daemonless, rootless-by-default OCI container engine with a Docker-compatible CLI.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: podman buildah skopeo uidmap passt
+    sha256: null
+    user: root
+    notes: noble ships Podman 4.9 (no Podman 5 without third-party repos; the old Kubic OBS repo is unmaintained).
+      Do not install podman-docker next to Docker. podman-compose in noble is 1.0.6.
+  check: podman --version
+  version: 4.9.3+ds1-1ubuntu0.2 (checked 2026-12-06, noble-updates; upstream is 5.x)
+  gpu: optional
+  disk_gb: 0.15
+  network_telemetry: none known
+  security_notes: Rootless by default; good for giving members their own containers without docker-group root equivalence.
+    Same Ubuntu 24.04 userns AppArmor restriction applies.
+  wall_e: false
+  source: https://podman.io/docs/installation
+  verified: true
+- id: nerdctl
+  name: containerd + nerdctl
+  what: Docker-compatible CLI for containerd, with rootless mode, lazy-pulling and image encryption.
+  category: runtime
+  fields:
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/containerd/nerdctl/releases/download/v2.4.3/nerdctl-full-2.4.3-linux-amd64.tar.gz
+    sha256: null
+    user: root
+    notes: Release ships SHA256SUMS + signature; record the hash at install time. The 'full' tarball bundles containerd,
+      runc, CNI, BuildKit, RootlessKit; conflicts with containerd from apt if both run.
+  check: nerdctl --version
+  version: v2.4.3 (checked 2026-12-06, ghcr.io tags; containerd 2.2.1 in noble-updates)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: none known
+  security_notes: Only useful if the group wants containerd without Docker; not needed on the base workspace.
+  wall_e: false
+  source: https://github.com/containerd/nerdctl
+  verified: false
+- id: apptainer
+  name: Apptainer
+  what: HPC-style unprivileged container runtime that runs single-file SIF images and converts Docker images.
+  category: runtime
+  fields:
+  - general
+  - biology
+  - physics
+  - chemistry
+  - astronomy
+  - earth-climate
+  - engineering
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: Apptainer (Linux Foundation) is BSD-3. Ubuntu's singularity-container package is SingularityCE
+    4.1.1 (Sylabs), a separate fork.
+  install:
+    method: binary
+    spec: https://github.com/apptainer/apptainer/releases/download/v1.6.0/apptainer_1.6.0_amd64.deb
+    sha256: null
+    user: root
+    notes: 'Alternatives: `add-apt-repository ppa:apptainer/ppa` then apt install apptainer, or noble `singularity-container`
+      (SingularityCE 4.1.1). Lets groups reuse images from university clusters.'
+  check: apptainer --version
+  version: 1.6.0 (checked 2026-12-06, ghcr.io/apptainer tags)
+  gpu: optional
+  disk_gb: 0.2
+  network_telemetry: none known
+  security_notes: 'Unprivileged mode uses user namespaces (Ubuntu 24.04 AppArmor userns restriction: apptainer ships
+    its own profile). Avoid the setuid variant (apptainer-suid).'
+  wall_e: false
+  source: https://apptainer.org/docs/admin/main/installation.html
+  verified: false
+- id: k3s
+  name: k3s
+  what: Single-binary lightweight Kubernetes distribution.
+  category: runtime
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: script
+    spec: curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.37.3+k3s1 sh -
+    sha256: null
+    user: root
+    notes: Only worth it if the group already deploys Helm charts or wants to rehearse cluster workloads. Bundles
+      its own containerd; coexists with Docker but uses ~0.5-1 GB RAM idle. Pin INSTALL_K3S_VERSION for idempotency.
+  check: k3s kubectl get nodes
+  version: v1.37.3+k3s1 (checked 2026-12-06, rancher/k3s Docker Hub tags)
+  gpu: optional
+  disk_gb: 1.0
+  network_telemetry: none by default; Helm charts may pull from many registries.
+  security_notes: Opens 6443/tcp (API) and flannel ports; firewall them to the tailnet only. Installer is curl|sh
+    (no signed apt repo).
+  wall_e: false
+  source: https://docs.k3s.io/quick-start
+  verified: true
+- id: kvm-libvirt
+  name: KVM/QEMU + libvirt
+  what: Full virtual machines on the workspace via KVM, QEMU and libvirt (virsh, virt-install).
+  category: vm
+  fields:
+  - general
+  - engineering
+  licence: GPL-2.0-only
+  licence_flag: copyleft
+  licence_notes: QEMU GPL-2.0, libvirt LGPL-2.1+. Copyleft only matters if you redistribute modified binaries.
+  install:
+    method: apt
+    spec: qemu-system-x86 libvirt-daemon-system libvirt-clients virtinst ovmf cpu-checker
+    sha256: null
+    user: root
+    notes: Needs /dev/kvm. On a VPS this requires nested virtualisation, which most plans lack; without it QEMU
+      falls back to TCG emulation (10-50x slower). Run `kvm-ok` before offering the bundle.
+  check: kvm-ok && virsh -c qemu:///system version
+  version: qemu 1:8.2.2+ds-0ubuntu1.20, libvirt 10.0.0-2ubuntu8.20 (checked 2026-12-06, noble-updates)
+  gpu: optional
+  disk_gb: 1.1
+  network_telemetry: none known
+  security_notes: 'Add members to the libvirt group only if trusted: it grants VM control and host-file access through
+    storage pools.'
+  wall_e: false
+  source: https://ubuntu.com/server/docs/virtualization-libvirt
+  verified: true
+- id: incus
+  name: Incus
+  what: System containers and VMs manager (community fork of LXD) with a web UI.
+  category: vm
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (LXD switched to AGPL-3.0 after the fork).
+  install:
+    method: apt-repo
+    spec: incus incus-ui-canonical
+    repo:
+      key_url: https://pkgs.zabbly.com/key.asc
+      fingerprint: 4EFC 5906 96CB 15B8 7C73  A3AD 82CC 8797 C838 DCFD
+      line: deb [signed-by=/etc/apt/keyrings/zabbly.asc] https://pkgs.zabbly.com/incus/stable noble main
+    sha256: null
+    user: root
+    notes: 'Zabbly also offers https://pkgs.zabbly.com/incus/lts-6.0 (prefer LTS for workspaces). Zabbly docs use
+      a deb822 .sources file. Fallback: noble `apt install incus` (6.0.0). Containers work without nested virt;
+      Incus VMs need /dev/kvm.'
+  check: incus version
+  version: noble ships 6.0.0-1ubuntu0.3 (LTS, old point release); Zabbly carries current stable and LTS (checked
+    2026-12-06; Zabbly README stored copy 2026-10)
+  gpu: optional
+  disk_gb: 0.3
+  network_telemetry: Fetches images from images.linuxcontainers.org when launching; no telemetry.
+  security_notes: incus-admin group is root-equivalent. Do not run Incus and Docker bridge networking without checking
+    iptables/nft interplay (Docker sets FORWARD policy DROP).
+  wall_e: false
+  source: https://github.com/zabbly/incus
+  verified: true
+- id: lxd
+  name: LXD (snap)
+  what: Canonical's system container and VM manager, distributed only as a snap.
+  category: vm
+  fields:
+  - general
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: Relicensed to AGPL-3.0 by Canonical (Dec 2023); the networked API means modifications must be published
+    if offered to others. Prefer Incus unless the group needs Canonical support.
+  install:
+    method: manual
+    spec: 'snap install lxd --channel=5.21/stable   (noble: package lxd-installer pulls the snap on first use)'
+    sha256: null
+    user: root
+    notes: 'Snap auto-refreshes outside agora-install''s control: set `snap refresh --hold` or a refresh window.
+      Do not install alongside Incus.'
+  check: lxc version
+  version: 5.21 LTS track assumed (checked 2026-12-06); not checked against snapcraft
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: snapd contacts the Snap Store for refreshes.
+  security_notes: ''
+  wall_e: false
+  source: https://canonical.com/lxd
+  verified: false
+- id: multipass
+  name: Multipass
+  what: Canonical tool to launch Ubuntu VMs with one command.
+  category: vm
+  fields:
+  - general
+  licence: GPL-3.0-only
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: manual
+    spec: snap install multipass
+    sha256: null
+    user: root
+    notes: Snap only on Linux. Needs /dev/kvm (or LXD backend), so it is pointless on VPS plans without nested virtualisation.
+      Mostly a desktop tool; Incus is the better server choice.
+  check: multipass version
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: snapd refreshes; Multipass may prompt for anonymous usage stats on desktop platforms.
+  security_notes: ''
+  wall_e: false
+  source: https://canonical.com/multipass
+  verified: false
+- id: firecracker
+  name: Firecracker
+  what: Minimal KVM-based microVM monitor for fast, strongly isolated sandboxes.
+  category: sandbox
+  fields:
+  - general
+  - ai
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/firecracker-microvm/firecracker/releases (firecracker-vX.Y.Z-x86_64.tgz + .sha256.txt)
+    sha256: null
+    user: root
+    notes: 'Requires /dev/kvm: bare metal or a VPS with nested virtualisation. A building block (for agent code
+      sandboxes), not an end-user tool; needs a kernel image and rootfs plus a manager.'
+  check: firecracker --version
+  version: unknown (checked 2026-12-06; GitHub API blocked from research sandbox; upstream release page not reachable
+    from research sandbox)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none known
+  security_notes: Strongest isolation option for running untrusted AI-agent code if KVM is available.
+  wall_e: false
+  source: https://firecracker-microvm.github.io/
+  verified: false
+- id: kata-containers
+  name: Kata Containers
+  what: OCI runtime that runs each container inside a lightweight VM.
+  category: sandbox
+  fields:
+  - general
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/kata-containers/kata-containers/releases/download/4.4.0/kata-static-4.4.0-amd64.tar.zst
+    sha256: null
+    user: root
+    notes: Needs /dev/kvm (nested virt on VPS). Integrates with containerd (io.containerd.kata.v2); Docker integration
+      is unofficial. No Ubuntu noble package.
+  check: /opt/kata/bin/kata-runtime --version
+  version: 4.4.0 (checked 2026-12-06, ghcr.io kata-deploy tags; tarball name pattern not verified)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://katacontainers.io/
+  verified: false
+- id: gvisor
+  name: gVisor (runsc)
+  what: User-space kernel OCI runtime that sandboxes containers without needing KVM.
+  category: sandbox
+  fields:
+  - general
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt-repo
+    spec: runsc
+    repo:
+      key_url: https://gvisor.dev/archive.key
+      fingerprint: null
+      line: deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases
+        release main
+    sha256: null
+    user: root
+    notes: 'Key must be dearmored into the keyring path. The apt package registers the runsc runtime with Docker
+      automatically. Works on any VPS (ptrace/systrap platform, no KVM needed): best default sandbox for running
+      untrusted code from AI agents.'
+  check: runsc --version && docker run --rm --runtime=runsc hello-world
+  version: rolling 'release' channel (checked 2026-12-06); noble's own runsc package is a 2023 snapshot, do not
+    use it
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none known
+  security_notes: 'No fingerprint published on the install page: pin the fingerprint observed at first install and
+    alert on change. Syscall compatibility is incomplete; GPU support is limited (nvproxy).'
+  wall_e: false
+  source: https://gvisor.dev/docs/user_guide/install/
+  verified: true
+- id: jupyterlab
+  name: JupyterLab 4
+  what: Browser notebook IDE for Python, R, Julia and other kernels.
+  category: notebook
+  fields:
+  - general
+  - data
+  - ai
+  - biology
+  - chemistry
+  - physics
+  - astronomy
+  - earth-climate
+  - math
+  - stats-social
+  - engineering
+  - medicine
+  - humanities
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-pip
+    spec: jupyterlab==4.6.7 notebook==7.6.6
+    sha256: null
+    user: workspace
+    notes: Already in the base via the JupyterHub single-user image; this entry is for adding it to a member's own
+      uv env. noble's jupyter-notebook (6.4.12) is too old; do not use apt.
+  check: jupyter lab --version
+  version: 4.6.7 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 0.4
+  network_telemetry: Announcements extension asks before fetching news from jupyter.org; disable with `jupyter labextension
+    disable @jupyterlab/apputils-extension:announcements`.
+  security_notes: Never expose a single-user server without auth; terminals give shell access.
+  wall_e: false
+  source: https://jupyterlab.readthedocs.io/
+  verified: true
+- id: jupyterhub
+  name: JupyterHub
+  what: Multi-user hub that spawns per-member Jupyter servers.
+  category: notebook
+  fields:
+  - general
+  - data
+  - ai
+  - biology
+  - chemistry
+  - physics
+  - astronomy
+  - earth-climate
+  - math
+  - stats-social
+  - engineering
+  - medicine
+  - humanities
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: jupyterhub/jupyterhub:6.2.0
+    sha256: null
+    user: root
+    notes: 'Part of the base workspace. JupyterHub 6 is a major version: check authenticator/spawner compatibility
+      (DockerSpawner, OAuthenticator for Keycloak) before upgrading from 5.x. noble apt jupyterhub is 3.0.0: do
+      not use.'
+  check: docker exec jupyterhub jupyterhub --version
+  version: 6.2.0 (checked 2026-12-06, PyPI + Docker Hub)
+  gpu: optional
+  disk_gb: 0.5
+  network_telemetry: none known
+  security_notes: Use OAuthenticator against Agora's Keycloak; set allowed_groups to the group's members.
+  wall_e: false
+  source: https://jupyterhub.readthedocs.io/
+  verified: true
+- id: jupyter-collaboration
+  name: Jupyter real-time collaboration
+  what: JupyterLab extension for Google-Docs-style shared editing of notebooks.
+  category: notebook
+  fields:
+  - general
+  - data
+  - ai
+  - biology
+  - chemistry
+  - physics
+  - astronomy
+  - earth-climate
+  - math
+  - stats-social
+  - engineering
+  - medicine
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-pip
+    spec: jupyter-collaboration==5.0.4
+    sha256: null
+    user: workspace
+    notes: Install into the single-user image. Real sharing between members needs a shared server or JupyterHub's
+      sharing feature (RTC across users relies on JupyterHub granular sharing scopes).
+  check: pip show jupyter-collaboration
+  version: 5.0.4 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/jupyterlab/jupyter-collaboration
+  verified: true
+- id: marimo
+  name: marimo
+  what: Reactive Python notebooks stored as plain .py files, runnable as apps.
+  category: notebook
+  fields:
+  - general
+  - data
+  - ai
+  - stats-social
+  - math
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-tool
+    spec: marimo==0.26.1
+    sha256: null
+    user: workspace
+    notes: Can also run under JupyterHub via jupyter-marimo-proxy. Git-friendly (.py) which suits group review.
+  check: marimo --version
+  version: 0.26.1 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: Checks PyPI for new versions on startup; no usage telemetry known. Optional AI features call
+    external LLM APIs only if keys are configured.
+  security_notes: '`marimo edit` binds to localhost with a token; put it behind Caddy auth, never --host 0.0.0.0
+    --no-token.'
+  wall_e: false
+  source: https://marimo.io/
+  verified: true
+- id: quarto
+  name: Quarto
+  what: Scientific and technical publishing system (documents, slides, books, websites) built on Pandoc.
+  category: writing
+  fields:
+  - general
+  - data
+  - stats-social
+  - writing
+  - humanities
+  - biology
+  - medicine
+  licence: MIT
+  licence_flag: none
+  licence_notes: Quarto CLI is MIT. It bundles Pandoc (GPL-2.0+), Typst and Deno; fine for internal use.
+  install:
+    method: binary
+    spec: https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.9/quarto-1.11.9-linux-amd64.deb
+    sha256: null
+    user: root
+    notes: No apt repo; install the .deb with apt install ./file.deb so updates are manual. `quarto install tinytex`
+      adds LaTeX for PDF.
+  check: quarto --version
+  version: 1.11.9 (checked 2026-12-06, from the quarto-cli PyPI wrapper; confirm it is the stable, not pre-release,
+    line on quarto.org/docs/download)
+  gpu: none
+  disk_gb: 0.4
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://quarto.org/docs/download/
+  verified: false
+- id: positron-server
+  name: Positron (remote/server use)
+  what: Posit's data-science IDE (VS Code-based) for Python and R.
+  category: editor
+  fields:
+  - data
+  - stats-social
+  - biology
+  - medicine
+  licence: Elastic-2.0
+  licence_flag: source-available
+  licence_notes: 'Elastic License 2.0: free for personal, academic and commercial use, but you may not provide it
+    to third parties as a hosted/managed service. Running it on a group''s own workspace for the group''s members
+    is likely fine; Agora offering it as a service to many groups is the grey zone: get Posit''s agreement first.
+    Ark/Air components are MIT.'
+  install:
+    method: manual
+    spec: Connect from Positron Desktop via Remote-SSH (it installs its server component on the workspace); a browser
+      'Positron Server' build was not confirmed
+    sha256: null
+    user: workspace
+    notes: Treat as desktop-to-workspace SSH, not a hosted web IDE. Offer RStudio Server (AGPL) or code-server for
+      browser use.
+  check: ls ~/.positron-server 2>/dev/null
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Not checked; VS Code-derived, review telemetry settings.
+  security_notes: ''
+  wall_e: false
+  source: https://positron.posit.co/licensing
+  verified: false
+- id: rstudio-server
+  name: RStudio Server (open source edition)
+  what: Browser-based RStudio IDE for R served from the workspace.
+  category: editor
+  fields:
+  - data
+  - stats-social
+  - biology
+  - medicine
+  - earth-climate
+  - humanities
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: 'Open source edition is AGPL-3.0: unmodified use is fine; if Agora modifies and serves it, source
+    must be offered. Pro/Workbench features (multiple sessions, SSO, load balancing) are proprietary-paid.'
+  install:
+    method: binary
+    spec: https://download2.rstudio.org/server/noble/amd64/rstudio-server-<version>-amd64.deb (pick current from
+      posit.co/download/rstudio-server)
+    sha256: null
+    user: root
+    notes: 'Needs R first (CRAN apt or r2u). Open source edition authenticates with local PAM users only, one session
+      per user; put it behind Caddy with forward-auth to Keycloak. Docker alternative: rocker/rstudio:4.6.2.'
+  check: rstudio-server version
+  version: 2026.04 line ('Globemaster Allium', noble-amd64 builds seen on dailies.rstudio.com, checked 2026-12-06);
+    exact stable build not confirmed
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: none known for server edition
+  security_notes: PAM login means members need Linux accounts; disable root login and set auth-minimum-user-id.
+  wall_e: false
+  source: https://posit.co/download/rstudio-server/
+  verified: false
+- id: code-server
+  name: code-server
+  what: VS Code in the browser by Coder, using Open VSX extensions.
+  category: editor
+  fields:
+  - general
+  - data
+  - ai
+  - engineering
+  licence: MIT
+  licence_flag: none
+  licence_notes: 'MIT. Cannot use the Microsoft extension marketplace (its terms forbid non-Microsoft products):
+    uses Open VSX, so Pylance, Remote and some MS extensions are unavailable.'
+  install:
+    method: binary
+    spec: https://github.com/coder/code-server/releases/download/v4.146.0/code-server_4.146.0_amd64.deb
+    sha256: null
+    user: root
+    notes: Part of the base workspace (docker codercom/code-server:4.146.0). Actively released, unlike openvscode-server.
+  check: code-server --version
+  version: 4.146.0 (checked 2026-12-06, npm + Docker Hub codercom/code-server)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Update check to GitHub and VS Code telemetry pipe; start with --disable-telemetry --disable-update-check.
+  security_notes: 'Gives a shell as the running user: one instance per member or behind strong auth.'
+  wall_e: false
+  source: https://github.com/coder/code-server
+  verified: true
+- id: openvscode-server
+  name: OpenVSCode Server
+  what: Gitpod's minimal upstream VS Code build served to the browser.
+  category: editor
+  fields:
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT; Open VSX marketplace only.
+  install:
+    method: docker
+    spec: gitpod/openvscode-server:1.105.1
+    sha256: null
+    user: root
+    notes: Appears unmaintained since Oct 2025 (no newer tags on Docker Hub as of Dec 2026). Prefer code-server.
+  check: docker image inspect gitpod/openvscode-server:1.105.1
+  version: 1.105.1, last release 2025-10-23 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: VS Code telemetry setting telemetry.telemetryLevel=off.
+  security_notes: Stale VS Code base means unpatched upstream CVEs.
+  wall_e: false
+  source: https://github.com/gitpod-io/openvscode-server
+  verified: true
+- id: vscode-tunnels
+  name: VS Code Remote Tunnels
+  what: Microsoft's `code tunnel` that exposes the workspace to vscode.dev or desktop VS Code.
+  category: editor
+  fields:
+  - general
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: VS Code CLI and VS Code Server are under Microsoft's product licence, not MIT. Each member must
+    sign in with a GitHub or Microsoft account; traffic relays through Microsoft's dev tunnels service. Not allowed
+    as a hosted service by Agora.
+  install:
+    method: manual
+    spec: Member downloads the `code` CLI (https://code.visualstudio.com/#alt-downloads) and runs `code tunnel`
+      themselves
+    sha256: null
+    user: workspace
+    notes: Do not install centrally. Document as a member choice; Remote-SSH over the tailnet is the better path
+      for desktop VS Code.
+  check: command -v code
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Microsoft telemetry on by default; traffic relayed via Microsoft.
+  security_notes: 'Bypasses the workspace''s Caddy/Keycloak auth and opens an external relay path: discourage on
+    sensitive projects.'
+  wall_e: false
+  source: https://code.visualstudio.com/docs/remote/tunnels
+  verified: false
+- id: zed-remote
+  name: Zed remote development
+  what: Zed desktop editor connects over SSH and runs a headless zed remote server on the workspace.
+  category: editor
+  fields:
+  - general
+  - engineering
+  licence: GPL-3.0-or-later
+  licence_flag: copyleft
+  licence_notes: Editor GPL-3.0 (server components AGPL-3.0). AI features use Zed's paid service or member's own
+    keys.
+  install:
+    method: manual
+    spec: Member runs Zed desktop and connects via SSH; Zed uploads its remote server binary to ~/.zed_server
+    sha256: null
+    user: workspace
+    notes: Nothing to install centrally beyond SSH access over the tailnet.
+  check: ls ~/.zed_server
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: 'Zed telemetry (opt-out in settings: telemetry.metrics/diagnostics false).'
+  security_notes: ''
+  wall_e: false
+  source: https://zed.dev/docs/remote-development
+  verified: false
+- id: observable-framework
+  name: Observable Framework
+  what: Static-site generator for data apps and dashboards using JS plus Python/R data loaders.
+  category: notebook
+  fields:
+  - data
+  - design
+  - marketing
+  - stats-social
+  licence: ISC
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: npm
+    spec: '@observablehq/framework@1.13.4'
+    sha256: null
+    user: workspace
+    notes: Per-project npm dependency (npx @observablehq/framework@latest create). Needs Node.js (fnm/nvm). Release
+      cadence slowed in 2025-26.
+  check: npx @observablehq/framework --version
+  version: 1.13.4 (checked 2026-12-06, npm registry)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Collects anonymous usage telemetry; disable with OBSERVABLE_TELEMETRY_DISABLE=true.
+  security_notes: ''
+  wall_e: false
+  source: https://observablehq.com/framework/
+  verified: false
+- id: livebook
+  name: Livebook
+  what: Collaborative Elixir notebooks with live multi-user editing.
+  category: notebook
+  fields:
+  - general
+  - ai
+  - data
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: ghcr.io/livebook-dev/livebook:0.19.11
+    sha256: null
+    user: root
+    notes: 'Set LIVEBOOK_PASSWORD or put behind Caddy forward-auth. Niche: only for groups using Elixir/Nx.'
+  check: docker image inspect ghcr.io/livebook-dev/livebook:0.19.11
+  version: 0.19.11 (checked 2026-12-06, ghcr.io tags)
+  gpu: optional
+  disk_gb: 1.0
+  network_telemetry: Checks GitHub for new versions; can be turned off in settings.
+  security_notes: A notebook runtime = code execution as the container user.
+  wall_e: false
+  source: https://livebook.dev/
+  verified: true
+- id: pluto-jl
+  name: Pluto.jl
+  what: Reactive notebooks for Julia.
+  category: notebook
+  fields:
+  - math
+  - physics
+  - engineering
+  - earth-climate
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: manual
+    spec: julia -e 'using Pkg; Pkg.add("Pluto")'  (after juliaup)
+    sha256: null
+    user: workspace
+    notes: Runs on localhost; expose via jupyter-server-proxy (pluto-on-jupyterhub) or Caddy with auth.
+  check: julia -e 'using Pluto'
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Julia's Pkg sends anonymous client UUID headers to pkg.julialang.org; opt out with telemetry=false
+    in ~/.julia/servers/pkg.julialang.org/telemetry.toml.
+  security_notes: ''
+  wall_e: false
+  source: https://plutojl.org/
+  verified: false
+- id: uv
+  name: uv
+  what: Fast Python package, project and interpreter manager from Astral.
+  category: env-manager
+  fields:
+  - general
+  - data
+  - ai
+  licence: MIT OR Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz
+    sha256: null
+    user: root
+    notes: 'Each release asset has a .sha256 sidecar and GitHub artifact attestations; verify and install to /usr/local/bin.
+      Alternative: curl -LsSf https://astral.sh/uv/<version>/install.sh | sh. agora-install itself should depend
+      on uv for uv-tool / uv-pip methods. Set UV_TOOL_DIR / UV_PYTHON_INSTALL_DIR to shared paths for workspace-wide
+      tools.'
+  check: uv --version
+  version: 0.13.13 (checked 2026-12-06, PyPI + ghcr.io tags)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none; downloads Python builds from GitHub (python-build-standalone) and packages from PyPI.
+  security_notes: Use `uv pip install --require-hashes` or uv.lock for reproducibility.
+  wall_e: false
+  source: https://docs.astral.sh/uv/
+  verified: true
+- id: pixi
+  name: pixi
+  what: Project-based package manager for conda-forge and PyPI packages with lockfiles.
+  category: env-manager
+  fields:
+  - general
+  - data
+  - biology
+  - chemistry
+  - earth-climate
+  - physics
+  - ai
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: Tool is BSD-3. Defaults to conda-forge, so the Anaconda defaults-channel licence never applies
+    unless someone adds `defaults`.
+  install:
+    method: binary
+    spec: https://github.com/prefix-dev/pixi/releases/download/v0.86.0/pixi-x86_64-unknown-linux-musl.tar.gz
+    sha256: null
+    user: workspace
+    notes: 'Installer script https://pixi.sh/install.sh supports PIXI_VERSION. Note: the PyPI package named ''pixi''
+      is an unrelated Pixiv downloader; never `pip install pixi`.'
+  check: pixi --version
+  version: 0.86.0 (checked 2026-12-06, ghcr.io/prefix-dev/pixi image tags)
+  gpu: optional
+  disk_gb: 0.05
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://pixi.sh/
+  verified: true
+- id: micromamba
+  name: micromamba
+  what: Single static binary conda-compatible environment manager.
+  category: env-manager
+  fields:
+  - general
+  - data
+  - biology
+  - chemistry
+  - earth-climate
+  - physics
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: 'Tool is BSD-3. Configure channels: [conda-forge] and channel_priority strict; never add `defaults`
+    (see miniforge entry).'
+  install:
+    method: binary
+    spec: https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64
+    sha256: null
+    user: workspace
+    notes: Also via `curl -L micro.mamba.pm/install.sh | bash`. Prefer pixi for new projects; micromamba for existing
+      environment.yml files.
+  check: micromamba --version
+  version: 2.10.0 (checked 2026-12-06, mambaorg/micromamba Docker Hub tags; release asset tag format assumed)
+  gpu: optional
+  disk_gb: 0.05
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://mamba.readthedocs.io/
+  verified: false
+- id: miniforge
+  name: Miniforge (conda + mamba on conda-forge)
+  what: Community conda installer preconfigured for the free conda-forge channel.
+  category: env-manager
+  fields:
+  - general
+  - data
+  - biology
+  - chemistry
+  - earth-climate
+  - physics
+  - ai
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: 'Anaconda ToS issue: Anaconda''s own channels (`defaults`, i.e. repo.anaconda.com main/r/msys2,
+    and Anaconda Distribution/Miniconda) require a paid licence for organisations of more than 200 employees/contractors
+    (including affiliates), with exemptions for individuals'' non-commercial use, eligible academic institutions
+    (Academic EULA), and eligible non-profit/research organisations. conda itself is free (BSD) and conda-forge/bioconda
+    are free community channels. A university research group may still be covered via its institution; a company''s
+    group is not. Miniforge defaults to conda-forge only, avoiding the issue.'
+  install:
+    method: script
+    spec: https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh  (bash Miniforge3-Linux-x86_64.sh
+      -b -p /opt/conda)
+    sha256: null
+    user: root
+    notes: 'Release page publishes .sha256 files per installer. agora-install should write /opt/conda/.condarc with
+      channels: [conda-forge] and fail if `defaults` appears in any condarc.'
+  check: /opt/conda/bin/conda --version
+  version: latest asset (checked 2026-12-06); pin a dated release for idempotency
+  gpu: optional
+  disk_gb: 0.6
+  network_telemetry: Miniforge does not ship anaconda-anon-usage (Anaconda's Miniconda does and tags requests);
+    conda-forge downloads are logged by anaconda.org CDN.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/conda-forge/miniforge
+  verified: true
+- id: nix
+  name: Nix package manager
+  what: Purely functional package manager for reproducible per-project environments.
+  category: env-manager
+  fields:
+  - general
+  - engineering
+  - data
+  licence: LGPL-2.1-only
+  licence_flag: copyleft
+  licence_notes: LGPL-2.1; nixpkgs is MIT. No licence issue for use.
+  install:
+    method: apt
+    spec: nix-bin nix-setup-systemd
+    sha256: null
+    user: root
+    notes: 'apt route is signed and idempotent but old (2.18). Upstream multi-user installer: sh <(curl -L https://nixos.org/nix/install)
+      --daemon (curl|sh, creates nixbld users, /nix). Determinate Systems'' installer now defaults to its own ''Determinate
+      Nix'' distribution; avoid for neutrality. Enable flakes via nix.conf experimental-features.'
+  check: nix --version
+  version: noble apt 2.18.1 ; upstream 2.36.0 (checked 2026-12-06, nixos/nix Docker Hub tags)
+  gpu: none
+  disk_gb: 5.0
+  network_telemetry: none in upstream Nix
+  security_notes: Members in trusted-users can add arbitrary substituters (cache poisoning); keep trusted-users
+    = root.
+  wall_e: false
+  source: https://nixos.org/download/
+  verified: false
+- id: spack
+  name: Spack
+  what: HPC package manager that builds scientific software stacks from source with many variants.
+  category: env-manager
+  fields:
+  - physics
+  - chemistry
+  - engineering
+  - earth-climate
+  - astronomy
+  licence: Apache-2.0 OR MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: manual
+    spec: git clone -c feature.manyFiles=true --depth=2 --branch=v1.2.2 https://github.com/spack/spack.git /opt/spack
+    sha256: null
+    user: root
+    notes: 'Spack 1.x split package recipes into a separate spack-packages repo fetched on first use. Builds from
+      source: expect hours of CPU and 10+ GB for a typical MPI/HDF5 stack; use binary caches where possible.'
+  check: /opt/spack/bin/spack --version
+  version: 1.2.2 (checked 2026-12-06, spack/ubuntu-noble Docker Hub tags)
+  gpu: none
+  disk_gb: 10
+  network_telemetry: none; fetches sources from upstream sites.
+  security_notes: ''
+  wall_e: false
+  source: https://spack.io/
+  verified: false
+- id: mise
+  name: mise
+  what: Polyglot runtime/tool version manager (node, python, go, java ...) and task runner, asdf-compatible.
+  category: env-manager
+  fields:
+  - general
+  - engineering
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt-repo
+    spec: mise
+    repo:
+      key_url: https://mise.jdx.dev/gpg-key.pub
+      fingerprint: null
+      line: deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.gpg arch=amd64] https://mise.jdx.dev/deb stable
+        main
+    sha256: null
+    user: root
+    notes: 'Fingerprint not checked (key host blocked from research sandbox). Alternative: curl https://mise.run
+      | sh.'
+  check: mise --version
+  version: 2026.12.3 (checked 2026-12-06, ghcr.io/jdx/mise tags)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none known; plugins download from many upstreams.
+  security_notes: asdf-style plugins are arbitrary shell scripts; prefer mise's core/aqua backends.
+  wall_e: false
+  source: https://mise.jdx.dev/
+  verified: false
+- id: asdf
+  name: asdf
+  what: Plugin-based version manager for language runtimes (v0.16+ is a Go binary).
+  category: env-manager
+  fields:
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/asdf-vm/asdf/releases (asdf-vX.Y.Z-linux-amd64.tar.gz)
+    sha256: null
+    user: workspace
+    notes: Superseded by mise for most users; include only for groups with existing .tool-versions workflows.
+  check: asdf version
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none known
+  security_notes: Plugins are third-party shell scripts run as the user.
+  wall_e: false
+  source: https://asdf-vm.com/
+  verified: false
+- id: rustup
+  name: rustup (Rust toolchains)
+  what: Rust toolchain installer and version manager.
+  category: env-manager
+  fields:
+  - general
+  - engineering
+  licence: MIT OR Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: rustup
+    sha256: null
+    user: workspace
+    notes: 'Ubuntu''s rustup package then installs toolchains per user (rustup default stable). Upstream alternative:
+      curl --proto ''=https'' --tlsv1.2 -sSf https://sh.rustup.rs | sh.'
+  check: rustup --version && cargo --version
+  version: rustup 1.26.0-5ubuntu0.1 (checked 2026-12-06, noble-updates)
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://rustup.rs/
+  verified: true
+- id: nvm
+  name: nvm
+  what: Bash script to install and switch Node.js versions per user.
+  category: env-manager
+  fields:
+  - general
+  - design
+  - marketing
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: script
+    spec: https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.x/install.sh (pin exact tag)
+    sha256: null
+    user: workspace
+    notes: Slow shell startup; prefer fnm. noble nodejs is 18.19 (EOL upstream April 2025).
+  check: bash -lc 'command -v nvm'
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/nvm-sh/nvm
+  verified: false
+- id: fnm
+  name: fnm
+  what: Fast Rust-based Node.js version manager.
+  category: env-manager
+  fields:
+  - general
+  - design
+  - marketing
+  licence: GPL-3.0-only
+  licence_flag: copyleft
+  licence_notes: GPL-3.0 tool; no effect on your code.
+  install:
+    method: binary
+    spec: https://github.com/Schniz/fnm/releases/latest/download/fnm-linux.zip
+    sha256: null
+    user: workspace
+    notes: Pin a version tag rather than latest for idempotency.
+  check: fnm --version
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/Schniz/fnm
+  verified: false
+- id: juliaup
+  name: juliaup (Julia)
+  what: Official Julia version manager and installer.
+  category: env-manager
+  fields:
+  - math
+  - physics
+  - engineering
+  - earth-climate
+  - data
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: script
+    spec: curl -fsSL https://install.julialang.org | sh -s -- --yes
+    sha256: null
+    user: workspace
+    notes: Per-user install under ~/.juliaup.
+  check: juliaup --version && julia --version
+  version: unknown (checked 2026-12-06); no Julia package in nobl; upstream release page not reachable from research
+    sandbox)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: Pkg telemetry headers to pkg.julialang.org (opt out via telemetry.toml); juliaup checks for
+    updates.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/JuliaLang/juliaup
+  verified: false
+- id: rig
+  name: rig (R installation manager)
+  what: Installs and switches multiple R versions side by side.
+  category: env-manager
+  fields:
+  - stats-social
+  - data
+  - biology
+  - medicine
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/r-lib/rig/releases (r-rig_X.Y.Z_amd64.deb)
+    sha256: null
+    user: root
+    notes: Installs Posit's R builds into /opt/R/<ver> and sets Posit Public Package Manager binaries. Use either
+      rig or CRAN apt R, not both as defaults.
+  check: rig --version
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/r-lib/rig
+  verified: false
+- id: r-base-cran
+  name: R from CRAN's Ubuntu repo
+  what: Current R release packaged by CRAN for Ubuntu noble.
+  category: env-manager
+  fields:
+  - stats-social
+  - data
+  - biology
+  - medicine
+  - earth-climate
+  - humanities
+  licence: GPL-2.0-or-later
+  licence_flag: copyleft
+  licence_notes: R is GPL-2|GPL-3; packages have their own licences.
+  install:
+    method: apt-repo
+    spec: r-base r-base-dev
+    repo:
+      key_url: https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc
+      fingerprint: E298 A3A8 25C0 D65D FD57  CBB6 5171 6619 E084 DAB9
+      line: deb [signed-by=/etc/apt/keyrings/cran.asc] https://cloud.r-project.org/bin/linux/ubuntu noble-cran40/
+    sha256: null
+    user: root
+    notes: 'Fingerprint is from memory (CRAN page unreachable from the research sandbox): confirm on first install.
+      Combine with r2u for binary CRAN packages.'
+  check: R --version
+  version: CRAN line 4.6.x (rocker/r-ver latest 4.6.2, checked 2026-12-06); noble's own r-base is 4.3.3
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: none; package downloads are logged by the CRAN mirror (cloud.r-project.org is Posit's CDN).
+  security_notes: ''
+  wall_e: false
+  source: https://cloud.r-project.org/bin/linux/ubuntu/
+  verified: false
+- id: r2u
+  name: r2u (CRAN as Ubuntu binaries)
+  what: Apt repository with nearly all CRAN packages as noble .debs, integrated with install.packages() via bspm.
+  category: env-manager
+  fields:
+  - stats-social
+  - data
+  - biology
+  - medicine
+  - earth-climate
+  licence: GPL-2.0-or-later
+  licence_flag: copyleft
+  licence_notes: Repo tooling GPL; each R package keeps its CRAN licence.
+  install:
+    method: apt-repo
+    spec: r-cran-tidyverse r-cran-bspm (after add_cranapt_noble.sh)
+    repo:
+      key_url: https://eddelbuettel.github.io/r2u/assets/dirk_eddelbuettel_key.asc
+      fingerprint: null
+      line: deb [arch=amd64 signed-by=/etc/apt/keyrings/r2u.asc] https://r2u.stat.illinois.edu/ubuntu noble main
+    sha256: null
+    user: root
+    notes: 'Official setup script: https://github.com/eddelbuettel/r2u/raw/master/inst/scripts/add_cranapt_noble.sh
+      (adds CRAN repo, r2u repo, apt pinning, bspm). Installing tidyverse from r2u takes seconds instead of a 20-minute
+      compile.'
+  check: apt-cache policy r-cran-tidyverse | grep -q r2u
+  version: rolling, tracks CRAN daily (checked 2026-12-06, not checked)
+  gpu: none
+  disk_gb: 3.0
+  network_telemetry: none
+  security_notes: Single maintainer infrastructure (University of Illinois host); pin fingerprint at first install.
+  wall_e: false
+  source: https://eddelbuettel.github.io/r2u/
+  verified: false
+- id: duckdb
+  name: DuckDB CLI
+  what: In-process analytical SQL database that queries Parquet, CSV and JSON files directly.
+  category: data
+  fields:
+  - data
+  - general
+  - stats-social
+  - earth-climate
+  - biology
+  - marketing
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb_cli-linux-amd64.zip
+    sha256: null
+    user: root
+    notes: 'Python users: uv pip install duckdb==2.0.1. DuckDB 2.0 is a major release: database files from 1.x may
+      need EXPORT/IMPORT. Installer alternative: curl https://install.duckdb.org | sh.'
+  check: duckdb --version
+  version: 2.0.1 (checked 2026-12-06, duckdb/duckdb Docker Hub tags; Python wheel 2.0.1 on PyPI)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: No usage telemetry; auto-installs known extensions from extensions.duckdb.org (disable with
+    SET autoinstall_known_extensions=false).
+  security_notes: Extensions are signed by default; never set allow_unsigned_extensions for shared notebooks.
+  wall_e: false
+  source: https://duckdb.org/
+  verified: true
+- id: polars
+  name: Polars
+  what: Fast DataFrame library for Python (and Rust) built on Apache Arrow.
+  category: data
+  fields:
+  - data
+  - ai
+  - biology
+  - stats-social
+  - marketing
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-pip
+    spec: polars==2.2.0
+    sha256: null
+    user: workspace
+    notes: Polars 2.x is a major version over 1.x; pin per project.
+  check: python -c 'import polars'
+  version: 2.2.0 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 0.2
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://pola.rs/
+  verified: true
+- id: postgresql-postgis
+  name: PostgreSQL 16 + PostGIS
+  what: Relational database with the PostGIS spatial extension (and pgvector) from Ubuntu.
+  category: data
+  fields:
+  - data
+  - earth-climate
+  - humanities
+  - general
+  licence: PostgreSQL
+  licence_flag: none
+  licence_notes: 'PostgreSQL licence (permissive). PostGIS is GPL-2.0-or-later: fine to use; only redistribution
+    of modified PostGIS triggers copyleft.'
+  install:
+    method: apt
+    spec: postgresql-16 postgresql-16-postgis-3 postgresql-16-pgvector
+    sha256: null
+    user: root
+    notes: 'For newer majors (17/18), PostGIS 3.6+ and pgvector 0.8 use the PGDG repo: key https://www.postgresql.org/media/keys/ACCC4CF8.asc
+      (fingerprint B97B 0AFC AA1A 47F0 44F2 44A0 7FCC 7D46 ACCC 4CF8, from memory), line ''deb [signed-by=...] https://apt.postgresql.org/pub/repos/apt
+      noble-pgdg main''. Or docker postgis/postgis:16-3.7.'
+  check: psql --version && pg_lsclusters
+  version: PostgreSQL 16.15, PostGIS 3.4.2, pgvector 0.6.0 (checked 2026-12-06, noble/noble-updates)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: none
+  security_notes: Listen on localhost / docker network only; scram-sha-256 auth.
+  wall_e: false
+  source: https://www.postgresql.org/download/linux/ubuntu/
+  verified: true
+- id: timescaledb
+  name: TimescaleDB
+  what: PostgreSQL extension for time-series data (hypertables, compression, continuous aggregates).
+  category: data
+  fields:
+  - data
+  - earth-climate
+  - engineering
+  - physics
+  licence: Apache-2.0
+  licence_flag: source-available
+  licence_notes: 'Split licence: core is Apache-2.0, but compression, continuous aggregates and other ''community''
+    features are under the Timescale License (TSL), source-available, which forbids offering TimescaleDB as a DBaaS.
+    Fine for a group''s own use; the *-oss image tags contain only Apache-2.0 code.'
+  install:
+    method: docker
+    spec: timescale/timescaledb:2.32.2-pg16
+    sha256: null
+    user: root
+    notes: apt route needs packagecloud's Timescale repo (not in noble). Docker is simpler.
+  check: docker exec timescaledb psql -U postgres -c "select extversion from pg_extension where extname='timescaledb'"
+  version: 2.32.2 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: Telemetry on by default (timescaledb.telemetry_level=basic sends usage to Timescale); set timescaledb.telemetry_level=off.
+  security_notes: ''
+  wall_e: false
+  source: https://docs.timescale.com/
+  verified: true
+- id: sqlite-tools
+  name: SQLite tools
+  what: sqlite3 CLI, sqlite-utils and litecli for working with SQLite files.
+  category: data
+  fields:
+  - data
+  - general
+  - humanities
+  licence: blessing
+  licence_flag: none
+  licence_notes: SQLite is public domain; sqlite-utils Apache-2.0; litecli BSD-3-Clause.
+  install:
+    method: apt
+    spec: sqlite3 sqlite-utils litecli
+    sha256: null
+    user: root
+    notes: SPDX 'blessing' is the closest id for SQLite's public-domain dedication. Use uv tool install sqlite-utils
+      for the 4.x line.
+  check: sqlite3 --version
+  version: sqlite3 3.45.1-1ubuntu2.12, sqlite-utils 3.35.2, litecli 1.10.0 (checked 2026-12-06, noble); PyPI has
+    sqlite-utils 4.2.2, litecli 1.17.1
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://sqlite.org/
+  verified: true
+- id: datasette
+  name: Datasette
+  what: Publish and explore SQLite databases as a web UI and JSON API.
+  category: data
+  fields:
+  - data
+  - humanities
+  - general
+  - marketing
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-tool
+    spec: datasette==0.65.6
+    sha256: null
+    user: workspace
+    notes: Serve behind Caddy auth; good for sharing a dataset with the whole group read-only.
+  check: datasette --version
+  version: 0.65.6 (checked 2026-12-06, PyPI; 1.0 alphas exist)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://datasette.io/
+  verified: true
+- id: superset
+  name: Apache Superset
+  what: BI and dashboard web app over SQL databases.
+  category: data
+  fields:
+  - data
+  - marketing
+  - stats-social
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: apache/superset:6.1.0
+    sha256: null
+    user: root
+    notes: Needs its own metadata DB (Postgres) and Redis; ~2-4 GB RAM. Set SUPERSET_SECRET_KEY. Keycloak SSO via
+      Flask-AppBuilder OAuth.
+  check: docker image inspect apache/superset:6.1.0
+  version: 6.1.0 (checked 2026-12-06, PyPI + Docker Hub)
+  gpu: none
+  disk_gb: 3.0
+  network_telemetry: Ships Scarf usage pixel / telemetry; disable with SCARF_ANALYTICS=false.
+  security_notes: 'Default admin/admin in example compose: agora-install must generate credentials.'
+  wall_e: false
+  source: https://superset.apache.org/
+  verified: false
+- id: metabase
+  name: Metabase (OSS)
+  what: Easy BI tool for questions and dashboards over databases.
+  category: data
+  fields:
+  - data
+  - marketing
+  - stats-social
+  - general
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: 'OSS edition AGPL-3.0: fine for internal use unmodified; modifications served to users must be
+    published. Enterprise/Pro features are proprietary-paid.'
+  install:
+    method: docker
+    spec: metabase/metabase:v0.65.8
+    sha256: null
+    user: root
+    notes: Use Postgres for the application DB (MB_DB_TYPE=postgres), not the default embedded H2. SSO via SAML/JWT
+      is a paid feature; use Caddy forward-auth.
+  check: docker image inspect metabase/metabase:v0.65.8
+  version: v0.65.8 (checked 2026-12-06, Docker Hub; v0.66 in beta)
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: Anonymous usage tracking on by default; MB_ANON_TRACKING_ENABLED=false. Also checks for new
+    versions (MB_CHECK_FOR_UPDATES=false).
+  security_notes: ''
+  wall_e: false
+  source: https://www.metabase.com/
+  verified: true
+- id: grafana
+  name: Grafana OSS
+  what: Dashboards and alerting for metrics, logs and SQL data.
+  category: data
+  fields:
+  - data
+  - engineering
+  - earth-climate
+  - physics
+  - general
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: AGPL-3.0 since v8 (2021). Internal use unmodified is fine. Some plugins are proprietary/enterprise.
+  install:
+    method: docker
+    spec: grafana/grafana:13.2.7
+    sha256: null
+    user: root
+    notes: Signed apt repo also exists (apt.grafana.com stable main) if not using Docker. Generic OAuth to Keycloak
+      supported in OSS.
+  check: docker image inspect grafana/grafana:13.2.7
+  version: '13.2.7 (checked 2026-12-06, Docker Hub). The separate grafana/grafana-oss repo stopped at 13.0.2 (June
+    2026): use grafana/grafana'
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: 'Usage reporting and update checks on by default: GF_ANALYTICS_REPORTING_ENABLED=false, GF_ANALYTICS_CHECK_FOR_UPDATES=false,
+    GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false.'
+  security_notes: ''
+  wall_e: false
+  source: https://grafana.com/oss/grafana/
+  verified: true
+- id: redash
+  name: Redash
+  what: SQL query editor and dashboards for sharing queries across a team.
+  category: data
+  fields:
+  - data
+  - marketing
+  licence: BSD-2-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: redash/redash:26.9.0
+    sha256: null
+    user: root
+    notes: Revived community releases (25.x, 26.x) after Databricks stopped development. Needs Postgres + Redis
+      + workers.
+  check: docker image inspect redash/redash:26.9.0
+  version: 26.9.0 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 2.0
+  network_telemetry: Version check/beacon; set REDASH_VERSION_CHECK=false.
+  security_notes: ''
+  wall_e: false
+  source: https://redash.io/
+  verified: false
+- id: label-studio
+  name: Label Studio
+  what: Web tool for labelling text, images, audio and video datasets.
+  category: data
+  fields:
+  - ai
+  - data
+  - humanities
+  - biology
+  - medicine
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Community edition Apache-2.0; Enterprise is paid.
+  install:
+    method: docker
+    spec: heartexlabs/label-studio:1.23.2
+    sha256: null
+    user: root
+    notes: 'Alternative: uv tool install label-studio==1.23.2. Disable open signup (LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK=true).'
+  check: docker image inspect heartexlabs/label-studio:1.23.2
+  version: 1.23.2 (checked 2026-12-06, PyPI + Docker Hub)
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: Collects anonymous usage analytics by default (check settings / COLLECT_ANALYTICS); not fully
+    verified.
+  security_notes: 'Uploaded media may contain personal data: treat the volume as sensitive.'
+  wall_e: false
+  source: https://labelstud.io/
+  verified: false
+- id: great-expectations
+  name: Great Expectations (GX Core)
+  what: Data validation and documentation library for pipelines.
+  category: data
+  fields:
+  - data
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-pip
+    spec: great-expectations==1.25.0
+    sha256: null
+    user: workspace
+    notes: ''
+  check: python -c 'import great_expectations'
+  version: 1.25.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Usage statistics on by default; GX_ANALYTICS_ENABLED=false.
+  security_notes: ''
+  wall_e: false
+  source: https://greatexpectations.io/
+  verified: false
+- id: dbt-core
+  name: dbt Core
+  what: SQL transformation framework with tests and docs (pair with an adapter such as dbt-duckdb or dbt-postgres).
+  category: data
+  fields:
+  - data
+  - marketing
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: 'dbt Core is Apache-2.0. The newer dbt Fusion engine is under a separate source-available (ELv2)
+    licence: do not confuse them.'
+  install:
+    method: uv-tool
+    spec: dbt-core==1.12.8 --with dbt-duckdb==1.11.1
+    sha256: null
+    user: workspace
+    notes: ''
+  check: dbt --version
+  version: dbt-core 1.12.8 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Anonymous usage stats on by default; DBT_SEND_ANONYMOUS_USAGE_STATS=false.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/dbt-labs/dbt-core
+  verified: true
+- id: r-tidyverse
+  name: R tidyverse
+  what: Core R data-science packages (dplyr, ggplot2, tidyr, readr ...).
+  category: data
+  fields:
+  - stats-social
+  - data
+  - biology
+  - medicine
+  - humanities
+  - earth-climate
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: r-cran-tidyverse
+    sha256: null
+    user: root
+    notes: With the CRAN R repo + r2u enabled, the same package name resolves to current builds. ~2.7 GB with recommends
+      from noble; far smaller from r2u.
+  check: Rscript -e 'library(tidyverse)'
+  version: 'noble: 2.0.0+dfsg-1 for R 4.3.3 (checked 2026-12-06); r2u tracks current CRAN'
+  gpu: none
+  disk_gb: 2.7
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://www.tidyverse.org/
+  verified: true
+- id: cmdstan
+  name: CmdStan / Stan
+  what: Command-line interface to the Stan probabilistic programming language.
+  category: data
+  fields:
+  - stats-social
+  - biology
+  - medicine
+  - earth-climate
+  - data
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-pip
+    spec: cmdstanpy==1.3.2  then  python -m cmdstanpy.install_cmdstan
+    sha256: null
+    user: workspace
+    notes: 'install_cmdstan downloads and compiles CmdStan (~10 min, needs build-essential). R users: cmdstanr from
+      r-universe or noble r-cran-rstan 2.32.5.'
+  check: python -c 'import cmdstanpy; print(cmdstanpy.cmdstan_version())'
+  version: cmdstanpy 1.3.2 (checked 2026-12-06, PyPI); CmdStan version not checked
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://mc-stan.org/users/interfaces/cmdstan
+  verified: false
+- id: jasp
+  name: JASP
+  what: Point-and-click statistics with Bayesian and frequentist analyses.
+  category: data
+  fields:
+  - stats-social
+  - medicine
+  licence: AGPL-3.0-or-later
+  licence_flag: copyleft-network
+  licence_notes: ''
+  install:
+    method: manual
+    spec: 'Desktop app: flatpak install flathub org.jaspstats.JASP (member''s own computer)'
+    sha256: null
+    user: workspace
+    notes: Desktop-only; not installed on the workspace. List in catalogue as a recommended member tool.
+  check: 'true'
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://jasp-stats.org/
+  verified: false
+- id: jamovi
+  name: jamovi
+  what: Spreadsheet-style statistics GUI built on R.
+  category: data
+  fields:
+  - stats-social
+  - medicine
+  licence: AGPL-3.0-or-later
+  licence_flag: copyleft-network
+  licence_notes: ''
+  install:
+    method: manual
+    spec: 'Desktop app: flatpak install flathub org.jamovi.jamovi (member''s own computer)'
+    sha256: null
+    user: workspace
+    notes: Desktop-first; a browser/server build exists but was not verified.
+  check: 'true'
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 1.5
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://www.jamovi.org/
+  verified: false
+- id: pspp
+  name: GNU PSPP
+  what: Free replacement for SPSS (syntax and .sav files).
+  category: data
+  fields:
+  - stats-social
+  - medicine
+  licence: GPL-3.0-or-later
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: pspp
+    sha256: null
+    user: root
+    notes: CLI usable headless on the workspace; GUI needs X/desktop.
+  check: pspp --version
+  version: 2.0.0-3build2 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://www.gnu.org/software/pspp/
+  verified: true
+- id: texlive-full
+  name: TeX Live (full, Ubuntu)
+  what: Complete TeX Live 2023 distribution from Ubuntu.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  licence: LPPL-1.3c
+  licence_flag: none
+  licence_notes: Mixed free licences (LPPL, GPL, OFL...); all free to use.
+  install:
+    method: apt
+    spec: texlive-full
+    sha256: null
+    user: root
+    notes: ~8 GB installed (742 packages incl. recommends, computed from noble Packages index) and TL2023 frozen.
+      Usually prefer texlive-common below or TinyTeX.
+  check: pdflatex --version && kpsewhich article.cls
+  version: 2023.20240207-1 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 8.0
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://packages.ubuntu.com/noble/texlive-full
+  verified: true
+- id: texlive-common
+  name: TeX Live (common subset, Ubuntu)
+  what: 'Practical LaTeX set: latex-extra, XeLaTeX/LuaLaTeX, latexmk, biber.'
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  licence: LPPL-1.3c
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: texlive-latex-extra texlive-xetex texlive-luatex texlive-fonts-recommended texlive-bibtex-extra latexmk
+      biber
+    sha256: null
+    user: root
+    notes: About 1.5-2 GB. Covers most journal templates; missing packages need tlmgr (not usable on Debian TeX)
+      or a TinyTeX install.
+  check: latexmk --version && xelatex --version
+  version: 2023.20240207-1 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 2.0
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://packages.ubuntu.com/noble/texlive-latex-extra
+  verified: true
+- id: tinytex
+  name: TinyTeX
+  what: Small, self-updating TeX Live distribution that installs packages on demand.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  licence: GPL-2.0-only
+  licence_flag: copyleft
+  licence_notes: TinyTeX scripts GPL-2; TeX packages keep their own licences.
+  install:
+    method: script
+    spec: wget -qO- https://yihui.org/tinytex/install-bin-unix.sh | sh   (or `quarto install tinytex`)
+    sha256: null
+    user: workspace
+    notes: Per-user (~/.TinyTeX); ~250 MB base. tlmgr update works, unlike Ubuntu TeX Live.
+  check: ~/bin/tlmgr --version
+  version: tracks current TeX Live (checked 2026-12-06, not checked)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Downloads from CTAN mirrors on demand.
+  security_notes: ''
+  wall_e: false
+  source: https://yihui.org/tinytex/
+  verified: false
+- id: typst
+  name: Typst
+  what: Modern markup typesetting system, a fast LaTeX alternative.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  - design
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Compiler Apache-2.0. The typst.app web editor is a separate proprietary service.
+  install:
+    method: binary
+    spec: https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
+    sha256: null
+    user: root
+    notes: Not in noble apt. Single static binary. Quarto also bundles Typst.
+  check: typst --version
+  version: 0.15.1 (checked 2026-12-06, ghcr.io/typst/typst tags)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: Downloads @preview packages from packages.typst.org on first use.
+  security_notes: ''
+  wall_e: false
+  source: https://typst.app/
+  verified: true
+- id: pandoc
+  name: Pandoc
+  what: Universal document converter (Markdown, Word, LaTeX, HTML, EPUB ...).
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  - data
+  licence: GPL-2.0-or-later
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: pandoc
+    sha256: null
+    user: root
+    notes: noble version is fine for most work; for newer features install the upstream .deb from github.com/jgm/pandoc/releases
+      (pandoc-<ver>-1-amd64.deb). Quarto bundles its own Pandoc.
+  check: pandoc --version
+  version: noble 3.1.3+ds-2 ; upstream 3.14.0 (checked 2026-12-06, pandoc/core Docker Hub tags)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://pandoc.org/
+  verified: true
+- id: overleaf-ce
+  name: Overleaf Community Edition
+  what: Self-hosted collaborative LaTeX editor.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: AGPL-3.0. Server Pro features (SSO, tracked changes, sandboxed compiles) are proprietary-paid.
+    CE compiles run unsandboxed inside the container.
+  install:
+    method: docker
+    spec: sharelatex/sharelatex:6.3.4 (via github.com/overleaf/toolkit)
+    sha256: null
+    user: root
+    notes: Needs MongoDB (replica set) and Redis; the image contains a minimal TeX Live (tlmgr install scheme-full
+      inside container for ~5+ GB more). Local accounts only in CE; front with Caddy forward-auth.
+  check: docker image inspect sharelatex/sharelatex:6.3.4
+  version: 6.3.4 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 6.0
+  network_telemetry: none known
+  security_notes: 'Overleaf warns CE is for trusted users only: LaTeX shell-escape/compiles can read files in the
+    container. Only for groups whose members all trust each other.'
+  wall_e: false
+  source: https://github.com/overleaf/overleaf
+  verified: true
+- id: zotero-desktop
+  name: Zotero
+  what: Reference manager with group libraries and Word/LibreOffice/Google Docs plugins.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  - biology
+  - medicine
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: Free; zotero.org storage beyond 300 MB is paid (WebDAV to Nextcloud avoids that).
+  install:
+    method: manual
+    spec: Member's desktop app from zotero.org/download
+    sha256: null
+    user: workspace
+    notes: Point Zotero file sync at the group's Nextcloud WebDAV (https://<workspace>/remote.php/dav/files/<user>/zotero)
+      to keep PDFs in the workspace.
+  check: 'true'
+  version: unknown (checked 2026-12-06; upstream release page not reachable from research sandbox)
+  gpu: none
+  disk_gb: 0
+  network_telemetry: Syncs metadata to zotero.org if sync enabled.
+  security_notes: ''
+  wall_e: false
+  source: https://www.zotero.org/
+  verified: false
+- id: zotero-translation-server
+  name: Zotero translation server
+  what: HTTP service that turns URLs/DOIs into citation metadata using Zotero translators.
+  category: writing
+  fields:
+  - writing
+  - humanities
+  - general
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: ''
+  install:
+    method: docker
+    spec: zotero/translation-server:2.0.6
+    sha256: null
+    user: root
+    notes: Image tags are infrequent; translators are fetched from git at build time, so rebuild from source for
+      fresh translators. Useful for Agora's own citation features too.
+  check: 'curl -sf -d ''https://doi.org/10.1038/nature12373'' -H ''Content-Type: text/plain'' http://127.0.0.1:1969/web'
+  version: 2.0.6 (image dated 2025-01-21; checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Fetches the target URLs (outbound requests to publishers).
+  security_notes: 'SSRF risk: do not expose publicly; it fetches arbitrary URLs.'
+  wall_e: false
+  source: https://github.com/zotero/translation-server
+  verified: true
+- id: jupyter-book
+  name: Jupyter Book 2
+  what: Builds books and articles from Markdown and notebooks (now built on MyST).
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  - data
+  - biology
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: uv-tool
+    spec: jupyter-book==2.2.0
+    sha256: null
+    user: workspace
+    notes: Jupyter Book 2 wraps the mystmd Node engine (needs Node.js); 1.x (Sphinx) projects need migration.
+  check: jupyter-book --version
+  version: 2.2.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Inherits mystmd's anonymous telemetry setting (not verified).
+  security_notes: ''
+  wall_e: false
+  source: https://jupyterbook.org/
+  verified: false
+- id: mystmd
+  name: MyST Markdown (mystmd)
+  what: Scientific Markdown toolchain producing websites, PDF (LaTeX/Typst) and JATS.
+  category: writing
+  fields:
+  - writing
+  - general
+  - humanities
+  - math
+  - physics
+  - stats-social
+  - data
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: npm
+    spec: mystmd@1.15.0
+    sha256: null
+    user: workspace
+    notes: Also on PyPI as mystmd (bundles a Node launcher).
+  check: myst --version
+  version: 1.15.0 (checked 2026-12-06, npm + PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: Possible anonymous CLI telemetry; check `myst --help` for a telemetry toggle (not verified).
+  security_notes: ''
+  wall_e: false
+  source: https://mystmd.org/
+  verified: false
+- id: hugo
+  name: Hugo (extended)
+  what: Fast static site generator for group websites and blogs.
+  category: writing
+  fields:
+  - writing
+  - design
+  - marketing
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/gohugoio/hugo/releases/download/v0.171.1/hugo_extended_0.171.1_linux-amd64.deb
+    sha256: null
+    user: root
+    notes: Release includes hugo_<ver>_checksums.txt. noble's hugo works but is ~50 versions behind and many themes
+      require newer.
+  check: hugo version
+  version: 0.171.1 (checked 2026-12-06, ghcr.io/gohugoio/hugo tags); noble apt is 0.123.7
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://gohugo.io/
+  verified: true
+- id: ghost
+  name: Ghost
+  what: Publishing platform for blogs and newsletters with memberships.
+  category: writing
+  fields:
+  - writing
+  - marketing
+  - design
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. Ghost(Pro) hosting is a paid service; self-host is free.
+  install:
+    method: docker
+    spec: ghost:6.81.2
+    sha256: null
+    user: root
+    notes: 'Needs MySQL 8 in production and an SMTP/Mailgun account for newsletters (bulk email requires Mailgun:
+      a paid external service, flag to NEEDS_HUMAN).'
+  check: docker image inspect ghost:6.81.2
+  version: 6.81.2 (checked 2026-12-06, Docker Hub official image)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: Update check (privacy.useUpdateCheck=false); Ghost 6 social-web/ActivityPub features call ap.ghost.org
+    unless disabled.
+  security_notes: ''
+  wall_e: false
+  source: https://ghost.org/docs/install/docker/
+  verified: false
+- id: forgejo
+  name: Forgejo
+  what: Self-hosted Git forge (issues, PRs, packages, Actions) run by Codeberg e.V.
+  category: collaboration
+  fields:
+  - general
+  - engineering
+  - data
+  - writing
+  licence: GPL-3.0-or-later
+  licence_flag: copyleft
+  licence_notes: GPL-3.0-or-later since v9 (2024); earlier MIT. Use is unaffected.
+  install:
+    method: docker
+    spec: codeberg.org/forgejo/forgejo:<major> (pin current LTS)
+    sha256: null
+    user: root
+    notes: Recommended forge for groups (community-governed). Forgejo Actions runner is a separate container. OIDC
+      login to Keycloak supported.
+  check: docker exec forgejo forgejo --version
+  version: unknown (checked 2026-12-06; codeberg.org unreachable from research sandbox; upstream release page not
+    reachable from research sandbox)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: 'Update checker cron contacts Forgejo release endpoint: [cron.update_checker] ENABLED=false.'
+  security_notes: 'Actions runners execute PR code: run in separate rootless/gVisor containers, not with the host
+    Docker socket.'
+  wall_e: false
+  source: https://forgejo.org/
+  verified: false
+- id: gitea
+  name: Gitea
+  what: Self-hosted Git forge (company-led upstream of Forgejo).
+  category: collaboration
+  fields:
+  - general
+  - engineering
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT; Gitea Enterprise is paid.
+  install:
+    method: docker
+    spec: gitea/gitea:28.4.0-rootless
+    sha256: null
+    user: root
+    notes: Pick Forgejo or Gitea, not both.
+  check: docker exec gitea gitea --version
+  version: 28.4.0 (checked 2026-12-06, Docker Hub; numbering jumped from 1.27.x to 28.x in late 2026)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: 'Update checker: [cron.update_checker] ENABLED=false.'
+  security_notes: ''
+  wall_e: false
+  source: https://about.gitea.com/
+  verified: false
+- id: woodpecker-ci
+  name: Woodpecker CI
+  what: Lightweight container-based CI that integrates with Forgejo/Gitea.
+  category: collaboration
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: woodpeckerci/woodpecker-server:v3.21.0 + woodpeckerci/woodpecker-agent:v3.21.0
+    sha256: null
+    user: root
+    notes: Alternative to Forgejo Actions.
+  check: docker image inspect woodpeckerci/woodpecker-server:v3.21.0
+  version: v3.21.0 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: none known
+  security_notes: 'Agent needs a Docker socket: isolate the agent (separate VM, rootless Docker or gVisor runtime).'
+  wall_e: false
+  source: https://woodpecker-ci.org/
+  verified: true
+- id: minio
+  name: MinIO (community)
+  what: 'S3-compatible object storage server: NOT recommended for new installs.'
+  category: collaboration
+  fields:
+  - general
+  - data
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: 'AGPL-3.0. 2025-26: admin console features removed from CE (May-June 2025), public binaries and
+    Docker images stopped (Oct 2025), maintenance mode (Dec 2025), GitHub repo archived (2026). minio/minio on Docker
+    Hub now returns ''object not found''. Source-only, no security fixes.'
+  install:
+    method: manual
+    spec: Do not install; use garage-s3
+    sha256: null
+    user: root
+    notes: 'Existing users: migrate to Garage (or SeaweedFS). Community forks exist but are not vetted.'
+  check: 'true'
+  version: final CE state, archived (checked 2026-12-06)
+  gpu: none
+  disk_gb: 0
+  network_telemetry: n/a
+  security_notes: 'Unmaintained: no security patches.'
+  wall_e: false
+  source: https://github.com/minio/minio
+  verified: true
+- id: garage-s3
+  name: Garage
+  what: Lightweight geo-distributed S3-compatible object store for small clusters.
+  category: collaboration
+  fields:
+  - general
+  - data
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: AGPL-3.0; unmodified internal use is fine.
+  install:
+    method: docker
+    spec: dxflrs/garage:v2.6.0
+    sha256: null
+    user: root
+    notes: Single-node works; set replication_factor=1. No web console (CLI/admin API).
+  check: docker exec garage /garage status
+  version: v2.6.0 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://garagehq.deuxfleurs.fr/
+  verified: true
+- id: syncthing
+  name: Syncthing
+  what: Peer-to-peer continuous file sync between members' devices and the workspace.
+  category: collaboration
+  fields:
+  - general
+  licence: MPL-2.0
+  licence_flag: copyleft
+  licence_notes: MPL-2.0 (file-level copyleft).
+  install:
+    method: apt
+    spec: syncthing
+    sha256: null
+    user: workspace
+    notes: noble 1.27 gets Ubuntu security fixes; upstream v2 (new SQLite index) is via apt.syncthing.net channel
+      stable-v2 (key https://syncthing.net/release-key.gpg; not verified). Run as systemd user service syncthing@<user>.
+  check: syncthing --version
+  version: noble 1.27.2 ; upstream 2.1.7 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: 'Usage reporting is opt-in (prompted). Global discovery and relays (run by the project) are
+    on by default: disable with globalAnnounceEnabled=false, relaysEnabled=false when using the tailnet.'
+  security_notes: GUI on 127.0.0.1:8384 only; set a GUI password.
+  wall_e: false
+  source: https://syncthing.net/
+  verified: true
+- id: vaultwarden
+  name: Vaultwarden
+  what: Lightweight Bitwarden-compatible password manager server for shared group secrets.
+  category: collaboration
+  fields:
+  - general
+  licence: AGPL-3.0-only
+  licence_flag: copyleft-network
+  licence_notes: Unofficial reimplementation, not affiliated with Bitwarden; uses official Bitwarden clients.
+  install:
+    method: docker
+    spec: vaultwarden/server:1.37.5
+    sha256: null
+    user: root
+    notes: SIGNUPS_ALLOWED=false, ADMIN_TOKEN as argon2 hash, HTTPS only via Caddy.
+  check: docker image inspect vaultwarden/server:1.37.5
+  version: 1.37.5 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: 'Fetches website icons: ICON_SERVICE=internal or DISABLE_ICON_DOWNLOAD=true to stop outbound
+    lookups.'
+  security_notes: 'Holds the group''s credentials: back up encrypted, restrict admin page to tailnet.'
+  wall_e: false
+  source: https://github.com/dani-garcia/vaultwarden
+  verified: true
+- id: uptime-kuma
+  name: Uptime Kuma
+  what: Self-hosted uptime monitor with status pages and notifications.
+  category: collaboration
+  fields:
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: docker
+    spec: louislam/uptime-kuma:2.5.13
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect louislam/uptime-kuma:2.5.13
+  version: 2.5.13 stable (checked 2026-12-06, Docker Hub; 3.0 in beta)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: none known
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/louislam/uptime-kuma
+  verified: true
+- id: restic
+  name: restic
+  what: Encrypted, deduplicating backup tool to S3/SFTP/local repos.
+  category: collaboration
+  fields:
+  - general
+  licence: BSD-2-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt
+    spec: restic
+    sha256: null
+    user: root
+    notes: '`restic self-update` works only for upstream binaries; for apt keep noble or install release binary
+      (signed SHA256SUMS). Back up Nextcloud data, DB dumps and docker volumes to off-site storage.'
+  check: restic version
+  version: noble 0.16.4 ; upstream 0.20.0 (checked 2026-12-06, Docker Hub)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://restic.net/
+  verified: true
+- id: borgbackup
+  name: BorgBackup + borgmatic
+  what: Deduplicating encrypted backups with a config-driven wrapper.
+  category: collaboration
+  fields:
+  - general
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: borgmatic is GPL-3.0.
+  install:
+    method: apt
+    spec: borgbackup borgmatic
+    sha256: null
+    user: root
+    notes: 'Needs an SSH-reachable borg server (e.g. BorgBase, Hetzner Storage Box: paid). restic is simpler for
+      S3 targets.'
+  check: borg --version && borgmatic --version
+  version: borg 1.2.8, borgmatic 1.8.3 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://www.borgbackup.org/
+  verified: true
+- id: tailscale
+  name: Tailscale client
+  what: WireGuard mesh VPN client, used to join a group's own server to Agora (Tailscale or Headscale control plane).
+  category: collaboration
+  fields:
+  - general
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: Client is BSD-3. Tailscale's hosted control plane is proprietary (free tier limits); Headscale
+    avoids it.
+  install:
+    method: apt-repo
+    spec: tailscale
+    repo:
+      key_url: https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg
+      fingerprint: 2596 A99E AAB3 3821 893C  0A79 458C A832 957F 5868
+      line: deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu
+        noble main
+    sha256: null
+    user: root
+    notes: Fingerprint from memory, not verified. Join Headscale with `tailscale up --login-server https://<headscale>`.
+  check: tailscale version
+  version: 1.106.4 (checked 2026-12-06, tailscale/tailscale Docker Hub tags)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: Uploads client logs to log.tailscale.io by default; disable with TS_NO_LOGS_NO_SUPPORT=true
+    (or --no-logs-no-support).
+  security_notes: Use ACLs/tags so a group's node only reaches Agora services it needs.
+  wall_e: false
+  source: https://tailscale.com/kb/1031/install-linux
+  verified: false
+- id: headscale
+  name: Headscale
+  what: Open-source self-hosted Tailscale control server.
+  category: collaboration
+  fields:
+  - general
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/juanfont/headscale/releases/download/v0.28.0/headscale_0.28.0_linux_amd64.deb
+    sha256: null
+    user: root
+    notes: Normally run centrally by Agora, not per workspace; install only if a group runs its own tailnet. Release
+      ships checksums.txt.
+  check: headscale version
+  version: 0.28.0 (checked 2026-12-06, ghcr.io tags)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: Default DERP map fetched from controlplane.tailscale.com; configure own DERP to avoid.
+  security_notes: ''
+  wall_e: false
+  source: https://headscale.net/
+  verified: true
+- id: unattended-upgrades
+  name: unattended-upgrades
+  what: Automatic installation of Ubuntu security updates.
+  category: security
+  fields:
+  - general
+  licence: GPL-2.0-only
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: unattended-upgrades needrestart
+    sha256: null
+    user: root
+    notes: Installed by default on Ubuntu Server. Add third-party origins (Docker, Zabbly, Tailscale, gVisor, Trivy)
+      to Unattended-Upgrade::Origins-Pattern only if the group accepts auto-updating them; restart policy for Docker
+      updates restarts containers. Set Automatic-Reboot with a window.
+  check: systemctl is-enabled unattended-upgrades && grep -q '"1"' /etc/apt/apt.conf.d/20auto-upgrades
+  version: 2.9.1+nmu4ubuntu1 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 0.01
+  network_telemetry: 'Ubuntu motd-news and apt news fetch from motd.ubuntu.com: set ENABLED=0 in /etc/default/motd-news
+    and `pro config set apt_news=false`.'
+  security_notes: ''
+  wall_e: false
+  source: https://ubuntu.com/server/docs/package-management
+  verified: true
+- id: fail2ban
+  name: fail2ban
+  what: Bans IPs after repeated failed logins by watching logs.
+  category: security
+  fields:
+  - general
+  licence: GPL-2.0-or-later
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: fail2ban
+    sha256: null
+    user: root
+    notes: On noble set backend = systemd for sshd (no /var/log/auth.log by default without rsyslog). Pick fail2ban
+      or CrowdSec, not both on the same ports.
+  check: fail2ban-client ping
+  version: 1.0.2-3ubuntu0.1 (checked 2026-12-06, noble-updates)
+  gpu: none
+  disk_gb: 0.01
+  network_telemetry: none
+  security_notes: Only protects services whose logs it reads; with SSH only over the tailnet it matters less.
+  wall_e: false
+  source: https://github.com/fail2ban/fail2ban
+  verified: true
+- id: crowdsec
+  name: CrowdSec
+  what: Log-based intrusion detection with shared community blocklists and firewall bouncers.
+  category: security
+  fields:
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: Engine MIT. Console and premium blocklists are paid.
+  install:
+    method: script
+    spec: curl -s https://install.crowdsec.net | sh  then  apt install crowdsec crowdsec-firewall-bouncer-iptables
+    sha256: null
+    user: root
+    notes: Installer script adds the packagecloud apt repo (signed). noble's crowdsec 1.4.6 + crowdsec-firewall-bouncer
+      0.0.25 are old but signed by Ubuntu. Caddy needs the caddy-crowdsec-bouncer module (custom build).
+  check: cscli version
+  version: upstream v1.8.2 (checked 2026-12-06, Docker Hub); noble ships 1.4.6 (2023)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: 'Shares attack signals (attacker IPs, scenario, timestamp) with CrowdSec Central API to receive
+    the community blocklist: `cscli capi unregister` or disable online_client to opt out (loses blocklist).'
+  security_notes: 'Privacy: sends metadata about who attacked the server to a third party; mention in group privacy
+    notes.'
+  wall_e: false
+  source: https://www.crowdsec.net/
+  verified: false
+- id: trivy
+  name: Trivy
+  what: Scanner for vulnerabilities, secrets and misconfigurations in images, filesystems and IaC.
+  category: security
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: apt-repo
+    spec: trivy
+    repo:
+      key_url: https://aquasecurity.github.io/trivy-repo/deb/public.key
+      fingerprint: null
+      line: deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic
+        main
+    sha256: null
+    user: root
+    notes: Key must be dearmored. Use it in agora-install to scan bundle images before starting them (trivy image
+      --severity HIGH,CRITICAL).
+  check: trivy --version
+  version: 0.77.0 (checked 2026-12-06, aquasec/trivy Docker Hub tags)
+  gpu: none
+  disk_gb: 1.0
+  network_telemetry: Downloads vulnerability DB from mirror.gcr.io/ghcr.io on each run (cache it); version-update
+    notice can be skipped with --skip-version-check.
+  security_notes: 'Supply-chain incident 2026-03-19/22 (CVE-2026-33634, GHSA-69fq-xp46-6x23): malicious Trivy v0.69.4
+    was published to GitHub, deb/rpm repos and get.trivy.dev, and Docker Hub images 0.69.4-0.69.6; trivy-action/setup-trivy
+    tags were hijacked. Never pin 0.69.4-0.69.6; pin image digests; check any host that ran those versions for credential
+    theft.'
+  wall_e: false
+  source: https://trivy.dev/latest/getting-started/installation/
+  verified: true
+- id: grype
+  name: Grype
+  what: Vulnerability scanner for container images and SBOMs.
+  category: security
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.deb
+    sha256: null
+    user: root
+    notes: Release has checksums.txt signed with cosign. Pairs with Syft SBOMs.
+  check: grype version
+  version: 0.122.1 (checked 2026-12-06, Docker Hub anchore/grype)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: Checks for app updates (GRYPE_CHECK_FOR_APP_UPDATE=false); DB from grype.anchore.io.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/anchore/grype
+  verified: true
+- id: syft
+  name: Syft
+  what: Generates SBOMs (SPDX/CycloneDX) for images and filesystems.
+  category: security
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.deb
+    sha256: null
+    user: root
+    notes: agora-install can store an SBOM per installed bundle for audit.
+  check: syft version
+  version: 1.57.2 (checked 2026-12-06, Docker Hub anchore/syft)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: Update check (SYFT_CHECK_FOR_APP_UPDATE=false).
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/anchore/syft
+  verified: true
+- id: cosign
+  name: cosign
+  what: Sigstore tool to sign and verify container images and blobs.
+  category: security
+  fields:
+  - general
+  - engineering
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: ''
+  install:
+    method: binary
+    spec: https://github.com/sigstore/cosign/releases (cosign_<ver>_amd64.deb; v3.x line)
+    sha256: null
+    user: root
+    notes: Use to verify upstream images that publish signatures before agora-install runs them.
+  check: cosign version
+  version: v3.x (at least v3.0.4 seen in ghcr tags; latest not confirmed, checked 2026-12-06)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: Keyless signing/verification talks to public Fulcio/Rekor.
+  security_notes: 'Keyless signing writes the signer''s identity (e-mail/OIDC subject) to the public Rekor log permanently:
+    use key-based signing for private groups.'
+  wall_e: false
+  source: https://docs.sigstore.dev/
+  verified: false
+- id: clamav
+  name: ClamAV
+  what: Open-source antivirus engine for scanning uploaded files.
+  category: security
+  fields:
+  - general
+  licence: GPL-2.0-only
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: clamav clamav-daemon
+    sha256: null
+    user: root
+    notes: 'clamd needs ~1.5-3 GB RAM for signatures: heavy on small VPS. Useful with Nextcloud''s antivirus app.'
+  check: clamscan --version
+  version: 1.5.4+dfsg-0ubuntu0.24.04.1 (checked 2026-12-06, noble-updates)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: freshclam downloads signatures from database.clamav.net (Cloudflare); no telemetry.
+  security_notes: ''
+  wall_e: false
+  source: https://www.clamav.net/
+  verified: true
+- id: lynis
+  name: Lynis
+  what: Host security audit tool producing hardening suggestions.
+  category: security
+  fields:
+  - general
+  licence: GPL-3.0-only
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: lynis
+    sha256: null
+    user: root
+    notes: Run `lynis audit system` after each bundle install and keep the report in the audit log.
+  check: lynis --version
+  version: 3.0.9-1 (checked 2026-12-06, noble)
+  gpu: none
+  disk_gb: 0.01
+  network_telemetry: none (upload only in paid Enterprise).
+  security_notes: ''
+  wall_e: false
+  source: https://cisofy.com/lynis/
+  verified: true
+- id: auditd
+  name: auditd
+  what: Linux kernel audit daemon for recording security-relevant events.
+  category: security
+  fields:
+  - general
+  licence: GPL-2.0-or-later
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: auditd audispd-plugins
+    sha256: null
+    user: root
+    notes: Ship a small rule set (exec of agora-install, changes to /etc/sudoers, docker socket access). Watch log
+      volume on small disks.
+  check: systemctl is-active auditd
+  version: 1:3.1.2-2.1ubuntu0.1 (checked 2026-12-06, noble-updates)
+  gpu: none
+  disk_gb: 0.05
+  network_telemetry: none
+  security_notes: 'Logs may include command lines of members: apply least-data logging and retention limits.'
+  wall_e: false
+  source: https://github.com/linux-audit/audit-userspace
+  verified: true
+- id: apparmor-profiles
+  name: AppArmor profiles
+  what: Extra AppArmor profiles and tools for confining services.
+  category: security
+  fields:
+  - general
+  licence: GPL-2.0-only
+  licence_flag: copyleft
+  licence_notes: ''
+  install:
+    method: apt
+    spec: apparmor-utils apparmor-profiles apparmor-profiles-extra
+    sha256: null
+    user: root
+    notes: AppArmor is on by default in Ubuntu; Docker applies docker-default profile. Ubuntu 24.04 also restricts
+      unprivileged user namespaces, which affects rootless Docker/Podman/Apptainer (they need their own profiles).
+  check: aa-status --enabled
+  version: 4.0.1really4.0.1-0ubuntu0.24.04.9 (checked 2026-12-06, noble-updates)
+  gpu: none
+  disk_gb: 0.01
+  network_telemetry: none
+  security_notes: ''
+  wall_e: false
+  source: https://ubuntu.com/server/docs/apparmor
+  verified: true

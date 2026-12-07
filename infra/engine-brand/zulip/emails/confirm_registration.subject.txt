@@ -1,0 +1,5 @@
+{% if create_realm %}
+{{ _("Create your Agora organization") }}
+{% else %}
+{{ _("Activate your Agora account") }}
+{% endif %}

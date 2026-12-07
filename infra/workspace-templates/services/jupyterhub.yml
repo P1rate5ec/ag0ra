@@ -1,0 +1,7 @@
+# Notebooks: JupyterHub (BSD). Image tag UNVERIFIED.
+jupyterhub:
+  image: quay.io/jupyterhub/jupyterhub:5
+  restart: unless-stopped
+  command: ["jupyterhub", "-f", "/srv/jupyterhub/jupyterhub_config.py"]
+  env_file: /srv/workspace/secrets/jupyterhub.env
+  volumes: ["/srv/workspace/jupyterhub:/srv/jupyterhub", "/srv/workspace/notebooks:/home"]

@@ -1,0 +1,21 @@
+[Unit]
+Description=Agora backup: Postgres dumps (encrypted, append-only repo)
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=agora-backup-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/agora/infra/backup/backup-postgres.sh
+EnvironmentFile=/etc/agora/backup.env
+User=root
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=4h
+# Hardening: the script needs docker and the repository only.
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

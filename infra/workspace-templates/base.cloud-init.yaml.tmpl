@@ -1,0 +1,87 @@
+#cloud-config
+# Agora group workspace, template "@@{template}". Rendered by services/agora/modules/workspaces/templates.py.
+# This file is sent to the hosting provider as user-data. It must NEVER contain a secret: every password and
+# the disk-encryption passphrase are generated on the server at first boot (see agora-setup.sh).
+# Package and image versions marked UNVERIFIED must be checked by a human before launch.
+hostname: @@{short_name}
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io            # Ubuntu archive build (UNVERIFIED version on 24.04)
+  - docker-compose-v2
+  - cryptsetup
+  - unattended-upgrades
+  - ufw
+  - age                  # X25519 encryption to the admins' public keys
+  - jq
+  - inotify-tools
+@@{extra_packages}
+write_files:
+  - path: /etc/agora/workspace.json
+    permissions: "0644"
+    content: |
+      @@{workspace_json}
+  - path: /etc/agora/recipients.txt
+    permissions: "0644"
+    content: |
+@@{recipients}
+  - path: /etc/agora/upload-rules.json
+    permissions: "0644"
+    content: |
+      @@{rules_json}
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /opt/agora/Caddyfile
+    permissions: "0644"
+    content: |
+@@{caddyfile}
+  - path: /opt/agora/docker-compose.yml
+    permissions: "0644"
+    content: |
+@@{compose}
+  - path: /usr/local/sbin/agora-setup
+    permissions: "0700"
+    content: |
+@@{setup_script}
+  - path: /usr/local/sbin/agora-unlock
+    permissions: "0700"
+    content: |
+@@{unlock_script}
+  - path: /usr/local/sbin/agora-set-rules
+    permissions: "0700"
+    content: |
+@@{set_rules_script}
+  - path: /usr/local/sbin/agora-export
+    permissions: "0700"
+    content: |
+@@{export_script}
+  - path: /usr/local/sbin/agora-upload-hook
+    permissions: "0700"
+    content: |
+@@{upload_hook_script}
+@@{mesh_files}
+@@{install_files}
+  - path: /etc/systemd/system/agora-upload-hook.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Agora workspace upload rules (group-chosen; runs only on this server)
+      After=docker.service
+      [Service]
+      ExecStart=/usr/local/sbin/agora-upload-hook
+      Restart=always
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [ufw, default, deny, incoming]
+@@{firewall_cmds}
+  - [ufw, --force, enable]
+  - [systemctl, enable, --now, unattended-upgrades]
+  - [/usr/local/sbin/agora-setup]
+@@{mesh_cmds}
+  - [docker, compose, -f, /opt/agora/docker-compose.yml, up, -d]
+  - [systemctl, enable, --now, agora-upload-hook]
+@@{install_cmds}

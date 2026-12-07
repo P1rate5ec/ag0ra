@@ -1,0 +1,3829 @@
+# Agora workspace install catalogue: tools added from the field audit of 2026-12-06
+# Evidence: ./shots/workspace-audit/findings-*.md (handoff sections 3 and 4, the swap-table ids, and the paid link-outs).
+# Package names were checked on 2026-12-06 against conda-forge/bioconda channeldata, the Ubuntu noble archive, PyPI and npm.
+# Licences marked 'per conda-forge/bioconda metadata' come from that channeldata; others are from the audit or marked as background knowledge.
+# Install routes are UNVERIFIED (nothing was installed): every entry is verified: false.
+# Self-hosted web apps use the suggested path /opt/agora/apps/<id>/compose.yaml in their check (a convention to confirm).
+# Skipped because they already exist: pspp, sagemath, maxima (cas-classic), calculix and elmer (fem-solvers), or-tools (open-optimization),
+# nilearn (medimg-python), seurat (bioconductor), astro-catalog-tools split (not in scope).
+tools:
+  # ---------------------------------------------------------------- scientific python (bundle scientific-python)
+  - id: python-scientific
+    name: "Scientific Python core"
+    what: "NumPy, SciPy, pandas, matplotlib, seaborn, statsmodels, scikit-learn and h5py in one Jupyter-ready environment."
+    category: data
+    fields: [general, data, physics, math, engineering]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "All BSD-3-Clause except matplotlib (PSF-2.0-style); free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::numpy conda-forge::scipy conda-forge::pandas conda-forge::matplotlib conda-forge::seaborn conda-forge::statsmodels conda-forge::scikit-learn conda-forge::h5py conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: "The swap table's MATLAB alternative. Register the env as a Jupyter kernel."
+    check: "python -c \"import numpy, scipy, pandas, matplotlib, seaborn, statsmodels, sklearn, h5py\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://scipy.org/
+    verified: false
+
+  - id: sympy
+    name: "SymPy"
+    what: "Symbolic mathematics (algebra, calculus, equation solving) as a pure Python library."
+    category: math
+    fields: [math, physics, general]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::sympy"
+      sha256: null
+      user: root
+      notes: "Same env as python-scientific. Swap-table open option for Mathematica/Maple."
+    check: "python -c \"import sympy\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.sympy.org/
+    verified: false
+
+  # ---------------------------------------------------------------- build and HPC base (bundle build-hpc)
+  - id: gfortran-toolchain
+    name: "GNU Fortran/C/C++ toolchain"
+    what: "Fortran, C and C++ compilers plus CMake, the base for building most simulation codes."
+    category: runtime
+    fields: [physics, chemistry, engineering, earth-climate, general]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Compilers are GPL with the GCC runtime exception: programs you compile are not affected. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "gfortran build-essential cmake"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v gfortran && command -v cmake"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://gcc.gnu.org/fortran/
+    verified: false
+
+  - id: openmpi
+    name: "Open MPI"
+    what: "MPI library and launcher (mpirun) for parallel simulation codes."
+    category: runtime
+    fields: [physics, chemistry, engineering, earth-climate]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "openmpi-bin libopenmpi-dev"
+      sha256: null
+      user: root
+      notes: "Pixi envs may bring their own MPI (mpich/openmpi from conda-forge); do not mix with the apt one in one build."
+    check: "command -v mpirun && command -v mpicc"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Do not run mpirun as root; the workspace user is enough."
+    wall_e: false
+    source: https://www.open-mpi.org/
+    verified: false
+
+  - id: petsc
+    name: "PETSc + petsc4py"
+    what: "Scalable linear/nonlinear solvers and time-steppers for PDEs, with Python bindings."
+    category: math
+    fields: [math, physics, engineering]
+    licence: "BSD-2-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::petsc conda-forge::petsc4py"
+      sha256: null
+      user: root
+      notes: "conda-forge build bundles its own MPI. SLEPc (eigenvalues) is a common add-on: conda-forge::slepc4py."
+    check: "python -c \"import petsc4py\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://petsc.org/
+    verified: false
+
+  - id: fftw
+    name: "FFTW"
+    what: "Fast Fourier transform library (serial and MPI) that many physics codes link against."
+    category: math
+    fields: [physics, chemistry, math]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "GPL: linking it into software you distribute makes that software GPL; MIT sells a non-GPL licence. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "libfftw3-dev libfftw3-mpi-dev"
+      sha256: null
+      user: root
+      notes: ""
+    check: "test -f /usr/include/fftw3.h"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.fftw.org/
+    verified: false
+
+  - id: hpc-math-libs
+    name: "GSL + Eigen + OpenBLAS"
+    what: "Numerical C/C++ libraries (special functions, linear algebra, BLAS) needed to compile research codes."
+    category: math
+    fields: [physics, math, engineering]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "GSL is GPL-3.0; Eigen is MPL-2.0; OpenBLAS is BSD-3-Clause. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "libgsl-dev libeigen3-dev libopenblas-dev"
+      sha256: null
+      user: root
+      notes: "Listed on NCAR's HPC software list (audit, verified)."
+    check: "test -f /usr/include/gsl/gsl_math.h"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.gnu.org/software/gsl/
+    verified: false
+
+  - id: slurm-single-node
+    name: "Slurm (single node)"
+    what: "Batch scheduler so several group members can queue jobs fairly on one shared server."
+    category: runtime
+    fields: [general, physics, biology, chemistry]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL-2.0 per audit). SchedMD sells support."
+    install:
+      method: apt
+      spec: "slurm-wlm munge"
+      sha256: null
+      user: root
+      notes: "Ubuntu noble ships Slurm 23.11 (audit, verified). Needs a slurm.conf for one node and the munge key; Agora should template both."
+    check: "command -v slurmctld && command -v sbatch"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Keep slurmctld/slurmd ports (6817/6818) closed to the internet; munge key readable by root only."
+    wall_e: false
+    source: https://slurm.schedmd.com/
+    verified: false
+
+  - id: gnuplot
+    name: "gnuplot"
+    what: "Command-line plotting program for quick and publication-quality 2D/3D graphs."
+    category: data
+    fields: [physics, engineering, general]
+    licence: "Gnuplot"
+    licence_flag: none
+    licence_notes: "Free, permissive gnuplot licence (modified versions must be shipped as patches)."
+    install:
+      method: apt
+      spec: "gnuplot"
+      sha256: null
+      user: root
+      notes: "Use gnuplot-nox on headless servers without X."
+    check: "command -v gnuplot"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: http://www.gnuplot.info/
+    verified: false
+
+  # ---------------------------------------------------------------- bioimage analysis (bundle bioimage)
+  - id: fiji
+    name: "Fiji (ImageJ2)"
+    what: "The standard desktop image-analysis app for microscopy, with macros and plugins (Bio-Formats, TrackMate, BigStitcher)."
+    category: science
+    fields: [biology, medicine]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use; individual plugins have their own licences (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::fiji"
+      sha256: null
+      user: root
+      notes: "GUI: run in the webtop. Official route is the zip with bundled Java 21."
+    check: "command -v ImageJ || command -v fiji"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1.5
+    gui: true
+    network_telemetry: "Built-in updater contacts update sites on start; disable auto-check by default (audit privacy list)."
+    security_notes: ""
+    wall_e: false
+    source: https://fiji.sc/
+    verified: false
+
+  - id: napari
+    name: "napari"
+    what: "Fast n-dimensional image viewer for Python with a plugin ecosystem."
+    category: science
+    fields: [biology, medicine]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use; plugins carry their own licences (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::napari conda-forge::pyqt"
+      sha256: null
+      user: root
+      notes: "GUI needs the webtop; library use works headless."
+    check: "command -v napari"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 1
+    gui: true
+    network_telemetry: "Plugin manager queries the napari hub/PyPI when opened; keep update checks off by default."
+    security_notes: "Plugins are arbitrary Python code from PyPI."
+    wall_e: false
+    source: https://napari.org/
+    verified: false
+
+  - id: cellprofiler
+    name: "CellProfiler"
+    what: "Batch pipelines that measure cells in thousands of microscopy images (high-content screening)."
+    category: science
+    fields: [biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::cellprofiler"
+      sha256: null
+      user: root
+      notes: "Headless batch: cellprofiler -c -r -p pipeline.cppipe. GUI in the webtop. Bioconda recipe confirmed by the audit."
+    check: "command -v cellprofiler"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "Checks for updates online (unverified)."
+    security_notes: ""
+    wall_e: false
+    source: https://cellprofiler.org/
+    verified: false
+
+  - id: qupath
+    name: "QuPath"
+    what: "Digital pathology and whole-slide image analysis desktop app."
+    category: science
+    fields: [biology, medicine]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL-3, unverified by the audit)."
+    install:
+      method: manual
+      spec: "Linux tar.xz from https://qupath.github.io/ unpacked to /opt/QuPath; run in the webtop"
+      sha256: null
+      user: root
+      notes: "Bundles its own Java runtime. Not on conda-forge/bioconda."
+    check: "command -v QuPath"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "Checks GitHub for updates on start (unverified); turn off in preferences."
+    security_notes: "Whole-slide images can be patient data: de-identify before upload."
+    wall_e: false
+    source: https://qupath.github.io/
+    verified: false
+
+  - id: ilastik
+    name: "ilastik"
+    what: "Interactive machine-learning pixel and object classification for bioimages, no coding needed."
+    category: science
+    fields: [biology]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL per audit; exact version not checked)."
+    install:
+      method: manual
+      spec: "Official Linux tarball from https://www.ilastik.org/download, or conda from the ilastik-forge channel"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge; ilastik-forge channel verified by the audit. Headless mode: run_ilastik.sh --headless."
+    check: "test -x /opt/ilastik/run_ilastik.sh"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 3
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://www.ilastik.org/
+    verified: false
+
+  - id: cellpose
+    name: "Cellpose"
+    what: "Deep-learning cell and nucleus segmentation that works on many image types out of the box."
+    category: science
+    fields: [biology, medicine]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Code is BSD-3; check the terms of pretrained models you download (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::cellpose"
+      sha256: null
+      user: root
+      notes: "GPU strongly recommended (CPU is slow). GUI needs pyqt and the webtop."
+    check: "command -v cellpose"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Downloads pretrained model weights on first use."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/MouseLand/cellpose
+    verified: false
+
+  - id: stardist
+    name: "StarDist"
+    what: "Deep-learning nucleus segmentation with star-convex shapes (Python, also a Fiji/napari plugin)."
+    category: science
+    fields: [biology, medicine]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::stardist"
+      sha256: null
+      user: root
+      notes: "Needs TensorFlow; GPU optional."
+    check: "python -c \"import stardist\""
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Downloads pretrained models on first use."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/stardist/stardist
+    verified: false
+
+  - id: bioimage-python
+    name: "Bioimage Python libraries"
+    what: "scikit-image, tifffile, OME-Zarr, bioio readers and OpenCV for scripted microscopy analysis."
+    category: science
+    fields: [biology, medicine, data]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "All BSD/Apache-style; free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::scikit-image conda-forge::tifffile conda-forge::ome-zarr conda-forge::bioio conda-forge::bioio-ome-tiff conda-forge::bioio-tifffile conda-forge::opencv"
+      sha256: null
+      user: root
+      notes: "Proprietary microscope formats (CZI, ND2, LIF) need Bio-Formats: use Fiji, or bioio-bioformats from PyPI (needs Java)."
+    check: "python -c \"import skimage, tifffile, ome_zarr, bioio, cv2\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://scikit-image.org/
+    verified: false
+
+  - id: omero
+    name: "OMERO"
+    what: "Server for managing, viewing and sharing large microscopy image collections with metadata."
+    category: science
+    fields: [biology]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL per audit, unverified)."
+    install:
+      method: manual
+      spec: "Docker compose from the OME project (openmicroscopy omero-server + omero-web + Postgres); pin image tags when adopting"
+      sha256: null
+      user: root
+      notes: "Optional (P2). No fixed image tag was checked by the audit."
+    check: "test -f /opt/agora/apps/omero/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 20
+    gui: false
+    network_telemetry: ""
+    security_notes: "Put behind Agora's proxy; images may contain patient data."
+    wall_e: false
+    source: https://www.openmicroscopy.org/omero/
+    verified: false
+
+  # ---------------------------------------------------------------- neuroimaging (bundle neuroimaging; nilearn is already in medimg-python)
+  - id: fmriprep
+    name: "fMRIPrep"
+    what: "Robust, standardised preprocessing of BIDS fMRI data, run as a container."
+    category: medicine
+    fields: [medicine, biology]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Apache-2.0; the container includes FSL, FreeSurfer, ANTs and AFNI, which keep their own terms (FSL non-commercial)."
+    install:
+      method: manual
+      spec: "apptainer build /opt/agora/apptainer/fmriprep.sif docker://nipreps/fmriprep:<pinned version>"
+      sha256: null
+      user: root
+      notes: "Needs the apptainer entry and a free FreeSurfer licence file (--fs-license-file). No tag was checked by the audit: pin one when adopting."
+    check: "test -f /opt/agora/apptainer/fmriprep.sif"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 20
+    gui: false
+    network_telemetry: "Downloads TemplateFlow templates on first run; anonymous usage tracking can be turned off with --notrack (verify)."
+    security_notes: "Data must be de-identified (defaced) BIDS before upload."
+    wall_e: false
+    source: https://fmriprep.org/
+    verified: false
+
+  - id: mriqc
+    name: "MRIQC"
+    what: "Automatic image-quality metrics and reports for structural and functional MRI (BIDS), run as a container."
+    category: medicine
+    fields: [medicine]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use."
+    install:
+      method: manual
+      spec: "apptainer build /opt/agora/apptainer/mriqc.sif docker://nipreps/mriqc:<pinned version>"
+      sha256: null
+      user: root
+      notes: "Pin a tag when adopting (none checked by the audit)."
+    check: "test -f /opt/agora/apptainer/mriqc.sif"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 10
+    gui: false
+    network_telemetry: "By default submits anonymised quality metrics to the MRIQC web API; pass --no-sub (verify) and --notrack."
+    security_notes: ""
+    wall_e: false
+    source: https://mriqc.readthedocs.io/
+    verified: false
+
+  - id: mne
+    name: "MNE-Python"
+    what: "EEG, MEG and sEEG analysis: preprocessing, source estimation, statistics and visualisation."
+    category: medicine
+    fields: [medicine, biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::mne"
+      sha256: null
+      user: root
+      notes: "3D plots need the webtop or a notebook backend."
+    check: "command -v mne"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1.5
+    gui: false
+    network_telemetry: "Sample datasets download on request."
+    security_notes: ""
+    wall_e: false
+    source: https://mne.tools/
+    verified: false
+
+  - id: afni
+    name: "AFNI"
+    what: "NIH suite for fMRI processing and analysis (afni_proc.py, 3dDeconvolve, viewers)."
+    category: medicine
+    fields: [medicine]
+    licence: "NIST-PD"
+    licence_flag: none
+    licence_notes: "Public-domain style US-government software (conda-forge metadata says NIST-PD); some bundled parts are GPL."
+    install:
+      method: pixi
+      spec: "conda-forge::afni"
+      sha256: null
+      user: root
+      notes: "Official route is AFNI's own install script; conda-forge build is linux-only. GUI in the webtop."
+    check: "command -v afni"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: true
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://afni.nimh.nih.gov/
+    verified: false
+
+  - id: ants
+    name: "ANTs"
+    what: "Advanced Normalization Tools: image registration, template building and segmentation."
+    category: medicine
+    fields: [medicine, biology]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::ants"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v antsRegistration"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/ANTsX/ANTs
+    verified: false
+
+  - id: mrtrix3
+    name: "MRtrix3"
+    what: "Diffusion MRI processing, fibre tracking and connectomics."
+    category: medicine
+    fields: [medicine]
+    licence: "MPL-2.0"
+    licence_flag: copyleft
+    licence_notes: "MPL-2.0: file-level copyleft; free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::mrtrix3"
+      sha256: null
+      user: root
+      notes: "mrview GUI needs OpenGL in the webtop."
+    check: "command -v mrconvert"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.mrtrix.org/
+    verified: false
+
+  # ---------------------------------------------------------------- clinical research (bundle clinical-research)
+  - id: r-clinical-biostat
+    name: "R clinical biostatistics set"
+    what: "survival, survminer, rms, tableone, mice and metafor for survival, regression, baseline tables, imputation and meta-analysis."
+    category: medicine
+    fields: [medicine, stats-social]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "GPL/LGPL R packages: free to use; GPL only matters if you redistribute modified code (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-survival conda-forge::r-survminer conda-forge::r-rms conda-forge::r-tableone conda-forge::r-mice conda-forge::r-metafor conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: "On a plain R install the same packages come from r2u (r-cran-*)."
+    check: "Rscript -e 'library(survival); library(rms); library(tableone); library(mice); library(metafor)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Patient-level data: Agora does not certify HIPAA/GDPR."
+    wall_e: false
+    source: https://cran.r-project.org/package=survival
+    verified: false
+
+  - id: lifelines
+    name: "lifelines"
+    what: "Survival analysis in Python (Kaplan-Meier, Cox models, parametric models)."
+    category: medicine
+    fields: [medicine, data]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::lifelines"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import lifelines\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://lifelines.readthedocs.io/
+    verified: false
+
+  - id: ohdsi-hades
+    name: "OHDSI HADES"
+    what: "R packages for observational studies on OMOP CDM data (cohorts, estimation, prediction)."
+    category: medicine
+    fields: [medicine, stats-social]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (audit: Apache)."
+    install:
+      method: manual
+      spec: "In R: install.packages('remotes'); remotes::install_github('OHDSI/Hades'), following the HADES install guide (needs Java and a database driver)"
+      sha256: null
+      user: root
+      notes: "Many packages, several from GitHub; pin a HADES release. Pairs with ohdsi-broadsea."
+    check: "Rscript -e 'library(DatabaseConnector)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Installs from GitHub; analyses run locally against your database."
+    security_notes: "Use OMOP data only under the data holder's agreement."
+    wall_e: false
+    source: https://ohdsi.github.io/Hades/
+    verified: false
+
+  - id: ohdsi-broadsea
+    name: "OHDSI ATLAS + WebAPI (Broadsea)"
+    what: "Web tools to design cohorts and characterise OMOP CDM databases, packaged as Docker compose."
+    category: medicine
+    fields: [medicine]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (audit: Apache)."
+    install:
+      method: manual
+      spec: "git clone the OHDSI Broadsea repo and docker compose up with pinned image tags; OMOP CDM lives in Postgres"
+      sha256: null
+      user: root
+      notes: "No image tag was checked by the audit."
+    check: "test -f /opt/agora/apps/ohdsi-broadsea/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 10
+    gui: false
+    network_telemetry: ""
+    security_notes: "Holds patient-level data: only behind Agora's proxy, change default credentials."
+    wall_e: false
+    source: https://github.com/OHDSI/Broadsea
+    verified: false
+
+  - id: presidio
+    name: "Microsoft Presidio"
+    what: "Detects and redacts personal data (names, IDs, phone numbers) in free text before sharing or AI use."
+    category: medicine
+    fields: [medicine, stats-social, data]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::presidio-analyzer conda-forge::presidio-anonymizer conda-forge::spacy-model-en_core_web_lg"
+      sha256: null
+      user: root
+      notes: "Recall is not perfect: review output before release."
+    check: "python -c \"import presidio_analyzer, presidio_anonymizer\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: "A de-identification aid, not a guarantee."
+    wall_e: false
+    source: https://microsoft.github.io/presidio/
+    verified: false
+
+  - id: dicom-anonymiser
+    name: "DICOM anonymisers (dicom-anonymizer + deid)"
+    what: "Remove or replace identifying DICOM tags with default or custom rules before images leave the clinic."
+    category: medicine
+    fields: [medicine]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "dicom-anonymizer (Kitware) BSD-3 and deid (pydicom) MIT; free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: uv-pip
+      spec: "dicom-anonymizer deid"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v dicom-anonymizer"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Tag cleaning does not remove burned-in pixel text or faces; check private tags and pixels too (audit privacy note)."
+    wall_e: false
+    source: https://github.com/KitwareMedical/dicom-anonymizer
+    verified: false
+
+  # ---------------------------------------------------------------- mass-spectrometry omics (bundle omics-ms)
+  - id: openms
+    name: "OpenMS"
+    what: "Open toolkit and pipelines (TOPP tools, pyOpenMS) for LC-MS proteomics and metabolomics."
+    category: science
+    fields: [biology, chemistry]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::openms bioconda::pyopenms"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v FileInfo"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openms.de/
+    verified: false
+
+  - id: fragpipe
+    name: "FragPipe (MSFragger)"
+    what: "Fast database search and quantification pipeline for DDA/DIA proteomics."
+    category: science
+    fields: [biology]
+    licence: "proprietary"
+    licence_flag: academic-only
+    licence_notes: "FragPipe GUI is open, but MSFragger, IonQuant and diaTracer are free for academic/non-profit use only and each user accepts the licence when downloading."
+    install:
+      method: manual
+      spec: "Download the Linux zip from https://fragpipe.nesvilab.org/ ; each user registers to fetch MSFragger/IonQuant"
+      sha256: null
+      user: root
+      notes: "Needs Java; GUI in the webtop, also headless mode."
+    check: "command -v fragpipe"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: true
+    network_telemetry: "Download links require registration with an email address."
+    security_notes: ""
+    wall_e: false
+    source: https://fragpipe.nesvilab.org/
+    verified: false
+
+  - id: maxquant
+    name: "MaxQuant"
+    what: "Widely used quantitative proteomics search engine (Andromeda) with label-free and SILAC quantification."
+    category: science
+    fields: [biology]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Free of charge, closed source; each user accepts the MaxQuant licence agreement when downloading."
+    install:
+      method: manual
+      spec: "Download after registration from https://www.maxquant.org/ ; runs on Linux with .NET (MaxQuant 2.x)"
+      sha256: null
+      user: root
+      notes: "Bioconda has an old maxquant 2.0.3.0 recipe; prefer the registered download so the licence is accepted by the user."
+    check: "command -v maxquant"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Registration with email for download."
+    security_notes: ""
+    wall_e: false
+    source: https://www.maxquant.org/
+    verified: false
+
+  - id: dia-nn
+    name: "DIA-NN"
+    what: "Neural-network based analysis of data-independent acquisition (DIA) proteomics, with a Linux command line."
+    category: science
+    fields: [biology]
+    licence: "proprietary"
+    licence_flag: academic-only
+    licence_notes: "Free for academic use; closed source; commercial use needs a licence (audit: free academic)."
+    install:
+      method: manual
+      spec: "Linux build from the DIA-NN GitHub releases page, accepted by the user"
+      sha256: null
+      user: root
+      notes: "No GPU needed."
+    check: "command -v diann || command -v diann-linux"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/vdemichev/DiaNN
+    verified: false
+
+  # ---------------------------------------------------------------- research data management (bundle research-data)
+  - id: elabftw
+    name: "eLabFTW"
+    what: "Self-hosted electronic lab notebook with inventory, used across many universities."
+    category: collaboration
+    fields: [general, biology, chemistry]
+    licence: "AGPL-3.0-only"
+    licence_flag: copyleft-network
+    licence_notes: "AGPL-3.0: if you modify it and offer it over a network you must publish your changes (audit, verified)."
+    install:
+      method: manual
+      spec: "Docker via the official elabctl helper (MySQL + eLabFTW containers); pin the image tag when adopting"
+      sha256: null
+      user: root
+      notes: "No image tag was checked by the audit."
+    check: "command -v elabctl"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 5
+    gui: false
+    network_telemetry: "Self-hosted; data stays on the group's server."
+    security_notes: "Only behind Agora's proxy; back up the MySQL volume."
+    wall_e: false
+    source: https://www.elabftw.net/
+    verified: false
+
+  - id: datalad
+    name: "DataLad + git-annex"
+    what: "Version, share and reproduce large research datasets with git semantics."
+    category: data
+    fields: [general, data, biology, medicine]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "DataLad MIT; git-annex AGPL-3.0 (unmodified use is fine) (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::datalad conda-forge::git-annex"
+      sha256: null
+      user: root
+      notes: "Ubuntu noble apt has datalad 0.19.6 (old, audit verified); use conda-forge."
+    check: "command -v datalad && command -v git-annex"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Talks only to the remotes you configure."
+    security_notes: ""
+    wall_e: false
+    source: https://www.datalad.org/
+    verified: false
+
+  - id: rclone
+    name: "rclone"
+    what: "Sync and mount files between the workspace and S3, WebDAV, SFTP, Google Drive and 70+ storage services."
+    category: data
+    fields: [general, data]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::rclone"
+      sha256: null
+      user: root
+      notes: "Noble apt rclone is 1.60.1 (2022); conda-forge is current."
+    check: "command -v rclone"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "Talks only to the remotes you configure."
+    security_notes: "rclone.conf holds credentials: encrypt it (rclone config password) and keep it per member."
+    wall_e: false
+    source: https://rclone.org/
+    verified: false
+
+  - id: deposit-helpers
+    name: "Zenodo / OSF deposit clients"
+    what: "Command-line and Python clients to upload datasets to Zenodo and OSF and get DOIs."
+    category: data
+    fields: [general, data]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "osfclient BSD-3 (PyPI metadata); zenodo-client MIT (background, not checked)."
+    install:
+      method: uv-pip
+      spec: "osfclient zenodo-client"
+      sha256: null
+      user: root
+      notes: "R users: conda-forge::r-osfr. Each member uses their own API token."
+    check: "command -v osf"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "Uploads go to Zenodo/OSF."
+    security_notes: "Deposits become public once published; check consent and embargo first."
+    wall_e: false
+    source: https://github.com/osfclient/osfclient
+    verified: false
+
+  - id: globus-connect-personal
+    name: "Globus Connect Personal"
+    what: "Endpoint client for fast, resumable transfers to and from university HPC storage."
+    category: data
+    fields: [general, data]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Client is free, closed source; server/shared endpoints need an institutional Globus subscription (audit, verified)."
+    install:
+      method: manual
+      spec: "Download the Linux tarball from Globus and run ./globusconnectpersonal -setup with the member's own Globus login"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v globusconnectpersonal"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "Globus sees file names, sizes and transfer metadata (audit, verified); file content goes directly between endpoints."
+    security_notes: ""
+    wall_e: false
+    source: https://www.globus.org/globus-connect-personal
+    verified: false
+
+  # ---------------------------------------------------------------- digital design and EDA (bundle hdl-eda)
+  - id: oss-cad-suite
+    name: "OSS CAD Suite"
+    what: "Prebuilt open digital-design toolchain: Yosys, Verilator, GHDL, Icarus Verilog, nextpnr, GTKWave, SymbiYosys, cocotb."
+    category: engineering
+    fields: [engineering]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "A bundle of open-source tools under their own licences (ISC, LGPL, GPL and others); free for any use."
+    install:
+      method: manual
+      spec: "Download the dated linux-x64 tarball from the YosysHQ oss-cad-suite-build releases, unpack to /opt/oss-cad-suite and source its environment script"
+      sha256: null
+      user: root
+      notes: "Contents and platforms verified by the audit; GHDL is linux-x64 only. Older single tools exist in noble apt: yosys verilator ghdl iverilog gtkwave nextpnr-ice40."
+    check: "command -v yosys && command -v verilator"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/YosysHQ/oss-cad-suite-build
+    verified: false
+
+  # ---------------------------------------------------------------- biology additions
+  - id: star
+    name: "STAR"
+    what: "Splice-aware RNA-seq read aligner, the default in most RNA-seq pipelines."
+    category: science
+    fields: [biology]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::star"
+      sha256: null
+      user: root
+      notes: "Human genome index needs about 32 GB RAM."
+    check: "command -v STAR"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/alexdobin/STAR
+    verified: false
+
+  - id: salmon
+    name: "Salmon"
+    what: "Fast transcript-level quantification of RNA-seq reads."
+    category: science
+    fields: [biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::salmon"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v salmon"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "Checks for a newer version online on start; set SALMON_NO_VERSION_CHECK=1 (verify)."
+    security_notes: ""
+    wall_e: false
+    source: https://combine-lab.github.io/salmon/
+    verified: false
+
+  - id: kallisto
+    name: "kallisto"
+    what: "Pseudoalignment-based RNA-seq quantification, also used for single-cell (kb-python)."
+    category: science
+    fields: [biology]
+    licence: "BSD-2-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::kallisto"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v kallisto"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://pachterlab.github.io/kallisto/
+    verified: false
+
+  - id: bwa-mem2
+    name: "BWA-MEM2 + BWA"
+    what: "Short-read DNA aligners for resequencing and variant calling."
+    category: science
+    fields: [biology]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "bwa-mem2 MIT, bwa GPL-3.0 (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::bwa-mem2 bioconda::bwa"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v bwa-mem2 && command -v bwa"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/bwa-mem2/bwa-mem2
+    verified: false
+
+  - id: bowtie2
+    name: "Bowtie 2"
+    what: "Fast short-read aligner for DNA, ChIP-seq and ATAC-seq."
+    category: science
+    fields: [biology]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::bowtie2"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v bowtie2"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://bowtie-bio.sourceforge.net/bowtie2/
+    verified: false
+
+  - id: bio-align-extras
+    name: "HISAT2 + cutadapt + Picard"
+    what: "Second RNA-seq aligner, adapter trimming and BAM duplicate marking/metrics."
+    category: science
+    fields: [biology]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "HISAT2 GPL-3.0; cutadapt and Picard MIT (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::hisat2 bioconda::cutadapt bioconda::picard"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v hisat2 && command -v cutadapt && command -v picard"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.8
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://daehwankimlab.github.io/hisat2/
+    verified: false
+
+  - id: igv
+    name: "IGV (Integrative Genomics Viewer)"
+    what: "Desktop genome browser for viewing alignments, variants and tracks."
+    category: science
+    fields: [biology, medicine]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::igv"
+      sha256: null
+      user: root
+      notes: "GUI in the webtop. igv.js/igv-reports for browser views."
+    check: "command -v igv"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Loads hosted genomes and annotations from the internet when chosen."
+    security_notes: ""
+    wall_e: false
+    source: https://igv.org/
+    verified: false
+
+  - id: mafft
+    name: "MAFFT"
+    what: "Multiple sequence alignment for DNA and protein."
+    category: science
+    fields: [biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "BSD-style, free for any use (bioconda metadata: BSD)."
+    install:
+      method: pixi
+      spec: "bioconda::mafft"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v mafft"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://mafft.cbrc.jp/alignment/software/
+    verified: false
+
+  - id: iqtree
+    name: "IQ-TREE"
+    what: "Maximum-likelihood phylogenetic trees with model selection and fast bootstraps."
+    category: science
+    fields: [biology]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::iqtree"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v iqtree3 || command -v iqtree2"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://iqtree.github.io/
+    verified: false
+
+  - id: ugene
+    name: "UGENE"
+    what: "Desktop sequence editor for cloning, primer design and alignment, the open alternative to Geneious/SnapGene."
+    category: science
+    fields: [biology]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL per audit)."
+    install:
+      method: apt
+      spec: "ugene"
+      sha256: null
+      user: root
+      notes: "Noble apt version may lag; the official AppImage is newer. GUI in the webtop."
+    check: "command -v ugene"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Online database fetches (NCBI etc.) only when used."
+    security_notes: ""
+    wall_e: false
+    source: https://ugene.net/
+    verified: false
+
+  - id: qiime2
+    name: "QIIME 2"
+    what: "Microbiome analysis platform (amplicon and metagenome) with reproducible provenance."
+    category: science
+    fields: [biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (BSD per audit); plugins have their own licences."
+    install:
+      method: manual
+      spec: "Create its own env from the release environment file in the QIIME 2 install docs (pixi or conda); do not mix with other bio envs"
+      sha256: null
+      user: root
+      notes: "Distributions are pinned per release; not a single bioconda package."
+    check: "command -v qiime"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 8
+    gui: false
+    network_telemetry: "None by default."
+    security_notes: ""
+    wall_e: false
+    source: https://qiime2.org/
+    verified: false
+
+  - id: kraken2
+    name: "Kraken 2 + Bracken"
+    what: "Fast taxonomic classification of metagenomic reads and abundance re-estimation."
+    category: science
+    fields: [biology]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per bioconda metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "bioconda::kraken2 bioconda::bracken"
+      sha256: null
+      user: root
+      notes: "Reference databases are large (8-100+ GB): download once into shared storage."
+    check: "command -v kraken2 && command -v bracken"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Database downloads only."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/DerrickWood/kraken2
+    verified: false
+
+  - id: r-ecology
+    name: "R ecology set (vegan, phyloseq, ape)"
+    what: "Community ecology, microbiome and phylogenetics statistics in R."
+    category: science
+    fields: [biology, stats-social]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "vegan GPL-2, ape GPL-2+, phyloseq AGPL-3 (conda/bioconda metadata)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-vegan conda-forge::r-ape bioconda::bioconductor-phyloseq conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(vegan); library(ape); library(phyloseq)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://cran.r-project.org/package=vegan
+    verified: false
+
+  # ---------------------------------------------------------------- chemistry and materials additions
+  - id: avogadro2
+    name: "Avogadro 2"
+    what: "Molecule builder and viewer that writes inputs for quantum-chemistry codes."
+    category: science
+    fields: [chemistry]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (BSD per audit)."
+    install:
+      method: manual
+      spec: "Official AppImage from https://two.avogadro.cc/ in the webtop"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge. Noble apt 'avogadro' is the old 1.x app."
+    check: "command -v avogadro2"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Plugin downloader fetches from GitHub when used."
+    security_notes: ""
+    wall_e: false
+    source: https://two.avogadro.cc/
+    verified: false
+
+  - id: vmd
+    name: "VMD"
+    what: "Molecular dynamics visualisation and trajectory analysis with Tcl/Python scripting."
+    category: science
+    fields: [chemistry, biology]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "UIUC licence: free but each user registers to download; not open source; no redistribution."
+    install:
+      method: manual
+      spec: "Each user registers and downloads the Linux build from the UIUC site, then runs its configure/install into /opt/vmd"
+      sha256: null
+      user: root
+      notes: "GUI in the webtop; text mode (vmd -dispdev text) works headless."
+    check: "command -v vmd"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 1
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://www.ks.uiuc.edu/Research/vmd/
+    verified: false
+
+  - id: vesta
+    name: "VESTA"
+    what: "Visualises crystal structures, volumetric data (charge densities) and morphologies."
+    category: science
+    fields: [chemistry, physics]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Freeware, closed source (audit)."
+    install:
+      method: manual
+      spec: "Linux tarball from https://jp-minerals.org/vesta/en/download.html unpacked to /opt/VESTA"
+      sha256: null
+      user: root
+      notes: "GUI in the webtop."
+    check: "test -x /opt/VESTA/VESTA"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://jp-minerals.org/vesta/en/
+    verified: false
+
+  - id: ovito
+    name: "OVITO (basic)"
+    what: "Visualisation and analysis of atomistic simulation data (LAMMPS, VASP, xyz), with a Python module."
+    category: science
+    fields: [chemistry, physics]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "OVITO basic is GPL; OVITO Pro features are paid (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::ovito"
+      sha256: null
+      user: root
+      notes: "Desktop GUI from the official tarball; conda package gives the Python module."
+    check: "python -c \"import ovito\""
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://www.ovito.org/
+    verified: false
+
+  - id: mdanalysis
+    name: "MDAnalysis"
+    what: "Python library to read and analyse molecular dynamics trajectories from all major engines."
+    category: science
+    fields: [chemistry, biology]
+    licence: "LGPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::mdanalysis"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import MDAnalysis\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.mdanalysis.org/
+    verified: false
+
+  - id: mdtraj
+    name: "MDTraj"
+    what: "Fast Python trajectory analysis (RMSD, contacts, secondary structure)."
+    category: science
+    fields: [chemistry, biology]
+    licence: "LGPL-2.1-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::mdtraj"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import mdtraj\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.mdtraj.org/
+    verified: false
+
+  - id: phonopy
+    name: "phonopy"
+    what: "Phonon band structures and thermal properties from DFT force calculations."
+    category: science
+    fields: [chemistry, physics]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::phonopy"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v phonopy"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://phonopy.github.io/phonopy/
+    verified: false
+
+  - id: olex2
+    name: "Olex2"
+    what: "Single-crystal structure solution, refinement and reporting GUI."
+    category: science
+    fields: [chemistry]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Free, closed source; Linux build exists (audit)."
+    install:
+      method: manual
+      spec: "Linux installer from https://www.olexsys.org/olex2/ run in the webtop"
+      sha256: null
+      user: root
+      notes: "Usually paired with SHELX (separate registration)."
+    check: "command -v olex2"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://www.olexsys.org/olex2/
+    verified: false
+
+  - id: shelx
+    name: "SHELX (SHELXT/SHELXL)"
+    what: "Standard programs for crystal structure solution and refinement."
+    category: science
+    fields: [chemistry]
+    licence: "proprietary"
+    licence_flag: academic-only
+    licence_notes: "Free for academic use after registration; closed source; no redistribution."
+    install:
+      method: manual
+      spec: "Each user registers with the SHELX site and downloads the Linux binaries into ~/bin or /opt/shelx"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v shelxl"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://shelx.uni-goettingen.de/
+    verified: false
+
+  - id: gsas-ii
+    name: "GSAS-II"
+    what: "Powder and single-crystal diffraction analysis, including Rietveld refinement."
+    category: science
+    fields: [chemistry, physics]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "Free, open source from Argonne (APS); licence text not checked by the audit."
+    install:
+      method: manual
+      spec: "Official installer or git checkout from the GSAS-II GitHub project (it creates its own Python env)"
+      sha256: null
+      user: root
+      notes: "The audit guessed a conda-forge package; there is none (checked 2026-12-06)."
+    check: "test -d /opt/GSAS-II"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "Self-updates from GitHub when asked."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/AdvancedPhotonSource/GSAS-II
+    verified: false
+
+  - id: nmrium
+    name: "NMRium"
+    what: "Browser app for processing and assigning 1D/2D NMR spectra; can be self-hosted."
+    category: science
+    fields: [chemistry]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (MIT per audit)."
+    install:
+      method: manual
+      spec: "Self-host the NMRium web app (static build or container) behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "No package or image tag was checked by the audit."
+    check: "test -f /opt/agora/apps/nmrium/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: ""
+    security_notes: "Use the self-hosted copy, not the public site, for unpublished spectra."
+    wall_e: false
+    source: https://www.nmrium.org/
+    verified: false
+
+  - id: ketcher
+    name: "Ketcher"
+    what: "Web chemical structure editor (ChemDraw-style drawing) that can be self-hosted."
+    category: science
+    fields: [chemistry, biology]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (Apache-2.0 per audit)."
+    install:
+      method: manual
+      spec: "Self-host EPAM's Ketcher standalone build or container behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit."
+    check: "test -f /opt/agora/apps/ketcher/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: ""
+    security_notes: "Use the self-hosted copy, not the public demo, for unpublished structures (audit)."
+    wall_e: false
+    source: https://lifescience.opensource.epam.com/ketcher/
+    verified: false
+
+  - id: pyscf
+    name: "PySCF"
+    what: "Python-based quantum chemistry (HF, DFT, coupled cluster, periodic systems)."
+    category: science
+    fields: [chemistry, physics]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pyscf"
+      sha256: null
+      user: root
+      notes: "Open Gaussian alternative named by the audit."
+    check: "python -c \"import pyscf\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://pyscf.org/
+    verified: false
+
+  - id: autodock-vina
+    name: "AutoDock Vina + Meeko"
+    what: "Protein-ligand docking with ligand/receptor preparation tools."
+    category: science
+    fields: [chemistry, biology]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Vina Apache-2.0, Meeko LGPL-2.1 (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::vina conda-forge::meeko"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v vina"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://vina.scripps.edu/
+    verified: false
+
+  - id: nwchem
+    name: "NWChem"
+    what: "Scalable open quantum chemistry and DFT code for molecules and periodic systems."
+    category: science
+    fields: [chemistry, physics]
+    licence: "ECL-2.0"
+    licence_flag: none
+    licence_notes: "Educational Community License 2.0 (Apache-style); free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::nwchem"
+      sha256: null
+      user: root
+      notes: "Swap-table alternative to Gaussian."
+    check: "command -v nwchem"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://nwchemgit.github.io/
+    verified: false
+
+  - id: abinit
+    name: "ABINIT"
+    what: "Plane-wave DFT code for solids: ground state, response functions, GW."
+    category: science
+    fields: [chemistry, physics]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::abinit"
+      sha256: null
+      user: root
+      notes: "Swap-table alternative to VASP. Pseudopotential tables download separately."
+    check: "command -v abinit"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.abinit.org/
+    verified: false
+
+  - id: gpaw
+    name: "GPAW"
+    what: "DFT code using the projector-augmented wave method, driven from Python via ASE."
+    category: science
+    fields: [chemistry, physics]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::gpaw"
+      sha256: null
+      user: root
+      notes: "Swap-table alternative to VASP. Run gpaw install-data for PAW setups."
+    check: "command -v gpaw"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://gpaw.readthedocs.io/
+    verified: false
+
+  # ---------------------------------------------------------------- physics additions
+  - id: meep
+    name: "Meep"
+    what: "Finite-difference time-domain (FDTD) simulation for photonics and electromagnetics."
+    category: science
+    fields: [physics, engineering]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pymeep"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import meep\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://meep.readthedocs.io/
+    verified: false
+
+  - id: pyvisa
+    name: "PyVISA + pyvisa-py"
+    what: "Control lab instruments (GPIB, USB, serial, Ethernet) from Python without NI-VISA."
+    category: science
+    fields: [physics, engineering]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pyvisa conda-forge::pyvisa-py"
+      sha256: null
+      user: root
+      notes: "A cloud workspace cannot see lab instruments directly; useful for analysis code and lab PCs."
+    check: "python -c \"import pyvisa\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://pyvisa.readthedocs.io/
+    verified: false
+
+  - id: qcodes
+    name: "QCoDeS"
+    what: "Python data-acquisition framework for quantum and nanoelectronics experiments."
+    category: science
+    fields: [physics]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::qcodes"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import qcodes\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://microsoft.github.io/Qcodes/
+    verified: false
+
+  - id: pythia8
+    name: "Pythia 8"
+    what: "Monte Carlo event generator for high-energy particle collisions."
+    category: science
+    fields: [physics]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pythia8"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v pythia8-config"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://pythia.org/
+    verified: false
+
+  - id: madgraph5
+    name: "MadGraph5_aMC@NLO"
+    what: "Automated matrix-element generation and event simulation at LO and NLO for collider physics."
+    category: science
+    fields: [physics]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "Open source per the audit; licence text not checked."
+    install:
+      method: manual
+      spec: "Download the release tarball from Launchpad (mg5amcnlo), unpack to /opt/MG5_aMC and run bin/mg5_aMC"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge or PyPI. Needs gfortran-toolchain; pairs with pythia8."
+    check: "test -x /opt/MG5_aMC/bin/mg5_aMC"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Downloads models and add-on tools on request; checks for updates on start (verify)."
+    security_notes: ""
+    wall_e: false
+    source: https://launchpad.net/mg5amcnlo
+    verified: false
+
+  # ---------------------------------------------------------------- astronomy additions
+  - id: photutils
+    name: "photutils"
+    what: "Astropy-affiliated source detection, background estimation and aperture/PSF photometry."
+    category: science
+    fields: [astronomy]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::photutils"
+      sha256: null
+      user: root
+      notes: "Python route for what SExtractor does."
+    check: "python -c \"import photutils\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://photutils.readthedocs.io/
+    verified: false
+
+  - id: specutils
+    name: "specutils"
+    what: "Astropy-affiliated tools to load, manipulate and analyse astronomical spectra."
+    category: science
+    fields: [astronomy]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::specutils"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import specutils\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://specutils.readthedocs.io/
+    verified: false
+
+  - id: emcee
+    name: "emcee"
+    what: "Affine-invariant ensemble MCMC sampler, the most used sampler in astrophysics."
+    category: science
+    fields: [astronomy, physics, stats-social]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::emcee"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import emcee\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://emcee.readthedocs.io/
+    verified: false
+
+  - id: dynesty
+    name: "dynesty"
+    what: "Dynamic nested sampling for Bayesian evidence and posteriors."
+    category: science
+    fields: [astronomy, physics]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::dynesty"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import dynesty\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://dynesty.readthedocs.io/
+    verified: false
+
+  - id: corner
+    name: "corner.py"
+    what: "Corner (pair) plots of MCMC samples."
+    category: science
+    fields: [astronomy, physics]
+    licence: "BSD-2-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::corner"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import corner\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://corner.readthedocs.io/
+    verified: false
+
+  - id: camb
+    name: "CAMB"
+    what: "Cosmic microwave background and matter power spectrum code with a Python interface."
+    category: science
+    fields: [astronomy, physics]
+    licence: "LicenseRef-CAMB"
+    licence_flag: copyleft
+    licence_notes: "Modified LGPL-style CAMB licence (conda-forge metadata: LicenseRef-modified-LGPL); free for research."
+    install:
+      method: pixi
+      spec: "conda-forge::camb"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import camb\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://camb.info/
+    verified: false
+
+  - id: classy
+    name: "CLASS (classy)"
+    what: "Cosmic Linear Anisotropy Solving System, a Boltzmann code with the classy Python wrapper."
+    category: science
+    fields: [astronomy, physics]
+    licence: "LGPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (PyPI metadata)."
+    install:
+      method: uv-pip
+      spec: "classy"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge; the PyPI wheel builds CLASS."
+    check: "python -c \"import classy\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/lesgourg/class_public
+    verified: false
+
+  - id: cobaya
+    name: "Cobaya"
+    what: "Bayesian inference framework for cosmology that drives CAMB/CLASS and likelihoods."
+    category: science
+    fields: [astronomy, physics]
+    licence: "LGPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "LGPL-3.0, documentation GFDL (PyPI metadata)."
+    install:
+      method: uv-pip
+      spec: "cobaya"
+      sha256: null
+      user: root
+      notes: "cobaya-install downloads likelihood data (Planck etc.), several GB."
+    check: "command -v cobaya-run"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Downloads codes and likelihood data when asked."
+    security_notes: ""
+    wall_e: false
+    source: https://cobaya.readthedocs.io/
+    verified: false
+
+  - id: getdist
+    name: "GetDist"
+    what: "Analyse and plot MCMC chains (marginalised densities, triangle plots)."
+    category: science
+    fields: [astronomy, physics]
+    licence: "LGPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::getdist"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import getdist\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://getdist.readthedocs.io/
+    verified: false
+
+  - id: rebound
+    name: "REBOUND"
+    what: "N-body integrator for planetary dynamics, with Python interface."
+    category: science
+    fields: [astronomy, physics]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "GPL (conda-forge says GPL-2.0-or-later, PyPI says GPL-3.0-only); free for research."
+    install:
+      method: pixi
+      spec: "conda-forge::rebound"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import rebound\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://rebound.readthedocs.io/
+    verified: false
+
+  - id: yt
+    name: "yt"
+    what: "Analysis and visualisation of volumetric simulation data (AMR, SPH, Enzo, FLASH, GADGET)."
+    category: science
+    fields: [astronomy, physics]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::yt"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import yt\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Sample datasets download on request."
+    security_notes: ""
+    wall_e: false
+    source: https://yt-project.org/
+    verified: false
+
+  - id: pynbody
+    name: "pynbody"
+    what: "Analysis of N-body and SPH simulation snapshots (galaxies, haloes)."
+    category: science
+    fields: [astronomy]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "Open source; licence not stated in PyPI metadata and not checked by the audit."
+    install:
+      method: uv-pip
+      spec: "pynbody"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge."
+    check: "python -c \"import pynbody\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/pynbody/pynbody
+    verified: false
+
+  - id: heasoft
+    name: "HEASoft (XSPEC, FTOOLS)"
+    what: "NASA's software for X-ray and gamma-ray astronomy data, including the XSPEC spectral fitter."
+    category: science
+    fields: [astronomy]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Free from NASA HEASARC with its own installer; source downloadable; formal licence text not checked by the audit."
+    install:
+      method: manual
+      spec: "Build from the HEASARC source tarball (choose missions) or use HEASARC's conda channel; then source headas-init.sh"
+      sha256: null
+      user: root
+      notes: "Needs gfortran-toolchain; CALDB calibration files download separately."
+    check: "command -v xspec"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 10
+    gui: false
+    network_telemetry: "CALDB and mission data are fetched from HEASARC when configured."
+    security_notes: ""
+    wall_e: false
+    source: https://heasarc.gsfc.nasa.gov/docs/software/heasoft/
+    verified: false
+
+  - id: ciao
+    name: "CIAO"
+    what: "Chandra X-ray Center's data analysis system (with Sherpa fitting)."
+    category: science
+    fields: [astronomy]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Free from the Chandra X-ray Center; conda-based installer (audit)."
+    install:
+      method: manual
+      spec: "Install with the CXC conda channel/ciao-install script into its own env"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v ciaover"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 5
+    gui: false
+    network_telemetry: "CALDB downloads from CXC."
+    security_notes: ""
+    wall_e: false
+    source: https://cxc.cfa.harvard.edu/ciao/
+    verified: false
+
+  - id: carta
+    name: "CARTA"
+    what: "Browser-based viewer for large radio-astronomy image cubes (successor-style viewer for CASA users)."
+    category: science
+    fields: [astronomy]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Open source (audit); exact licence version from background knowledge."
+    install:
+      method: manual
+      spec: "Official Ubuntu PPA or AppImage from cartavis.org; serve its web UI through Agora's proxy"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v carta"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: ""
+    security_notes: "The CARTA backend serves files: bind to localhost and use Agora's proxy."
+    wall_e: false
+    source: https://cartavis.org/
+    verified: false
+
+  - id: aladin
+    name: "Aladin Desktop"
+    what: "Interactive sky atlas to overlay images, catalogues and HiPS surveys (CDS)."
+    category: science
+    fields: [astronomy]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "GPL per audit; exact version from background knowledge."
+    install:
+      method: manual
+      spec: "Download the standalone Aladin.jar or Linux tarball from CDS; run with Java in the webtop"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v Aladin"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: true
+    network_telemetry: "Sends target names/coordinates to CDS and other archives when querying (audit privacy flag)."
+    security_notes: ""
+    wall_e: false
+    source: https://aladin.cds.unistra.fr/
+    verified: false
+
+  - id: ads-client
+    name: "NASA ADS client"
+    what: "Python client for the NASA Astrophysics Data System literature API."
+    category: science
+    fields: [astronomy, physics]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Client is MIT (PyPI); the ADS API needs a free per-user token."
+    install:
+      method: uv-pip
+      spec: "ads"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import ads\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "Queries go to NASA ADS with the member's API token."
+    security_notes: "Store the ADS token per member, never shared."
+    wall_e: false
+    source: https://github.com/andycasey/ads
+    verified: false
+
+  # ---------------------------------------------------------------- earth and climate additions
+  - id: gmt
+    name: "GMT + PyGMT"
+    what: "Generic Mapping Tools for publication maps and geophysical plotting, with a Python interface."
+    category: science
+    fields: [earth-climate]
+    licence: "LGPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "GMT LGPL-3, PyGMT BSD-3 (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::gmt conda-forge::pygmt"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v gmt"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Downloads remote datasets (@earth_relief etc.) from the GMT data server on first use."
+    security_notes: ""
+    wall_e: false
+    source: https://www.generic-mapping-tools.org/
+    verified: false
+
+  - id: grass-gis
+    name: "GRASS GIS"
+    what: "Raster, vector and hydrology GIS engine, usable alone or from QGIS."
+    category: science
+    fields: [earth-climate, data]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use."
+    install:
+      method: apt
+      spec: "grass"
+      sha256: null
+      user: root
+      notes: "conda-forge::grass is newer (8.5) if the noble version is too old."
+    check: "command -v grass"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "Add-on installer fetches from GitHub when used."
+    security_notes: ""
+    wall_e: false
+    source: https://grass.osgeo.org/
+    verified: false
+
+  - id: obspy
+    name: "ObsPy"
+    what: "Seismology toolkit: read waveforms, fetch data from FDSN services, process and plot."
+    category: science
+    fields: [earth-climate, physics]
+    licence: "LGPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::obspy"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import obspy\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "FDSN clients fetch from IRIS/EarthScope and other data centres; requests reveal station queries (audit)."
+    security_notes: ""
+    wall_e: false
+    source: https://www.obspy.org/
+    verified: false
+
+  - id: esa-snap
+    name: "ESA SNAP"
+    what: "ESA's Sentinel Application Platform for SAR and optical satellite image processing (GUI and gpt CLI)."
+    category: science
+    fields: [earth-climate]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Open source (GPL per audit)."
+    install:
+      method: manual
+      spec: "Run the official Linux installer script from ESA STEP (Java), choose toolboxes, install to /opt/esa-snap"
+      sha256: null
+      user: root
+      notes: "Large download; GUI in the webtop; batch via gpt graphs."
+    check: "command -v gpt"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 6
+    gui: true
+    network_telemetry: "Checks for module updates on start; disable in options."
+    security_notes: ""
+    wall_e: false
+    source: https://step.esa.int/main/toolboxes/snap/
+    verified: false
+
+  - id: geo-python
+    name: "Python geo core (rasterio, shapely, pyproj, fiona)"
+    what: "Read/write rasters and vectors, geometry operations and coordinate transforms in Python."
+    category: science
+    fields: [earth-climate, data]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "BSD/MIT, free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::rasterio conda-forge::shapely conda-forge::pyproj conda-forge::fiona"
+      sha256: null
+      user: root
+      notes: "Same env as pangeo-core (which already brings geopandas/rioxarray)."
+    check: "python -c \"import rasterio, shapely, pyproj, fiona\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "pyproj may download transformation grids from cdn.proj.org if network grids are enabled."
+    security_notes: ""
+    wall_e: false
+    source: https://rasterio.readthedocs.io/
+    verified: false
+
+  - id: r-spatial
+    name: "R spatial (sf, terra, stars)"
+    what: "Vector, raster and spatiotemporal array data in R."
+    category: science
+    fields: [earth-climate, biology, stats-social]
+    licence: "GPL-2.0-only OR MIT"
+    licence_flag: copyleft
+    licence_notes: "sf GPL-2 or MIT, terra GPL-3, stars Apache-2.0 (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-sf conda-forge::r-terra conda-forge::r-stars conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: "r2u route: r-cran-sf r-cran-terra r-cran-stars."
+    check: "Rscript -e 'library(sf); library(terra); library(stars)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://r-spatial.github.io/sf/
+    verified: false
+
+  - id: cdsapi
+    name: "Copernicus CDS API client"
+    what: "Download ERA5 and other Copernicus Climate Data Store datasets by script."
+    category: science
+    fields: [earth-climate]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Client is Apache-2.0; data use follows Copernicus licence terms; needs a free account."
+    install:
+      method: pixi
+      spec: "conda-forge::cdsapi"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import cdsapi\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "Requests go to ECMWF with the member's API key (audit privacy list)."
+    security_notes: "~/.cdsapirc holds the key: per member only."
+    wall_e: false
+    source: https://cds.climate.copernicus.eu/how-to-api
+    verified: false
+
+  - id: wrf
+    name: "WRF + WPS"
+    what: "Regional weather and climate model with its preprocessing system."
+    category: science
+    fields: [earth-climate]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "Public-domain style, open (audit)."
+    install:
+      method: manual
+      spec: "Build from the NCAR WRF/WPS source with gfortran-toolchain, openmpi and netCDF, or use a reviewed container recipe; wrf-python (conda-forge::wrf-python) for analysis"
+      sha256: null
+      user: root
+      notes: "On request only: needs many cores and large static/input data."
+    check: "test -x /opt/WRF/main/wrf.exe"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 50
+    gui: false
+    network_telemetry: "Downloads static geography and boundary data when set up."
+    security_notes: ""
+    wall_e: false
+    source: https://www.mmm.ucar.edu/models/wrf
+    verified: false
+
+  # ---------------------------------------------------------------- engineering additions
+  - id: openseespy
+    name: "OpenSeesPy"
+    what: "Structural and earthquake engineering simulation (OpenSees) from Python."
+    category: engineering
+    fields: [engineering]
+    licence: "LicenseRef-OpenSees"
+    licence_flag: noncommercial
+    licence_notes: "UC Berkeley OpenSees licence: open for research/education; commercial use needs permission (audit: 'open for research')."
+    install:
+      method: uv-pip
+      spec: "openseespy"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge."
+    check: "python -c \"import openseespy.opensees\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openseespydoc.readthedocs.io/
+    verified: false
+
+  - id: pypsa
+    name: "PyPSA"
+    what: "Power-system and energy-system optimisation modelling in Python."
+    category: engineering
+    fields: [engineering, earth-climate]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pypsa conda-forge::highspy"
+      sha256: null
+      user: root
+      notes: "Uses HiGHS by default; commercial solvers optional."
+    check: "python -c \"import pypsa\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://pypsa.org/
+    verified: false
+
+  - id: energyplus-openstudio
+    name: "EnergyPlus + OpenStudio"
+    what: "Whole-building energy simulation engine and its SDK/CLI from NREL."
+    category: engineering
+    fields: [engineering]
+    licence: "NOASSERTION"
+    licence_flag: none
+    licence_notes: "BSD-style open licences (audit); exact texts not checked."
+    install:
+      method: manual
+      spec: "Install the official Ubuntu .deb/tarball releases of EnergyPlus and OpenStudio from their GitHub releases"
+      sha256: null
+      user: root
+      notes: "Pin release versions when adopting; OpenStudio bundles a matching EnergyPlus."
+    check: "command -v energyplus"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://energyplus.net/
+    verified: false
+
+  - id: cantera
+    name: "Cantera"
+    what: "Chemical kinetics, thermodynamics and transport for combustion and reactors."
+    category: engineering
+    fields: [engineering, chemistry]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::cantera"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import cantera\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://cantera.org/
+    verified: false
+
+  - id: coolprop
+    name: "CoolProp"
+    what: "Thermophysical properties of fluids and refrigerants (open REFPROP alternative)."
+    category: engineering
+    fields: [engineering, chemistry]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::coolprop"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import CoolProp\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://coolprop.org/
+    verified: false
+
+  - id: su2
+    name: "SU2"
+    what: "Open CFD and aerodynamic shape-optimisation suite."
+    category: engineering
+    fields: [engineering]
+    licence: "LGPL-2.1-only"
+    licence_flag: copyleft
+    licence_notes: "LGPL (audit); conda-forge metadata says GPL-2.0-or-later: check before redistribution."
+    install:
+      method: pixi
+      spec: "conda-forge::su2"
+      sha256: null
+      user: root
+      notes: "Swap-table open option for Ansys Fluent-style CFD."
+    check: "command -v SU2_CFD"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://su2code.github.io/
+    verified: false
+
+  - id: scilab
+    name: "Scilab + Xcos"
+    what: "MATLAB-like numerical environment with Xcos block-diagram modelling."
+    category: math
+    fields: [math, engineering]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: apt
+      spec: "scilab"
+      sha256: null
+      user: root
+      notes: "conda-forge::scilab is 6.1.1 (linux-64). GUI and Xcos in the webtop."
+    check: "command -v scilab-cli"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "ATOMS module manager fetches from atoms.scilab.org when used."
+    security_notes: ""
+    wall_e: false
+    source: https://www.scilab.org/
+    verified: false
+
+  - id: openscad
+    name: "OpenSCAD"
+    what: "Script-based solid 3D CAD for parametric parts."
+    category: engineering
+    fields: [engineering, design]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "openscad"
+      sha256: null
+      user: root
+      notes: "CLI renders headless (openscad -o out.stl in.scad)."
+    check: "command -v openscad"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openscad.org/
+    verified: false
+
+  - id: librecad
+    name: "LibreCAD"
+    what: "2D CAD drafting with DXF support (AutoCAD-style)."
+    category: engineering
+    fields: [engineering, design]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "librecad"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v librecad"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://librecad.org/
+    verified: false
+
+  # ---------------------------------------------------------------- optimisation additions (or-tools is already inside open-optimization)
+  - id: pyomo
+    name: "Pyomo"
+    what: "Python algebraic modelling language for LP, MIP and nonlinear optimisation."
+    category: math
+    fields: [math, engineering]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::pyomo"
+      sha256: null
+      user: root
+      notes: "Uses solvers from open-optimization, ipopt, cbc or BYO commercial ones."
+    check: "python -c \"import pyomo.environ\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.pyomo.org/
+    verified: false
+
+  - id: cvxpy
+    name: "CVXPY"
+    what: "Convex optimisation modelling in Python (disciplined convex programming)."
+    category: math
+    fields: [math, data, engineering]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::cvxpy"
+      sha256: null
+      user: root
+      notes: "Ships with Clarabel/SCS/OSQP as default solvers."
+    check: "python -c \"import cvxpy\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.cvxpy.org/
+    verified: false
+
+  - id: ipopt
+    name: "Ipopt + cyipopt"
+    what: "Interior-point solver for large nonlinear optimisation, with Python bindings."
+    category: math
+    fields: [math, engineering]
+    licence: "EPL-1.0"
+    licence_flag: copyleft
+    licence_notes: "Eclipse Public Licence (weak copyleft); free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::ipopt conda-forge::cyipopt"
+      sha256: null
+      user: root
+      notes: "conda-forge build uses MUMPS; HSL solvers need a separate free academic licence."
+    check: "command -v ipopt"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://coin-or.github.io/Ipopt/
+    verified: false
+
+  - id: clarabel
+    name: "Clarabel"
+    what: "Interior-point conic solver (LP, QP, SOCP, SDP, exponential cones) in Rust with Python bindings."
+    category: math
+    fields: [math, engineering]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::clarabel"
+      sha256: null
+      user: root
+      notes: "Swap-table conic alternative to MOSEK."
+    check: "python -c \"import clarabel\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://clarabel.org/
+    verified: false
+
+  - id: scs
+    name: "SCS"
+    what: "Splitting conic solver for large convex cone problems."
+    category: math
+    fields: [math, engineering]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::scs"
+      sha256: null
+      user: root
+      notes: "Swap-table conic alternative to MOSEK."
+    check: "python -c \"import scs\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.cvxgrp.org/scs/
+    verified: false
+
+  - id: cbc
+    name: "COIN-OR CBC"
+    what: "Open mixed-integer linear programming solver, the default in PuLP."
+    category: math
+    fields: [math, engineering]
+    licence: "EPL-2.0"
+    licence_flag: copyleft
+    licence_notes: "Eclipse Public Licence 2.0; free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::coin-or-cbc"
+      sha256: null
+      user: root
+      notes: "Also in noble apt as coinor-cbc."
+    check: "command -v cbc"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/coin-or/Cbc
+    verified: false
+
+  # ---------------------------------------------------------------- statistics and social science additions
+  - id: r-lavaan
+    name: "lavaan"
+    what: "Structural equation modelling and CFA in R, the open alternative to Mplus/AMOS."
+    category: data
+    fields: [stats-social]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-lavaan conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: "r2u route: r-cran-lavaan."
+    check: "Rscript -e 'library(lavaan)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://lavaan.ugent.be/
+    verified: false
+
+  - id: semopy
+    name: "semopy"
+    what: "Structural equation modelling in Python."
+    category: data
+    fields: [stats-social]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "MIT per audit (PyPI metadata does not state it)."
+    install:
+      method: uv-pip
+      spec: "semopy"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import semopy\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://semopy.com/
+    verified: false
+
+  - id: r-econometrics
+    name: "R panel and econometrics set"
+    what: "fixest, plm, marginaleffects and modelsummary for fixed-effects/panel models and regression tables."
+    category: data
+    fields: [stats-social]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "GPL-2/3 R packages; free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-fixest conda-forge::r-plm conda-forge::r-marginaleffects conda-forge::r-modelsummary conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(fixest); library(plm); library(marginaleffects); library(modelsummary)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.8
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://lrberge.github.io/fixest/
+    verified: false
+
+  - id: r-lme4
+    name: "lme4"
+    what: "Linear and generalised linear mixed-effects models in R."
+    category: data
+    fields: [stats-social, biology, medicine]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-lme4 conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(lme4)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/lme4/lme4
+    verified: false
+
+  - id: r-survey
+    name: "survey (R)"
+    what: "Analysis of complex survey samples with weights, strata and clusters."
+    category: data
+    fields: [stats-social, medicine]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-survey conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(survey)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://r-survey.r-forge.r-project.org/survey/
+    verified: false
+
+  - id: otree
+    name: "oTree"
+    what: "Framework for multiplayer economic experiments, games and surveys run in the browser."
+    category: data
+    fields: [stats-social]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "MIT (PyPI metadata)."
+    install:
+      method: uv-pip
+      spec: "otree"
+      sha256: null
+      user: root
+      notes: "Use PyPI: conda-forge 'otree' is an unrelated package. Participants need a public HTTPS URL."
+    check: "command -v otree"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Participant data: put behind Agora's proxy; set OTREE_ADMIN_PASSWORD and production mode."
+    wall_e: false
+    source: https://www.otree.org/
+    verified: false
+
+  - id: networkx
+    name: "NetworkX"
+    what: "Create, analyse and visualise networks in Python."
+    category: data
+    fields: [stats-social, data, biology]
+    licence: "BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::networkx"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import networkx\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://networkx.org/
+    verified: false
+
+  - id: igraph
+    name: "igraph (Python + R)"
+    what: "Fast network analysis library for large graphs, for Python and R."
+    category: data
+    fields: [stats-social, data, biology]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::python-igraph conda-forge::r-igraph"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python -c \"import igraph\""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://igraph.org/
+    verified: false
+
+  - id: gephi
+    name: "Gephi"
+    what: "Desktop network visualisation and exploration (with Gephi Lite in the browser)."
+    category: data
+    fields: [stats-social, humanities]
+    licence: "GPL-3.0-only OR CDDL-1.0"
+    licence_flag: copyleft
+    licence_notes: "Dual GPL-3/CDDL per audit (GPL/CDDL)."
+    install:
+      method: manual
+      spec: "Linux tarball (bundled Java) from https://gephi.org/ unpacked to /opt/gephi; run in the webtop"
+      sha256: null
+      user: root
+      notes: "Gephi Lite (https://gephi.org/lite/) runs in the member's own browser with no install."
+    check: "command -v gephi"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Plugin centre and update checks contact gephi.org."
+    security_notes: ""
+    wall_e: false
+    source: https://gephi.org/
+    verified: false
+
+  - id: r-quanteda
+    name: "quanteda"
+    what: "Quantitative text analysis in R (corpora, tokens, document-feature matrices)."
+    category: data
+    fields: [stats-social, humanities]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-quanteda conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(quanteda)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://quanteda.io/
+    verified: false
+
+  - id: r-stm
+    name: "stm (structural topic models)"
+    what: "Topic models with document covariates, widely used in political science."
+    category: data
+    fields: [stats-social, humanities]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: pixi
+      spec: "conda-forge::r-stm conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "Rscript -e 'library(stm)'"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.structuraltopicmodel.com/
+    verified: false
+
+  - id: mallet
+    name: "MALLET"
+    what: "Java toolkit for topic modelling (LDA) and document classification."
+    category: humanities
+    fields: [humanities, stats-social]
+    licence: "CPL-1.0"
+    licence_flag: copyleft
+    licence_notes: "conda-forge metadata says CPL-1.0 (newer upstream releases may use another licence; check)."
+    install:
+      method: pixi
+      spec: "conda-forge::mallet"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v mallet"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://mimno.github.io/Mallet/
+    verified: false
+
+  # ---------------------------------------------------------------- humanities, writing and design additions
+  - id: mirador
+    name: "Mirador (IIIF viewer)"
+    what: "Web viewer to compare and annotate IIIF images from many collections side by side."
+    category: humanities
+    fields: [humanities]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (Apache per audit)."
+    install:
+      method: manual
+      spec: "Self-host a Mirador build (npm package 'mirador' bundled into a static page) behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "Pairs with omeka-s or a IIIF image server (Cantaloupe)."
+    check: "test -f /opt/agora/apps/mirador/index.html"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: true
+    network_telemetry: "Loads images from whichever IIIF servers the manifests point to."
+    security_notes: ""
+    wall_e: false
+    source: https://projectmirador.org/
+    verified: false
+
+  - id: praat
+    name: "Praat"
+    what: "Phonetics software for speech analysis, annotation and scripting."
+    category: humanities
+    fields: [humanities]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL per audit; licence version from background knowledge)."
+    install:
+      method: apt
+      spec: "praat"
+      sha256: null
+      user: root
+      notes: "Headless scripting: praat --run script.praat."
+    check: "command -v praat"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.fon.hum.uva.nl/praat/
+    verified: false
+
+  - id: elan
+    name: "ELAN"
+    what: "Time-aligned annotation of audio and video for linguistics and gesture research."
+    category: humanities
+    fields: [humanities]
+    licence: "GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (GPL per audit)."
+    install:
+      method: manual
+      spec: "Linux tarball from the MPI Language Archive (bundled Java) unpacked to /opt/ELAN; run in the webtop"
+      sha256: null
+      user: root
+      notes: "Do not use noble apt 'elan': it is an unrelated package."
+    check: "test -x /opt/ELAN/bin/ELAN"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "None known."
+    security_notes: "Recordings of participants are personal data."
+    wall_e: false
+    source: https://archive.mpi.nl/tla/elan
+    verified: false
+
+  - id: antconc
+    name: "AntConc"
+    what: "Desktop concordancer for corpus linguistics (KWIC, collocates, keywords)."
+    category: humanities
+    fields: [humanities]
+    licence: "proprietary"
+    licence_flag: proprietary-free
+    licence_notes: "Free, not open source (Laurence Anthony); no redistribution assumed."
+    install:
+      method: manual
+      spec: "Linux build from laurenceanthony.net downloaded by the user; run in the webtop"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v AntConc"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://www.laurenceanthony.net/software/antconc/
+    verified: false
+
+  - id: jabref
+    name: "JabRef"
+    what: "BibTeX/BibLaTeX reference manager with online lookup and LaTeX integration."
+    category: writing
+    fields: [writing, general]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (MIT per audit)."
+    install:
+      method: manual
+      spec: "Official .deb (or flatpak) from https://www.jabref.org/ installed in the webtop"
+      sha256: null
+      user: root
+      notes: "Do not use noble apt 'jabref': it is 3.8.2 from 2016."
+    check: "command -v jabref"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Fetchers query online catalogues (CrossRef, arXiv, etc.) when used."
+    security_notes: ""
+    wall_e: false
+    source: https://www.jabref.org/
+    verified: false
+
+  - id: graphviz
+    name: "Graphviz"
+    what: "Graph layout and rendering (dot) for diagrams in papers, docs and code."
+    category: design
+    fields: [general, design, writing]
+    licence: "EPL-1.0"
+    licence_flag: copyleft
+    licence_notes: "Eclipse Public Licence; free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: apt
+      spec: "graphviz"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v dot"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://graphviz.org/
+    verified: false
+
+  - id: drawio
+    name: "draw.io (diagrams.net)"
+    what: "Diagram editor for flowcharts, figures and architecture drawings, self-hostable."
+    category: design
+    fields: [design, general, writing]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Open source. Licence from background knowledge; the audit did not check it."
+    install:
+      method: manual
+      spec: "Self-host the official jgraph/drawio container with a pinned tag behind Agora's proxy, or use the desktop AppImage in the webtop"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit."
+    check: "test -f /opt/agora/apps/drawio/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "The self-hosted build can be configured to avoid external services; check it does not load from app.diagrams.net."
+    security_notes: ""
+    wall_e: false
+    source: https://www.drawio.com/
+    verified: false
+
+  - id: labplot
+    name: "LabPlot"
+    what: "Interactive scientific plotting and data analysis (KDE), an open alternative to Origin."
+    category: data
+    fields: [data, physics, engineering]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "labplot"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v labplot || command -v labplot2"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://labplot.org/
+    verified: false
+
+  - id: veusz
+    name: "Veusz"
+    what: "Scientific plotting package for publication-quality 2D/3D graphs, Origin-style."
+    category: data
+    fields: [data, physics]
+    licence: "GPL-2.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (licence per conda-forge metadata, 2026-12-06)."
+    install:
+      method: apt
+      spec: "veusz"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v veusz"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.2
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://veusz.github.io/
+    verified: false
+
+  - id: languagetool
+    name: "LanguageTool server"
+    what: "Self-hosted grammar and style checker for 30+ languages (Grammarly alternative)."
+    category: writing
+    fields: [writing]
+    licence: "LGPL-2.1-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use (LGPL per audit). Premium rules of the hosted service are not included."
+    install:
+      method: manual
+      spec: "Official zip from languagetool.org with Java (languagetool-server.jar), or a pinned community Docker image (e.g. erikvl87/languagetool)"
+      sha256: null
+      user: root
+      notes: "Optional n-gram data (8 GB per language) improves results. No image tag checked by the audit."
+    check: "test -f /opt/languagetool/languagetool-server.jar"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Self-hosted server keeps text local; the public API sends text to LanguageTool."
+    security_notes: "Bind to localhost and expose through Agora's proxy only."
+    wall_e: false
+    source: https://languagetool.org/
+    verified: false
+
+  - id: vale
+    name: "Vale"
+    what: "Prose linter that enforces style guides in Markdown, LaTeX and docs."
+    category: writing
+    fields: [writing]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use (MIT per audit)."
+    install:
+      method: manual
+      spec: "Download the linux_64-bit tarball from Vale's GitHub releases and place vale in /usr/local/bin"
+      sha256: null
+      user: root
+      notes: "Style packages download with vale sync."
+    check: "command -v vale"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.05
+    gui: false
+    network_telemetry: "vale sync fetches style packages from GitHub."
+    security_notes: ""
+    wall_e: false
+    source: https://vale.sh/
+    verified: false
+
+  - id: libretranslate
+    name: "LibreTranslate"
+    what: "Self-hosted machine-translation API and web UI (DeepL alternative) built on Argos Translate."
+    category: writing
+    fields: [writing, humanities]
+    licence: "AGPL-3.0-only"
+    licence_flag: copyleft-network
+    licence_notes: "AGPL-3.0 (PyPI metadata): publish changes if you modify and offer it over a network."
+    install:
+      method: uv-pip
+      spec: "libretranslate"
+      sha256: null
+      user: root
+      notes: "Language models download on first start (about 100 MB each)."
+    check: "command -v libretranslate"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 5
+    gui: false
+    network_telemetry: "Downloads language models on first start; no text leaves the server afterwards."
+    security_notes: "Set an API key or keep it behind Agora's proxy."
+    wall_e: false
+    source: https://libretranslate.com/
+    verified: false
+
+  - id: argos-translate
+    name: "Argos Translate"
+    what: "Offline neural machine translation library and CLI."
+    category: writing
+    fields: [writing, humanities]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: uv-pip
+      spec: "argostranslate"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v argos-translate"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Downloads language packages from the Argos index when installed."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/argosopentech/argos-translate
+    verified: false
+
+  - id: paper-qa
+    name: "PaperQA"
+    what: "Question answering over a folder of PDFs with cited answers (Elicit-style), via any LLM."
+    category: writing
+    fields: [writing, ai, general]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use (PyPI metadata)."
+    install:
+      method: uv-pip
+      spec: "paper-qa"
+      sha256: null
+      user: root
+      notes: "Point it at a local model through litellm-proxy/ollama for unpublished papers."
+    check: "command -v pqa"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Sends document chunks to the configured LLM and embedding provider; default settings use a hosted API (verify)."
+    security_notes: "Paper text is untrusted input to the LLM."
+    wall_e: false
+    source: https://github.com/Future-House/paper-qa
+    verified: false
+
+  - id: nextcloud-webdav
+    name: "Nextcloud (WebDAV for Zotero)"
+    what: "Self-hosted file sync whose WebDAV endpoint can hold Zotero attachments instead of paid Zotero Storage."
+    category: collaboration
+    fields: [general, writing]
+    licence: "AGPL-3.0-only"
+    licence_flag: copyleft-network
+    licence_notes: "AGPL (audit); Nextcloud Enterprise support is paid."
+    install:
+      method: manual
+      spec: "Official Nextcloud Docker image (or nextcloud/all-in-one) with a pinned tag, behind Agora's proxy; point Zotero's WebDAV setting at it"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit. Lighter option: any WebDAV server (e.g. rclone serve webdav)."
+    check: "test -f /opt/agora/apps/nextcloud-webdav/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 5
+    gui: false
+    network_telemetry: "Checks for updates and app-store items at nextcloud.com."
+    security_notes: "Not end-to-end encrypted by default (audit, unverified)."
+    wall_e: false
+    source: https://nextcloud.com/
+    verified: false
+
+  - id: node-red
+    name: "Node-RED"
+    what: "Flow-based low-code automation for wiring APIs, devices and services (Zapier-style)."
+    category: marketing
+    fields: [general, engineering, marketing]
+    licence: "Apache-2.0"
+    licence_flag: none
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: npm
+      spec: "node-red"
+      sha256: null
+      user: root
+      notes: ""
+    check: "command -v node-red"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0.3
+    gui: false
+    network_telemetry: "Palette manager fetches nodes from npm."
+    security_notes: "The editor has no login by default: set adminAuth and keep it behind Agora's proxy."
+    wall_e: false
+    source: https://nodered.org/
+    verified: false
+
+  - id: affine
+    name: "AFFiNE"
+    what: "Notion-style workspace mixing docs, whiteboards and databases; self-hostable."
+    category: collaboration
+    fields: [general, writing]
+    licence: "MIT"
+    licence_flag: none
+    licence_notes: "Community edition MIT; some server features carry separate terms. Licence from background knowledge; the audit did not check it."
+    install:
+      method: manual
+      spec: "Self-host with the official AFFiNE docker compose (pinned tag), behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit."
+    check: "test -f /opt/agora/apps/affine/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Desktop/web clients default to AFFiNE Cloud unless pointed at the self-hosted server."
+    security_notes: ""
+    wall_e: false
+    source: https://affine.pro/
+    verified: false
+
+  - id: appflowy
+    name: "AppFlowy"
+    what: "Open Notion alternative for docs, wikis and project boards; self-hostable cloud."
+    category: collaboration
+    fields: [general, writing]
+    licence: "AGPL-3.0-only"
+    licence_flag: copyleft-network
+    licence_notes: "AGPL-3.0. Licence from background knowledge; the audit did not check it."
+    install:
+      method: manual
+      spec: "Self-host AppFlowy Cloud with its docker compose (pinned tags), behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit."
+    check: "test -f /opt/agora/apps/appflowy/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Clients sync to AppFlowy's hosted cloud unless pointed at the self-hosted server."
+    security_notes: ""
+    wall_e: false
+    source: https://appflowy.com/
+    verified: false
+
+  - id: docmost
+    name: "Docmost"
+    what: "Self-hosted collaborative wiki and documentation (Notion/Confluence alternative)."
+    category: collaboration
+    fields: [general, writing]
+    licence: "AGPL-3.0-only"
+    licence_flag: copyleft-network
+    licence_notes: "Core AGPL-3.0; enterprise features under a separate licence. Licence from background knowledge; the audit did not check it."
+    install:
+      method: manual
+      spec: "Official Docker compose (Docmost + Postgres + Redis) with a pinned tag, behind Agora's proxy"
+      sha256: null
+      user: root
+      notes: "No image tag checked by the audit."
+    check: "test -f /opt/agora/apps/docmost/compose.yaml"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://docmost.com/
+    verified: false
+
+  - id: shotcut
+    name: "Shotcut"
+    what: "Cross-platform video editor (DaVinci Resolve alternative for simpler edits)."
+    category: media
+    fields: [design, general]
+    licence: "GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: apt
+      spec: "shotcut"
+      sha256: null
+      user: root
+      notes: "Noble apt may lag; official AppImage/flatpak is newer. GUI in the webtop."
+    check: "command -v shotcut"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "Optional update check on start."
+    security_notes: ""
+    wall_e: false
+    source: https://shotcut.org/
+    verified: false
+
+  - id: natron
+    name: "Natron"
+    what: "Node-based compositing and visual-effects app (Nuke/Fusion-style)."
+    category: media
+    fields: [design]
+    licence: "GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Licence from background knowledge; the audit did not check it."
+    install:
+      method: manual
+      spec: "Official Linux tarball/installer or flatpak from the Natron GitHub releases; run in the webtop"
+      sha256: null
+      user: root
+      notes: "Not in noble apt. Development is slow; check the latest release date before promoting."
+    check: "command -v Natron"
+    version: "unpinned (resolved at install)"
+    gpu: optional
+    disk_gb: 1
+    gui: true
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://natrongithub.github.io/
+    verified: false
+
+  # ---------------------------------------------------------------- paid link-outs (Windows/macOS tools named in the audit's section 1)
+  - id: igor-pro
+    name: "Igor Pro"
+    what: "WaveMetrics' data analysis and graphing app popular in physics and chemistry labs."
+    category: data
+    fields: [physics, chemistry]
+    licence: "proprietary"
+    licence_flag: proprietary-paid
+    licence_notes: "Paid per-user or site licence (audit, unverified)."
+    runs_on_server: "no"
+    install:
+      method: manual
+      spec: "Not available on Linux: Windows/macOS only (audit). Use it on the member's own computer; open alternatives here are labplot, veusz and python-scientific"
+      sha256: null
+      user: root
+      notes: ""
+    check: ""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0
+    gui: true
+    network_telemetry: ""
+    security_notes: ""
+    wall_e: false
+    source: https://www.wavemetrics.com/
+    verified: false
+
+  - id: zemax
+    name: "Zemax OpticStudio"
+    what: "Ansys optical design and ray-tracing software for lenses and illumination."
+    category: engineering
+    fields: [physics, engineering]
+    licence: "proprietary"
+    licence_flag: proprietary-paid
+    licence_notes: "Paid; Sentinel network licence checked out while running (audit, verified at one university)."
+    runs_on_server: "no"
+    install:
+      method: manual
+      spec: "Not available on Linux: the installer is a Windows .exe and ZOS-API is Windows COM (audit). Use it on a Windows machine; open alternatives (Optiland, RayOptics) are not yet in this catalogue"
+      sha256: null
+      user: root
+      notes: ""
+    check: ""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0
+    gui: true
+    network_telemetry: "Network licence check-outs contact the Sentinel licence server."
+    security_notes: ""
+    wall_e: false
+    source: https://www.ansys.com/products/optics/ansys-zemax-opticstudio
+    verified: false
+
+  - id: chemdraw
+    name: "ChemDraw"
+    what: "Revvity Signals chemical drawing app (ChemOffice), the publication standard for structures and reactions."
+    category: science
+    fields: [chemistry]
+    licence: "proprietary"
+    licence_flag: proprietary-paid
+    licence_notes: "Paid named-user, site or network licence (audit, unverified)."
+    runs_on_server: "no"
+    install:
+      method: manual
+      spec: "Not available on Linux: Windows/macOS desktop plus a ChemDraw web product (audit). Open alternatives here: ketcher (web) and avogadro2"
+      sha256: null
+      user: root
+      notes: ""
+    check: ""
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 0
+    gui: true
+    network_telemetry: "Web version stores drawings with the vendor."
+    security_notes: ""
+    wall_e: false
+    source: https://revvitysignals.com/products/research/chemdraw
+    verified: false
+
+  - id: mestrenova
+    name: "MestReNova"
+    what: "Mestrelab's NMR (and LC/MS) processing and analysis software."
+    category: science
+    fields: [chemistry]
+    licence: "proprietary"
+    licence_flag: proprietary-paid
+    licence_notes: "Paid campus or floating licence served by MLicServer on TCP 15500; campus licences drop users who do not validate within 90 days (audit, verified)."
+    install:
+      method: manual
+      spec: "BYO: Linux build reported (unverified). Member installs it in the webtop and points it at their institution's MLicServer host:15500. Open alternative: nmrium"
+      sha256: null
+      user: root
+      notes: "The licence server must reach the internet at least every 90 days, so it cannot be air-gapped (audit, verified). Licence server reachable only over the tailnet and only with the licence admin's consent."
+    check: "command -v MestReNova"
+    version: "unpinned (resolved at install)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "Licence validation contacts the licence server; the server phones home every 90 days."
+    security_notes: ""
+    wall_e: false
+    source: https://mestrelab.com/
+    verified: false

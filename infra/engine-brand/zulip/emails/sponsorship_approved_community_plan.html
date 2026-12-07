@@ -1,0 +1,14 @@
+{% extends "zerver/emails/email_base_default.html" %}
+
+{% block illustration %}
+{% endblock %}
+
+{% block content %}
+<p>
+    {% trans %}Your request for Agora sponsorship has been approved! Your organization has been upgraded to the <a href="{{ plans_link }}">Agora Community plan</a>.{% endtrans %}
+</p>
+<p>
+    {% trans %}If you could <a href="{{ link_to_zulip }}">list Agora as a sponsor on your website</a>, we would really appreciate it!{% endtrans %}
+</p>
+
+{% endblock %}

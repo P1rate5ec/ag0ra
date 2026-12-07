@@ -1,0 +1,1244 @@
+[
+ {
+  "section": "seals / My seals",
+  "list": "/seal/mine",
+  "titleKeys": [
+   "kind"
+  ],
+  "metaKeys": [
+   "released",
+   "sha256",
+   "created_at"
+  ]
+ },
+ {
+  "section": "ip-registry / My records",
+  "list": "/ipregistry/records",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "kind",
+   "license",
+   "visibility"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/ipregistry/records",
+   "body": {
+    "kind": "idea",
+    "title": "example text for the contract check",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "license": "CC-BY-4.0",
+    "visibility": "private"
+   }
+  }
+ },
+ {
+  "section": "ip-registry / Public registry",
+  "list": "/ipregistry/public",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "kind",
+   "license"
+  ]
+ },
+ {
+  "section": "missing-piece / My requests",
+  "list": "/missingpiece/requests/mine",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "status",
+   "skills"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/missingpiece/requests",
+   "body": {
+    "title": "example text for the contract check",
+    "visibility": "targeted"
+   }
+  }
+ },
+ {
+  "section": "missing-piece / Inbox",
+  "list": "/missingpiece/inbox",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "skills",
+   "status"
+  ]
+ },
+ {
+  "section": "missing-piece / Open board",
+  "list": "/missingpiece/board",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "skills",
+   "field"
+  ]
+ },
+ {
+  "section": "opportunities / Opportunities",
+  "list": "/missingpiece/opportunities",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "kind",
+   "deadline",
+   "fields"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/missingpiece/opportunities",
+   "body": {
+    "kind": "grant",
+    "title": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "opportunities / Team invites",
+  "list": "/missingpiece/team-invites",
+  "titleKeys": [
+   "opportunity_title"
+  ],
+  "metaKeys": [
+   "inviter_name",
+   "status"
+  ]
+ },
+ {
+  "section": "replicate / Replication challenges",
+  "list": "/missingpiece/replications",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "status",
+   "subject_kind",
+   "required_agreeing"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/missingpiece/replications",
+   "body": {
+    "subject_kind": "paper",
+    "subject_id": "example text for the contract check",
+    "title": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "ledger / Contributions",
+  "list": "/ledger/groups/$group/contributions",
+  "titleKeys": [
+   "description",
+   "kind"
+  ],
+  "metaKeys": [
+   "kind",
+   "status",
+   "credit_roles",
+   "date"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/ledger/contributions",
+   "body": {
+    "group_id": "$group",
+    "subject_id": "example text for the contract check",
+    "kind": "code"
+   }
+  }
+ },
+ {
+  "section": "ledger / Collaboration agreements",
+  "list": "/ledger/groups/$group/agreements",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "status",
+   "current_version"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/ledger/agreements",
+   "body": {
+    "group_id": "$group"
+   }
+  }
+ },
+ {
+  "section": "governance / Proposals",
+  "list": "/governance/groups/$group/proposals",
+  "titleKeys": [
+   "title",
+   "name",
+   "text",
+   "identifier",
+   "kind"
+  ],
+  "metaKeys": [
+   "status",
+   "action",
+   "closes_at"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/governance/groups/$group/proposals",
+   "body": {
+    "title": "example text for the contract check",
+    "action": "custom"
+   }
+  }
+ },
+ {
+  "section": "governance / My disputes",
+  "list": "/governance/disputes",
+  "titleKeys": [
+   "statement",
+   "subject_kind"
+  ],
+  "metaKeys": [
+   "status",
+   "subject_kind"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/governance/disputes",
+   "body": {
+    "group_id": "$group",
+    "subject_kind": "contribution",
+    "subject_id": "example text for the contract check",
+    "parties": [
+     "$user"
+    ],
+    "statement": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "dead-ends / My dead ends",
+  "list": "/feed/dead-ends",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "visibility",
+   "methods"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/feed/dead-ends",
+   "body": {
+    "title": "example text for the contract check",
+    "visibility": "private"
+   }
+  }
+ },
+ {
+  "section": "paper-rooms / Paper rooms",
+  "list": "/paperrooms",
+  "titleKeys": [
+   "title",
+   "doi",
+   "arxiv_id"
+  ],
+  "metaKeys": [
+   "year",
+   "doi"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/paperrooms",
+   "body": {
+    "identifier": "10.1234/agora.contract",
+    "audience": "mine"
+   }
+  }
+ },
+ {
+  "section": "agents / Approvals queue",
+  "list": "/agents/approvals",
+  "titleKeys": [
+   "action"
+  ],
+  "metaKeys": [
+   "status",
+   "created_at"
+  ]
+ },
+ {
+  "section": "bots / Installed in this group",
+  "list": "/bots/groups/$group",
+  "titleKeys": [
+   "name",
+   "handle"
+  ],
+  "metaKeys": [
+   "kind",
+   "status",
+   "commands"
+  ]
+ },
+ {
+  "section": "bots / Directory",
+  "list": "/bots/directory",
+  "titleKeys": [
+   "name",
+   "handle"
+  ],
+  "metaKeys": [
+   "kind",
+   "commands"
+  ]
+ },
+ {
+  "section": "payments / Split plans",
+  "list": "/payments/groups/$group/plans",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "mode",
+   "monthly_amount_minor",
+   "active"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/payments/groups/$group/plans",
+   "body": {
+    "mode": "equal",
+    "monthly_amount_minor": 1,
+    "currency": "USD"
+   }
+  }
+ },
+ {
+  "section": "payments / Contributions due",
+  "list": "/payments/groups/$group/contributions",
+  "titleKeys": [
+   "period",
+   "user_id"
+  ],
+  "metaKeys": [
+   "status",
+   "amount_minor"
+  ]
+ },
+ {
+  "section": "workspaces / This group's workspaces",
+  "list": "/workspaces/groups/$group",
+  "titleKeys": [
+   "template",
+   "id"
+  ],
+  "metaKeys": [
+   "state",
+   "region",
+   "plan"
+  ],
+  "itemsKey": "workspace",
+  "create": {
+   "method": "POST",
+   "path": "/workspaces/groups/$group",
+   "body": {
+    "provider": "fake",
+    "region": "ams",
+    "plan": "small-1c-2g",
+    "template": "notebooks",
+    "admin_keys": [
+     {
+      "user_id": "$me",
+      "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+     }
+    ]
+   }
+  }
+ },
+ {
+  "section": "assists / Received",
+  "list": "/assists/received",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "status",
+   "giver_id",
+   "visible"
+  ]
+ },
+ {
+  "section": "assists / Given",
+  "list": "/assists/given",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "status",
+   "receiver_id"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/assists",
+   "body": {
+    "receiver_id": "$user",
+    "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
+   }
+  }
+ },
+ {
+  "section": "neutral-ground / Sessions",
+  "list": "/neutralground/sessions",
+  "titleKeys": [
+   "purpose",
+   "id"
+  ],
+  "metaKeys": [
+   "status",
+   "expires_at"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/neutralground/sessions",
+   "body": {
+    "group_a_id": "$group",
+    "group_b_id": "$othergroup"
+   }
+  }
+ },
+ {
+  "section": "signed-skills / Skills",
+  "list": "/signedskills/skills",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "status",
+   "author_id"
+  ]
+ },
+ {
+  "section": "signed-skills / My skills",
+  "list": "/signedskills/skills/mine",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "signed-skills / Installed in this group",
+  "list": "/signedskills/installs?target_kind=group&target_id=$group",
+  "titleKeys": [
+   "name",
+   "skill_id"
+  ],
+  "metaKeys": [
+   "version",
+   "sha256"
+  ]
+ },
+ {
+  "section": "has-anyone-tried / My questions",
+  "list": "/tally/questions",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "status",
+   "released"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/tally/questions",
+   "body": {
+    "text": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "front-desk / My desks",
+  "list": "/frontdesk/desks/mine",
+  "titleKeys": [
+   "title",
+   "slug"
+  ],
+  "metaKeys": [
+   "slug",
+   "status",
+   "away"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/frontdesk/desks",
+   "body": {
+    "identifier": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "second-opinion / My escalations",
+  "list": "/secondopinion/escalations/mine",
+  "titleKeys": [
+   "question"
+  ],
+  "metaKeys": [
+   "state",
+   "context_kind",
+   "deadline_at"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/secondopinion/escalations",
+   "body": {
+    "question": "example text for the contract check",
+    "context_kind": "other",
+    "confidential": true
+   }
+  }
+ },
+ {
+  "section": "second-opinion / Expert inbox",
+  "list": "/secondopinion/inbox",
+  "titleKeys": [
+   "question",
+   "teaser"
+  ],
+  "metaKeys": [
+   "your_status",
+   "price_minor"
+  ]
+ },
+ {
+  "section": "favor-loops / My offers and asks",
+  "list": "/favorloops/items/mine",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "kind",
+   "category",
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/favorloops/items",
+   "body": {
+    "kind": "offer",
+    "category": "skill",
+    "title": "example text for the contract check",
+    "remote_ok": true
+   }
+  }
+ },
+ {
+  "section": "favor-loops / My loops",
+  "list": "/favorloops/loops/mine",
+  "titleKeys": [
+   "summary"
+  ],
+  "metaKeys": [
+   "status",
+   "size"
+  ]
+ },
+ {
+  "section": "anomaly-drawer / My anomalies",
+  "list": "/anomaly/entries",
+  "titleKeys": [
+   "system",
+   "observed"
+  ],
+  "metaKeys": [
+   "method",
+   "direction",
+   "mode"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/anomaly/entries",
+   "body": {
+    "system": "example text for the contract check",
+    "method": "example text for the contract check",
+    "conditions": "example text for the contract check",
+    "expected": "example text for the contract check",
+    "observed": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "grant-shelf / Search the shelf",
+  "list": "/grantshelf/search",
+  "titleKeys": [
+   "funder",
+   "scheme"
+  ],
+  "metaKeys": [
+   "year",
+   "field",
+   "outcome"
+  ]
+ },
+ {
+  "section": "grant-shelf / My applications",
+  "list": "/grantshelf/applications/mine",
+  "titleKeys": [
+   "funder",
+   "scheme"
+  ],
+  "metaKeys": [
+   "year",
+   "outcome"
+  ]
+ },
+ {
+  "section": "grant-shelf / Loan requests to me",
+  "list": "/grantshelf/loans/incoming",
+  "titleKeys": [
+   "part"
+  ],
+  "metaKeys": [
+   "state"
+  ]
+ },
+ {
+  "section": "many-hands / Open studies",
+  "list": "/manyhands/studies",
+  "titleKeys": [
+   "title",
+   "name"
+  ],
+  "metaKeys": [
+   "status",
+   "target_labs",
+   "deadline"
+  ]
+ },
+ {
+  "section": "many-hands / Mine",
+  "list": "/manyhands/mine",
+  "titleKeys": [
+   "title",
+   "name"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/manyhands/studies",
+   "body": {
+    "title": "example text for the contract check",
+    "summary": "example text for the contract check",
+    "protocol": "example text for the contract check",
+    "data_schema": {
+     "fields": {
+      "effect_size": {
+       "type": "number",
+       "required": true
+      },
+      "n": {
+       "type": "integer",
+       "required": true,
+       "min": 1
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "section": "settle-it / My disagreements",
+  "list": "/settleit/disputes",
+  "titleKeys": [
+   "topic"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/settleit/disputes",
+   "body": {
+    "other_user_id": "$user",
+    "topic": "example text for the contract check",
+    "source_kind": "none"
+   }
+  }
+ },
+ {
+  "section": "pro-am / Open requests",
+  "list": "/proam/requests",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "kind",
+   "region",
+   "deadline"
+  ]
+ },
+ {
+  "section": "pro-am / My requests",
+  "list": "/proam/requests/mine",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/proam/requests",
+   "body": {
+    "title": "example text for the contract check",
+    "kind": "observation",
+    "specs": "example text for the contract check",
+    "data_format": {
+     "fields": {
+      "region": {
+       "type": "string"
+      },
+      "observed_at": {
+       "type": "string"
+      },
+      "value": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "section": "over-my-shoulder / My help requests",
+  "list": "/overmyshoulder/requests/mine",
+  "titleKeys": [
+   "instrument",
+   "problem"
+  ],
+  "metaKeys": [
+   "state",
+   "urgency"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/overmyshoulder/requests",
+   "body": {
+    "instrument": "example text for the contract check",
+    "problem": "example text for the contract check",
+    "urgency": "normal"
+   }
+  }
+ },
+ {
+  "section": "over-my-shoulder / Pings for me",
+  "list": "/overmyshoulder/pings",
+  "titleKeys": [
+   "instrument",
+   "problem"
+  ],
+  "metaKeys": [
+   "urgency",
+   "ping_status"
+  ]
+ },
+ {
+  "section": "outside-ear / Resources",
+  "list": "/outsideear/resources",
+  "titleKeys": [
+   "name",
+   "title"
+  ],
+  "metaKeys": [
+   "region",
+   "url"
+  ]
+ },
+ {
+  "section": "outside-ear / My requests",
+  "list": "/outsideear/requests",
+  "titleKeys": [
+   "situation"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/outsideear/requests",
+   "body": {
+    "situation": "example text for the contract check",
+    "topics": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "outside-ear / Offers",
+  "list": "/outsideear/offers",
+  "titleKeys": [
+   "situation"
+  ],
+  "metaKeys": [
+   "topics"
+  ]
+ },
+ {
+  "section": "references / Labs",
+  "list": "/labrefs/labs",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "institution_domain"
+  ]
+ },
+ {
+  "section": "references / My inquiries",
+  "list": "/labrefs/inquiries",
+  "titleKeys": [
+   "lab_name"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "references / Inbox",
+  "list": "/labrefs/inbox",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "folklore / Entries",
+  "list": "/folklore/entries",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "scope_kind",
+   "scope_name",
+   "confirmations"
+  ]
+ },
+ {
+  "section": "folklore / My statements",
+  "list": "/folklore/statements/mine",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/folklore/statements",
+   "body": {
+    "scope_kind": "field",
+    "scope_name": "example text for the contract check",
+    "text": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "race-radar / Alerts",
+  "list": "/raceradar/groups/$group/alerts",
+  "titleKeys": [
+   "label"
+  ],
+  "metaKeys": [
+   "created_at"
+  ]
+ },
+ {
+  "section": "race-radar / Fingerprints",
+  "list": "/raceradar/groups/$group/fingerprints",
+  "titleKeys": [
+   "label",
+   "id"
+  ],
+  "metaKeys": [
+   "blind",
+   "created_at"
+  ]
+ },
+ {
+  "section": "unfinished-business / Exit interviews",
+  "list": "/handover/interviews",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "unfinished-business / Projects on offer",
+  "list": "/handover/offers",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "skills",
+   "credit_offered"
+  ]
+ },
+ {
+  "section": "who-has-this-data / My requests",
+  "list": "/datafinder/requests",
+  "titleKeys": [
+   "summary",
+   "message"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "forgetful-referee / Sessions",
+  "list": "/referee/sessions",
+  "titleKeys": [
+   "purpose",
+   "id"
+  ],
+  "metaKeys": [
+   "status",
+   "version"
+  ]
+ },
+ {
+  "section": "traveling-analysis / Packages",
+  "list": "/travelinganalysis/packages",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status",
+   "owner_group_id"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/travelinganalysis/packages",
+   "body": {
+    "owner_group_id": "$othergroup",
+    "title": "example text for the contract check",
+    "data_ref": "example text for the contract check",
+    "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "manifest": {
+     "language": "python",
+     "entrypoint": "main.py",
+     "output_schema": {
+      "columns": [
+       {
+        "name": "group",
+        "type": "category"
+       },
+       {
+        "name": "n",
+        "type": "count"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "section": "score / Proposals",
+  "list": "/score/proposals",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status",
+   "metrics"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/score/proposals",
+   "body": {
+    "model_group_id": "$group",
+    "data_group_id": "$othergroup",
+    "title": "example text for the contract check",
+    "metrics": [
+     "accuracy"
+    ],
+    "sheet_schema": {
+     "fields": [
+      {
+       "name": "accuracy",
+       "min": 0,
+       "max": 1,
+       "decimals": 3
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "section": "field-verdict / My questions",
+  "list": "/fieldverdict/questions/mine",
+  "titleKeys": [
+   "text"
+  ],
+  "metaKeys": [
+   "field",
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/fieldverdict/questions",
+   "body": {
+    "field": "example text for the contract check",
+    "text": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "fine-tuning-labs / Labs",
+  "list": "/ftlabs/labs",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "field",
+   "capacity"
+  ]
+ },
+ {
+  "section": "fine-tuning-labs / My engagements",
+  "list": "/ftlabs/engagements",
+  "titleKeys": [
+   "goal",
+   "id"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "own-agent / My agents",
+  "list": "/byoagent/agents",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "status"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/byoagent/agents",
+   "body": {
+    "name": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "own-agent / Approvals",
+  "list": "/byoagent/approvals",
+  "titleKeys": [
+   "action",
+   "id"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "pilot-match / My pilots",
+  "list": "/pilotmatch/pilots/mine",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status",
+   "field"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/pilotmatch/pilots",
+   "body": {
+    "title": "example text for the contract check",
+    "tool_description": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "pilot-match / Inbox",
+  "list": "/pilotmatch/inbox",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "co-op-model / My co-ops",
+  "list": "/coopmodel/coops/mine",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "status",
+   "base_model"
+  ]
+ },
+ {
+  "section": "near-miss / My reports",
+  "list": "/nearmiss/reports/mine?group_id=$group",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "severity",
+   "status"
+  ]
+ },
+ {
+  "section": "near-miss / Circles",
+  "list": "/nearmiss/circles?group_id=$group",
+  "titleKeys": [
+   "name"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "publishing / This group's manuscripts",
+  "list": "/publishing/manuscripts?group_id=$group",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status",
+   "license"
+  ]
+ },
+ {
+  "section": "publishing / Review invitations",
+  "list": "/publishing/invitations/mine",
+  "titleKeys": [
+   "manuscript_title",
+   "alias"
+  ],
+  "metaKeys": [
+   "status"
+  ]
+ },
+ {
+  "section": "making-of / Stories",
+  "list": "/makingof/stories?group_id=$group",
+  "titleKeys": [
+   "title",
+   "id"
+  ],
+  "metaKeys": [
+   "status",
+   "group_id"
+  ]
+ },
+ {
+  "section": "making-of / My opt-ins",
+  "list": "/makingof/optins",
+  "titleKeys": [
+   "item_kind",
+   "id"
+  ],
+  "metaKeys": [
+   "item_id"
+  ]
+ },
+ {
+  "section": "human-hand / Categories",
+  "list": "/humanhand/categories",
+  "titleKeys": [
+   "name",
+   "key"
+  ],
+  "metaKeys": [
+   "description"
+  ]
+ },
+ {
+  "section": "human-hand / My records",
+  "list": "/humanhand/records",
+  "titleKeys": [
+   "title"
+  ],
+  "metaKeys": [
+   "status",
+   "item_id"
+  ],
+  "create": {
+   "method": "POST",
+   "path": "/humanhand/records",
+   "body": {
+    "item_id": "example text for the contract check",
+    "title": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "section": "rulebooks / Templates",
+  "list": "/rulebooks/templates",
+  "titleKeys": [
+   "name",
+   "key"
+  ],
+  "metaKeys": [
+   "description"
+  ]
+ }
+]

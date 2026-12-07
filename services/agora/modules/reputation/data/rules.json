@@ -1,0 +1,45 @@
+{
+  "_status": "Names are LOCKED (the founder, 2026-12-06). Names live in rules.py. Every number and rule below is a PROPOSAL awaiting the founder (docs/spec/reputation.md). Edit this file to tune; no migration needed. Override the path with AGORA_REPUTATION_RULES_FILE.",
+  "thresholds": [0, 15, 75, 190, 365, 610, 925, 1320, 1790, 2350, 2995, 3725, 4550, 5470, 6490,
+                 7605, 8820, 10140, 11565, 13100, 14740, 16490, 18350, 20325, 22415],
+  "bombadil_requires_nod": false,
+  "caps": {
+    "pair_radiants_per_window": 50,
+    "pair_window_days": 30,
+    "person_radiants_per_day": 150
+  },
+  "earn": [
+    {"event": "assists.accepted", "earner": "receiver_id", "from": "giver_id", "source_id": ["assist_id"],
+     "amount": 10, "multiply_by": "weight"},
+    {"event": "interview.rated", "earner": "other_id", "from": "rater_id", "source_id": ["rater_id", "other_id"],
+     "amount": 5, "when": {"good_fit": true}, "otherwise": "reverse"},
+    {"event": "request.accepted", "earner": "from_user_id", "from": "to_user_id", "source_id": ["request_id"], "amount": 2},
+    {"event": "request.accepted", "earner": "to_user_id", "from": "from_user_id", "source_id": ["request_id"], "amount": 2},
+    {"event": "missingpiece.resolved", "earner": "helper_id", "from": "author_id", "source_id": ["request_id"], "amount": 10},
+    {"event": "referee.answered", "earner": "referee_id", "source_id": ["session_id"], "amount": 5,
+     "_note": "The Forgetful Referee is an AI runner; the payload names no human referee, so this rule never fires today."},
+    {"event": "publishing.review_submitted", "earner": "reviewer_id", "source_id": ["review_id"], "group": "group_id", "amount": 8,
+     "_note": "Needs publishing to add reviewer_id to the payload; until then it never fires."},
+    {"event": "outsidetesters.finding_accepted", "earner": "tester_id", "source_id": ["finding_id"], "amount": 10},
+    {"event": "ledger.contribution_confirmed", "earner": "user_id", "from": "by", "source_id": ["contribution_id"],
+     "group": "group_id", "amount": 8,
+     "_note": "Needs ledger to publish ledger.contribution_confirmed when another member confirms an entry."}
+  ],
+  "reverse": [
+    {"event": "ledger.contribution_disputed", "undoes": "ledger.contribution_confirmed", "source_id": ["contribution_id"]}
+  ],
+  "awards": {
+    "peer": {"radiants": 5, "per_week": 3, "capped": true},
+    "prime_radiant": {"radiants": 100, "givers": ["moderator", "group_admin"], "needs_group": true, "max_per_group_per_month": 1},
+    "vault": {"radiants": 25, "givers": ["moderator"]},
+    "seldon_crisis": {"radiants": 50, "givers": ["moderator", "group_admin"]},
+    "whisper_ship": {"radiants": 25, "givers": ["moderator", "group_admin"],
+                     "needs_accepted_help": ["assists.accepted", "missingpiece.resolved"]}
+  },
+  "unlocks": {
+    "Encyclopedist": ["more_connect_requests", "propose_public_tickles"],
+    "Psychohistorian": ["host_open_groups", "nominate_headline_awards"],
+    "First Speaker": ["join_moderation_queue"]
+  },
+  "unlock_window_days": 365
+}

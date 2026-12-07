@@ -1,0 +1,611 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Your organization has no Zulip licenses remaining and can no longer accept new users. Please [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow new users to join."
+msgstr "Your organization has no Agora licenses remaining and can no longer accept new users. Please [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow new users to join."
+
+msgid "Your organization has only one Zulip license remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than one user to join."
+msgstr "Your organization has only one Agora license remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than one user to join."
+
+msgid "Your organization has only two Zulip licenses remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than two users to join."
+msgstr "Your organization has only two Agora licenses remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than two users to join."
+
+msgid "Your organization has only three Zulip licenses remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than three users to join."
+msgstr "Your organization has only three Agora licenses remaining. You can [increase the number of licenses]({billing_page_link}) or [deactivate inactive users]({deactivate_user_help_page_link}) to allow more than three users to join."
+
+msgid "A new user ({email}) was unable to join because your organization does not have enough Zulip licenses. To allow new users to join, make sure that the [number of licenses for the current and next billing period]({billing_page_link}) is greater than the current number of users."
+msgstr "A new user ({email}) was unable to join because your organization does not have enough Agora licenses. To allow new users to join, make sure that the [number of licenses for the current and next billing period]({billing_page_link}) is greater than the current number of users."
+
+msgid "Your organization does not have enough Zulip licenses. Invitations were not sent."
+msgstr "Your organization does not have enough Agora licenses. Invitations were not sent."
+
+msgid "Your organization does not have enough Zulip licenses to change a guest user's role."
+msgstr "Your organization does not have enough Agora licenses to change a guest user's role."
+
+msgid "Your organization's request for sponsored hosting has been approved! You have been upgraded to {plan_name}, free of charge. {emoji}\n\nIf you could {begin_link}list Zulip as a sponsor on your website{end_link}, we would really appreciate it!"
+msgstr "Your organization's request for sponsored hosting has been approved! You have been upgraded to {plan_name}, free of charge. {emoji}\n\nIf you could {begin_link}list Agora as a sponsor on your website{end_link}, we would really appreciate it!"
+
+msgid "This zulip_org_id is not registered with Zulip's billing management system."
+msgstr "This zulip_org_id is not registered with Agora's billing management system."
+
+msgid "Something went wrong. Sorry about that! We're aware of the problem and are working to fix it. Zulip will load automatically once it is working again."
+msgstr "Something went wrong. Sorry about that! We're aware of the problem and are working to fix it. Agora will load automatically once it is working again."
+
+msgid "Please check <a href=\"%(status_url)s\">Zulip Cloud status</a> for more information, and <a href=\"mailto:%(support_email)s\">contact Zulip support</a> with any questions."
+msgstr "Please check <a href=\"%(status_url)s\">Agora status</a> for more information, and <a href=\"mailto:%(support_email)s\">contact Agora support</a> with any questions."
+
+msgid "Something went wrong. Sorry about that! Zulip will load automatically once it is working again."
+msgstr "Something went wrong. Sorry about that! Agora will load automatically once it is working again."
+
+msgid "If you administer this server, you may want to check out the <a href=\"%(troubleshooting_url)s\">Zulip server troubleshooting guide</a>."
+msgstr "If you administer this server, you may want to check out the <a href=\"%(troubleshooting_url)s\">Agora server troubleshooting guide</a>."
+
+msgid "Analytics for %(target_name)s | Zulip"
+msgstr "Analytics for %(target_name)s | Agora"
+
+msgid "Zulip analytics for %(target_name)s"
+msgstr "Agora analytics for %(target_name)s"
+
+msgid "This confirms that the email address for your Zulip account has changed from %(old_email_html_tag)s to %(new_email_html_tag)s"
+msgstr "This confirms that the email address for your Agora account has changed from %(old_email_html_tag)s to %(new_email_html_tag)s"
+
+msgid "Plan management is not available for this organization, because your Zulip server is already on a %(server_plan_name)s plan, which covers all organizations on this server. See the <b>Server-level billing</b> tab of the <a href=\"https://zulip.com/help/self-hosted-billing#log-in-to-billing-management\">log in instructions</a> to administer the plan for your Zulip server."
+msgstr "Plan management is not available for this organization, because your Agora server is already on a %(server_plan_name)s plan, which covers all organizations on this server. See the <b>Server-level billing</b> tab of the <a href=\"https://zulip.com/help/self-hosted-billing#log-in-to-billing-management\">log in instructions</a> to administer the plan for your Agora server."
+
+msgid "The Zulip development community"
+msgstr "The Agora development community"
+
+msgid "Self-host Zulip"
+msgstr "Self-host Agora"
+
+msgid "Zulip for business"
+msgstr "Agora for business"
+
+msgid "You can find answers to frequently asked questions in the <a href=\"/help/\">Zulip help center</a>."
+msgstr "You can find answers to frequently asked questions in the <a href=\"/help/\">Agora help center</a>."
+
+msgid "This team chat is now being hosted on Zulip Cloud. Please accept the <a href=\"https://zulip.com/policies/terms\">Zulip Terms of Service</a> to continue."
+msgstr "This team chat is now being hosted on Agora. Please accept the <a href=\"https://zulip.com/policies/terms\">Agora Terms of Service</a> to continue."
+
+msgid "Welcome to Zulip"
+msgstr "Welcome to Agora"
+
+msgid "Subscribe me to Zulip's low-traffic newsletter (a few emails a year)."
+msgstr "Subscribe me to Agora's low-traffic newsletter (a few emails a year)."
+
+msgid "Sign up for Zulip"
+msgstr "Sign up for Agora"
+
+msgid "To complete your registration, check your email account (<span class=\"user_email semi-bold\">%(email)s</span>) for a confirmation email from Zulip."
+msgstr "To complete your registration, check your email account (<span class=\"user_email semi-bold\">%(email)s</span>) for a confirmation email from Agora."
+
+msgid "Public view of {org_name} | Zulip team chat"
+msgstr "Public view of {org_name} | Agora team chat"
+
+msgid "Error loading Zulip. Try <a class=\"reload-lnk\">reloading</a> the page."
+msgstr "Error loading Agora. Try <a class=\"reload-lnk\">reloading</a> the page."
+
+msgid "Zulip lets you control which roles in the organization can view your email address."
+msgstr "Agora lets you control which roles in the organization can view your email address."
+
+msgid "Zulip account not found."
+msgstr "Agora account not found."
+
+msgid "Create a new Zulip organization"
+msgstr "Create a new Agora organization"
+
+msgid "You can <a href=\"mailto:%(support_email)s\">contact Zulip support</a> to inquire about reusing this URL for a new organization."
+msgstr "You can <a href=\"mailto:%(support_email)s\">contact Agora support</a> to inquire about reusing this URL for a new organization."
+
+msgid "You can <a href=\"mailto:%(support_email)s\">contact this Zulip server's administrators</a> to inquire about reusing this URL for a new organization."
+msgstr "You can <a href=\"mailto:%(support_email)s\">contact this Agora server's administrators</a> to inquire about reusing this URL for a new organization."
+
+msgid "If you are an owner of this organization, you can <a href=\"mailto:%(support_email)s\">contact Zulip support</a> to reactivate it."
+msgstr "If you are an owner of this organization, you can <a href=\"mailto:%(support_email)s\">contact Agora support</a> to reactivate it."
+
+msgid "If you are an owner of this organization, you can <a href=\"mailto:%(support_email)s\">contact this Zulip server's administrators</a> to reactivate it."
+msgstr "If you are an owner of this organization, you can <a href=\"mailto:%(support_email)s\">contact this Agora server's administrators</a> to reactivate it."
+
+msgid "Copy this login token and return to your Zulip app to finish logging in:"
+msgstr "Copy this login token and return to your Agora app to finish logging in:"
+
+msgid "Zulip"
+msgstr "Agora"
+
+msgid "Congratulations, you have created a new Zulip demo organization. Note that this organization will be automatically deleted in 30 days. Learn more about demo organizations <a href=\"%(demo_organizations_help_link)s\">here</a>!"
+msgstr "Congratulations, you have created a new Agora demo organization. Note that this organization will be automatically deleted in 30 days. Learn more about demo organizations <a href=\"%(demo_organizations_help_link)s\">here</a>!"
+
+msgid "Congratulations, you have created a new Zulip organization: <b>%(realm_name)s</b>."
+msgstr "Congratulations, you have created a new Agora organization: <b>%(realm_name)s</b>."
+
+msgid "Welcome to Zulip!"
+msgstr "Welcome to Agora!"
+
+msgid "You've joined the Zulip organization <b>%(realm_name)s</b>."
+msgstr "You've joined the Agora organization <b>%(realm_name)s</b>."
+
+msgid "You will use the following info to log into the Zulip web, <a href=\"%(apps_page_link)s\">mobile and desktop</a> apps:"
+msgstr "You will use the following info to log into the Agora web, <a href=\"%(apps_page_link)s\">mobile and desktop</a> apps:"
+
+msgid "If you are new to Zulip, check out our <a href=\"%(getting_user_started_link)s\">getting started guide</a>!"
+msgstr "If you are new to Agora, check out our <a href=\"%(getting_user_started_link)s\">getting started guide</a>!"
+
+msgid "We also have a guide for <a href=\"%(getting_organization_started_link)s\">moving your organization to Zulip</a>."
+msgstr "We also have a guide for <a href=\"%(getting_organization_started_link)s\">moving your organization to Agora</a>."
+
+msgid "%(realm_name)s on Zulip: Your new organization details"
+msgstr "%(realm_name)s on Agora: Your new organization details"
+
+msgid "%(realm_name)s on Zulip: Your new account details"
+msgstr "%(realm_name)s on Agora: Your new account details"
+
+msgid "Congratulations, you have created a new demo Zulip organization. Note that this organization will be automatically deleted in 30 days. Learn more about demo organizations here: %(demo_organizations_help_link)s!"
+msgstr "Congratulations, you have created a new demo Agora organization. Note that this organization will be automatically deleted in 30 days. Learn more about demo organizations here: %(demo_organizations_help_link)s!"
+
+msgid "Congratulations, you have created a new Zulip organization: %(realm_name)s."
+msgstr "Congratulations, you have created a new Agora organization: %(realm_name)s."
+
+msgid "You've joined the Zulip organization %(realm_name)s."
+msgstr "You've joined the Agora organization %(realm_name)s."
+
+msgid "You will use the following info to log into the Zulip web, mobile and desktop apps (%(apps_page_link)s):"
+msgstr "You will use the following info to log into the Agora web, mobile and desktop apps (%(apps_page_link)s):"
+
+msgid "If you are new to Zulip, check out our getting started guide (%(getting_user_started_link)s)!"
+msgstr "If you are new to Agora, check out our getting started guide (%(getting_user_started_link)s)!"
+
+msgid "We also have a guide for moving your organization to Zulip (%(getting_organization_started_link)s)."
+msgstr "We also have a guide for moving your organization to Agora (%(getting_organization_started_link)s)."
+
+msgid "If you have any questions, please contact this Zulip server's administrators at %(support_email)s."
+msgstr "If you have any questions, please contact this Agora server's administrators at %(support_email)s."
+
+msgid "We received a request to add the email address %(new_email)s to your Zulip demo organization account on %(realm_url)s. To confirm this update and set a password for this account, please click below:"
+msgstr "We received a request to add the email address %(new_email)s to your Agora demo organization account on %(realm_url)s. To confirm this update and set a password for this account, please click below:"
+
+msgid "Verify your new email address for your demo Zulip organization"
+msgstr "Verify your new email address for your demo Agora organization"
+
+msgid "We received a request to change the email address for the Zulip account on %(realm_url)s from %(old_email)s to %(new_email)s. To confirm this change, please click below:"
+msgstr "We received a request to change the email address for the Agora account on %(realm_url)s from %(old_email)s to %(new_email)s. To confirm this change, please click below:"
+
+msgid "You have requested a new Zulip organization:"
+msgstr "You have requested a new Agora organization:"
+
+msgid "You recently signed up for Zulip. Awesome!"
+msgstr "You recently signed up for Agora. Awesome!"
+
+msgid "Create your Zulip organization"
+msgstr "Create your Agora organization"
+
+msgid "Activate your Zulip account"
+msgstr "Activate your Agora account"
+
+msgid "Your Zulip account on <a href=\"%(realm_url)s\">%(realm_url)s</a> has been deactivated, and you will no longer be able to log in."
+msgstr "Your Agora account on <a href=\"%(realm_url)s\">%(realm_url)s</a> has been deactivated, and you will no longer be able to log in."
+
+msgid "Your Zulip account on %(realm_url)s has been deactivated, and you will no longer be able to log in."
+msgstr "Your Agora account on %(realm_url)s has been deactivated, and you will no longer be able to log in."
+
+msgid "<a href=\"%(realm_url)s\">Log in</a> to Zulip to catch up."
+msgstr "<a href=\"%(realm_url)s\">Log in</a> to Agora to catch up."
+
+msgid "Zulip digest for %(realm_name)s"
+msgstr "Agora digest for %(realm_name)s"
+
+msgid "Log in to Zulip to catch up: %(organization_url)s."
+msgstr "Log in to Agora to catch up: %(organization_url)s."
+
+msgid "Your email address %(email)s has accounts with the following Zulip Cloud organizations:"
+msgstr "Your email address %(email)s has accounts with the following Agora organizations:"
+
+msgid "Your email address %(email)s has accounts with the following Zulip organizations hosted by %(external_host)s:"
+msgstr "Your email address %(email)s has accounts with the following Agora organizations hosted by %(external_host)s:"
+
+msgid "You have requested a list of Zulip accounts for this email address."
+msgstr "You have requested a list of Agora accounts for this email address."
+
+msgid "Unfortunately, no Zulip Cloud accounts were found."
+msgstr "Unfortunately, no Agora accounts were found."
+
+msgid "Unfortunately, no accounts were found in Zulip organizations hosted by %(external_host)s."
+msgstr "Unfortunately, no accounts were found in Agora organizations hosted by %(external_host)s."
+
+msgid "Your Zulip accounts"
+msgstr "Your Agora accounts"
+
+msgid "No Zulip accounts found"
+msgstr "No Agora accounts found"
+
+msgid "%(referrer_name)s wants you to join them on Zulip &mdash; the team communication tool designed for productivity."
+msgstr "%(referrer_name)s wants you to join them on Agora &mdash; the team communication tool designed for productivity."
+
+msgid "%(referrer_full_name)s (%(referrer_email)s) wants you to join them on Zulip -- the team communication tool designed for productivity."
+msgstr "%(referrer_full_name)s (%(referrer_email)s) wants you to join them on Agora -- the team communication tool designed for productivity."
+
+msgid "This is a friendly reminder that %(referrer_name)s wants you to join them on Zulip &mdash; the team communication tool designed for productivity."
+msgstr "This is a friendly reminder that %(referrer_name)s wants you to join them on Agora &mdash; the team communication tool designed for productivity."
+
+msgid "This is a friendly reminder that %(referrer_name)s (%(referrer_email)s) wants you to join them on Zulip -- the team communication tool designed for productivity."
+msgstr "This is a friendly reminder that %(referrer_name)s (%(referrer_email)s) wants you to join them on Agora -- the team communication tool designed for productivity."
+
+msgid "If you have any questions, please contact this Zulip server's administrators at <a href=\"mailto:%(email)s\">%(email)s</a>."
+msgstr "If you have any questions, please contact this Agora server's administrators at <a href=\"mailto:%(email)s\">%(email)s</a>."
+
+msgid "Reply to this email directly, <a href=\"%(narrow_url)s\">view it in %(realm_name)s Zulip</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+msgstr "Reply to this email directly, <a href=\"%(narrow_url)s\">view it in %(realm_name)s Agora</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+
+msgid "<a href=\"%(narrow_url)s\">View or reply in %(realm_name)s Zulip</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+msgstr "<a href=\"%(narrow_url)s\">View or reply in %(realm_name)s Agora</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+
+msgid "<a href=\"%(narrow_url)s\">Reply in %(realm_name)s Zulip</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+msgstr "<a href=\"%(narrow_url)s\">Reply in %(realm_name)s Agora</a>, or <a href=\"%(notif_url)s\">manage email preferences</a>."
+
+msgid "Do not reply to this email. This Zulip server is not configured to accept incoming emails (<a href=\"%(url)s\">help</a>)."
+msgstr "Do not reply to this email. This Agora server is not configured to accept incoming emails (<a href=\"%(url)s\">help</a>)."
+
+msgid "Reply to this email directly, or view it in %(realm_name)s Zulip:"
+msgstr "Reply to this email directly, or view it in %(realm_name)s Agora:"
+
+msgid "View or reply in %(realm_name)s Zulip:"
+msgstr "View or reply in %(realm_name)s Agora:"
+
+msgid "Reply in %(realm_name)s Zulip:"
+msgstr "Reply in %(realm_name)s Agora:"
+
+msgid "Do not reply to this email. This Zulip server is not configured to accept incoming emails. Help:"
+msgstr "Do not reply to this email. This Agora server is not configured to accept incoming emails. Help:"
+
+msgid "The email associated with your Zulip account was recently changed to %(new_email)s. If you did not request this change, please contact us immediately at %(support_email)s."
+msgstr "The email associated with your Agora account was recently changed to %(new_email)s. If you did not request this change, please contact us immediately at %(support_email)s."
+
+msgid "Team Zulip"
+msgstr "Team Agora"
+
+msgid "Zulip email changed for %(realm_name)s"
+msgstr "Agora email changed for %(realm_name)s"
+
+msgid "The email associated with your Zulip account was recently changed to %(new_email)s. If you did not request this change, please contact us immediately at <%(support_email)s>."
+msgstr "The email associated with your Agora account was recently changed to %(new_email)s. If you did not request this change, please contact us immediately at <%(support_email)s>."
+
+msgid "We noticed a recent login for the following Zulip account."
+msgstr "We noticed a recent login for the following Agora account."
+
+msgid "Zulip Security"
+msgstr "Agora Security"
+
+msgid "If you've already decided to use Zulip for your organization, welcome! You can use our <a href=\"%(get_organization_started)s\">guide for moving to Zulip</a> to get started."
+msgstr "If you've already decided to use Agora for your organization, welcome! You can use our <a href=\"%(get_organization_started)s\">guide for moving to Agora</a> to get started."
+
+msgid "Zulip is designed to <a href=\"%(why_zulip)s\">enable efficient communication</a>, and we hope these tips help your team experience it in action."
+msgstr "Agora is designed to <a href=\"%(why_zulip)s\">enable efficient communication</a>, and we hope these tips help your team experience it in action."
+
+msgid "If you've already decided to use Zulip for your organization, welcome! You can use our guide for moving to Zulip to get started."
+msgstr "If you've already decided to use Agora for your organization, welcome! You can use our guide for moving to Agora to get started."
+
+msgid "Zulip is designed to enable efficient communication, and we hope these tips help your team experience it in action."
+msgstr "Agora is designed to enable efficient communication, and we hope these tips help your team experience it in action."
+
+msgid "As you are getting started with Zulip, we'd love to help you discover how it can work best for your needs. Check out this guide to key Zulip features for organizations like yours!"
+msgstr "As you are getting started with Agora, we'd love to help you discover how it can work best for your needs. Check out this guide to key Agora features for organizations like yours!"
+
+msgid "View Zulip guide for businesses"
+msgstr "View Agora guide for businesses"
+
+msgid "View Zulip guide for open-source projects"
+msgstr "View Agora guide for open-source projects"
+
+msgid "View Zulip guide for education"
+msgstr "View Agora guide for education"
+
+msgid "View Zulip guide for research"
+msgstr "View Agora guide for research"
+
+msgid "View Zulip guide for events and conferences"
+msgstr "View Agora guide for events and conferences"
+
+msgid "View Zulip guide for non-profits"
+msgstr "View Agora guide for non-profits"
+
+msgid "View Zulip guide for communities"
+msgstr "View Agora guide for communities"
+
+msgid "Zulip guide for businesses"
+msgstr "Agora guide for businesses"
+
+msgid "Zulip guide for open-source projects"
+msgstr "Agora guide for open-source projects"
+
+msgid "Zulip guide for education"
+msgstr "Agora guide for education"
+
+msgid "Zulip guide for research"
+msgstr "Agora guide for research"
+
+msgid "Zulip guide for events and conferences"
+msgstr "Agora guide for events and conferences"
+
+msgid "Zulip guide for non-profits"
+msgstr "Agora guide for non-profits"
+
+msgid "Zulip guide for communities"
+msgstr "Agora guide for communities"
+
+msgid "Here are some tips for keeping your Zulip conversations organized with topics."
+msgstr "Here are some tips for keeping your Agora conversations organized with topics."
+
+msgid "In Zulip, <b>channels</b> determine who gets a message. <b>Topics</b> tell you what the message is about."
+msgstr "In Agora, <b>channels</b> determine who gets a message. <b>Topics</b> tell you what the message is about."
+
+msgid "Using topics, you can read Zulip one conversation at a time. You'll see each message in context, no matter how many different discussions are going on."
+msgstr "Using topics, you can read Agora one conversation at a time. You'll see each message in context, no matter how many different discussions are going on."
+
+msgid "Channels and topics in the Zulip app"
+msgstr "Channels and topics in the Agora app"
+
+msgid "Go to Zulip"
+msgstr "Go to Agora"
+
+msgid "In Zulip, channels determine who gets a message. Topics tell you what the message is about."
+msgstr "In Agora, channels determine who gets a message. Topics tell you what the message is about."
+
+msgid "Somebody (possibly you) requested a new password for the Zulip account %(email)s on %(realm_url)s."
+msgstr "Somebody (possibly you) requested a new password for the Agora account %(email)s on %(realm_url)s."
+
+msgid "You do not have an account in that Zulip organization."
+msgstr "You do not have an account in that Agora organization."
+
+msgid "Your organization, %(organization_name_with_link)s, has been downgraded to the Zulip Cloud Free plan because of unpaid invoices. The unpaid invoices have been voided."
+msgstr "Your organization, %(organization_name_with_link)s, has been downgraded to the Agora Free plan because of unpaid invoices. The unpaid invoices have been voided."
+
+msgid "To continue on the Zulip Cloud Standard plan, please upgrade again by going to %(upgrade_url)s."
+msgstr "To continue on the Agora Standard plan, please upgrade again by going to %(upgrade_url)s."
+
+msgid "You have deactivated your Zulip organization, %(realm_name)s, on %(localized_date)s."
+msgstr "You have deactivated your Agora organization, %(realm_name)s, on %(localized_date)s."
+
+msgid "Your Zulip organization, %(realm_name)s, was deactivated by %(deactivating_owner)s on %(localized_date)s."
+msgstr "Your Agora organization, %(realm_name)s, was deactivated by %(deactivating_owner)s on %(localized_date)s."
+
+msgid "Your Zulip organization, %(realm_name)s, was deactivated on %(localized_date)s."
+msgstr "Your Agora organization, %(realm_name)s, was deactivated on %(localized_date)s."
+
+msgid "Your Zulip organization %(realm_name)s has been deactivated"
+msgstr "Your Agora organization %(realm_name)s has been deactivated"
+
+msgid "One of your administrators requested reactivation of the previously deactivated Zulip organization hosted at %(realm_url)s."
+msgstr "One of your administrators requested reactivation of the previously deactivated Agora organization hosted at %(realm_url)s."
+
+msgid "Reactivate your Zulip organization"
+msgstr "Reactivate your Agora organization"
+
+msgid "Either you, or someone on your behalf, has requested a log in link to manage the Zulip plan for <b>%(remote_server_hostname)s</b>."
+msgstr "Either you, or someone on your behalf, has requested a log in link to manage the Agora plan for <b>%(remote_server_hostname)s</b>."
+
+msgid "Log in to Zulip plan management"
+msgstr "Log in to Agora plan management"
+
+msgid "Either you, or someone on your behalf, has requested a log in link to manage the Zulip plan for %(remote_server_hostname)s."
+msgstr "Either you, or someone on your behalf, has requested a log in link to manage the Agora plan for %(remote_server_hostname)s."
+
+msgid "Click the button below to confirm your email and log in to Zulip plan management for <b>%(remote_realm_host)s</b>."
+msgstr "Click the button below to confirm your email and log in to Agora plan management for <b>%(remote_realm_host)s</b>."
+
+msgid "Confirm email for Zulip plan management"
+msgstr "Confirm email for Agora plan management"
+
+msgid "Click the link below to confirm your email and log in to Zulip plan management for %(remote_realm_host)s."
+msgstr "Click the link below to confirm your email and log in to Agora plan management for %(remote_realm_host)s."
+
+msgid "Your request for Zulip sponsorship has been approved! Your organization has been upgraded to the <a href=\"%(plans_link)s\">Zulip Community plan</a>."
+msgstr "Your request for Agora sponsorship has been approved! Your organization has been upgraded to the <a href=\"%(plans_link)s\">Agora Community plan</a>."
+
+msgid "If you could <a href=\"%(link_to_zulip)s\">list Zulip as a sponsor on your website</a>, we would really appreciate it!"
+msgstr "If you could <a href=\"%(link_to_zulip)s\">list Agora as a sponsor on your website</a>, we would really appreciate it!"
+
+msgid "Your request for Zulip sponsorship has been approved! Your organization has been upgraded to the Zulip Community plan."
+msgstr "Your request for Agora sponsorship has been approved! Your organization has been upgraded to the Agora Community plan."
+
+msgid "If you could list Zulip as a sponsor on your website, we would really appreciate it!"
+msgstr "If you could list Agora as a sponsor on your website, we would really appreciate it!"
+
+msgid "Find your Zulip accounts"
+msgstr "Find your Agora accounts"
+
+msgid "Enter your email address to receive an email with the URLs for all the Zulip Cloud organizations in which you have active accounts."
+msgstr "Enter your email address to receive an email with the URLs for all the Agora organizations in which you have active accounts."
+
+msgid "Enter your email address to receive an email with the URLs for all the Zulip organizations on this server in which you have active accounts."
+msgstr "Enter your email address to receive an email with the URLs for all the Agora organizations on this server in which you have active accounts."
+
+msgid "Why Zulip"
+msgstr "Why Agora"
+
+msgid "Zulip Cloud status"
+msgstr "Agora status"
+
+msgid "Moving to Zulip"
+msgstr "Moving to Agora"
+
+msgid "Installing a Zulip server"
+msgstr "Installing a Agora server"
+
+msgid "Upgrading a Zulip server"
+msgstr "Upgrading a Agora server"
+
+msgid "Support Zulip"
+msgstr "Support Agora"
+
+msgid "Powered by <a href=\"https://zulip.com\">Zulip</a>"
+msgstr "Powered by <a href=\"https://zulip.com\">Agora</a>"
+
+msgid "There is no Zulip organization at <b>%(current_url)s</b>."
+msgstr "There is no Agora organization at <b>%(current_url)s</b>."
+
+msgid "Please try a different URL, <a href=\"%(root_domain_url)s/accounts/find/\">get a list of your Zulip Cloud accounts</a>, or <a href=\"mailto:%(support_email)s\">contact Zulip support</a>."
+msgstr "Please try a different URL, <a href=\"%(root_domain_url)s/accounts/find/\">get a list of your Agora accounts</a>, or <a href=\"mailto:%(support_email)s\">contact Agora support</a>."
+
+msgid "Please try a different URL, <a href=\"%(root_domain_url)s/accounts/find/\">get a list of your accounts</a> on this server, or <a href=\"mailto:%(support_email)s\">contact this Zulip server's administrators</a>."
+msgstr "Please try a different URL, <a href=\"%(root_domain_url)s/accounts/find/\">get a list of your accounts</a> on this server, or <a href=\"mailto:%(support_email)s\">contact this Agora server's administrators</a>."
+
+msgid "<a href=\"%(current_url)s/serverlogin/\">Click here</a> to access plan management for your Zulip server."
+msgstr "<a href=\"%(current_url)s/serverlogin/\">Click here</a> to access plan management for your Agora server."
+
+msgid "Log in to Zulip"
+msgstr "Log in to Agora"
+
+msgid "Administrators of this Zulip organization will be able to see this email address."
+msgstr "Administrators of this Agora organization will be able to see this email address."
+
+msgid "Administrators and moderators of this Zulip organization will be able to see this email address."
+msgstr "Administrators and moderators of this Agora organization will be able to see this email address."
+
+msgid "Nobody in this Zulip organization will be able to see this email address."
+msgstr "Nobody in this Agora organization will be able to see this email address."
+
+msgid "Other users in this Zulip organization will be able to see this email address."
+msgstr "Other users in this Agora organization will be able to see this email address."
+
+msgid "New members cannot currently join <a href=\"%(realm_url)s\">%(realm_name)s</a> because all Zulip Cloud licenses are in use."
+msgstr "New members cannot currently join <a href=\"%(realm_url)s\">%(realm_name)s</a> because all Agora licenses are in use."
+
+msgid "You are using old version of the Zulip desktop app that is no longer supported."
+msgstr "You are using old version of the Agora desktop app that is no longer supported."
+
+msgid "The auto-update feature in this old version of Zulip desktop app no longer works."
+msgstr "The auto-update feature in this old version of Agora desktop app no longer works."
+
+msgid "Unexpected Zulip server registration"
+msgstr "Unexpected Agora server registration"
+
+msgid "Your Zulip organization is registered as associated with a different Zulip server installation. Please <a href=\"mailto:%(support_email)s\">contact Zulip support</a> for assistance in resolving this issue."
+msgstr "Your Agora organization is registered as associated with a different Agora server installation. Please <a href=\"mailto:%(support_email)s\">contact Agora support</a> for assistance in resolving this issue."
+
+msgid "%(browser_name)s is not supported by Zulip."
+msgstr "%(browser_name)s is not supported by Agora."
+
+msgid "Zulip supports <a href=\"%(supported_browsers_page_link)s\">modern browsers</a> like Firefox, Chrome, and Edge."
+msgstr "Agora supports <a href=\"%(supported_browsers_page_link)s\">modern browsers</a> like Firefox, Chrome, and Edge."
+
+msgid "You can also use the <a href=\"%(apps_page_link)s\">Zulip desktop app</a>."
+msgstr "You can also use the <a href=\"%(apps_page_link)s\">Agora desktop app</a>."
+
+msgid "No account in the imported data matched the email address you've verified with Zulip (<strong>%(verified_email)s</strong>). Select an account to associate your email address with."
+msgstr "No account in the imported data matched the email address you've verified with Agora (<strong>%(verified_email)s</strong>). Select an account to associate your email address with."
+
+msgid "Import settings from existing Zulip account"
+msgstr "Import settings from existing Agora account"
+
+msgid "This is how your account is displayed in Zulip."
+msgstr "This is how your account is displayed in Agora."
+
+msgid "How did you first hear about Zulip?"
+msgstr "How did you first hear about Agora?"
+
+msgid "This value is used only if you sign up for a plan, in which case it will be sent to the Zulip team."
+msgstr "This value is used only if you sign up for a plan, in which case it will be sent to the Agora team."
+
+msgid "To use one of these to log in to Zulip, you must first <a href=\"https://github.com/settings/emails\">verify it with GitHub.</a>"
+msgstr "To use one of these to log in to Agora, you must first <a href=\"https://github.com/settings/emails\">verify it with GitHub.</a>"
+
+msgid "You've successfully unsubscribed from Zulip %(subscription_type)s emails for <a href=\"%(realm_url)s\">%(realm_name)s</a>."
+msgstr "You've successfully unsubscribed from Agora %(subscription_type)s emails for <a href=\"%(realm_url)s\">%(realm_name)s</a>."
+
+msgid "Questions and discussion about using Zulip."
+msgstr "Questions and discussion about using Agora."
+
+msgid "Experiment with Zulip here. :test_tube:"
+msgstr "Experiment with Agora here. :test_tube:"
+
+msgid "{user} accepted your invitation to join Zulip!"
+msgstr "{user} accepted your invitation to join Agora!"
+
+msgid "To protect users, Zulip limits the number of invitations you can send in one day. Because you have reached the limit, no invitations were sent."
+msgstr "To protect users, Agora limits the number of invitations you can send in one day. Because you have reached the limit, no invitations were sent."
+
+msgid "New members cannot join this organization because all Zulip licenses are in use. Please contact the person who invited you and ask them to increase the number of licenses, then try again."
+msgstr "New members cannot join this organization because all Agora licenses are in use. Please contact the person who invited you and ask them to increase the number of licenses, then try again."
+
+msgid "We couldn't find that Zulip organization."
+msgstr "We couldn't find that Agora organization."
+
+msgid "Open Zulip to see the spoiler content"
+msgstr "Open Agora to see the spoiler content"
+
+msgid "Your organization is registered to a different Zulip server. Please contact Zulip support for assistance in resolving this issue."
+msgstr "Your organization is registered to a different Agora server. Please contact Agora support for assistance in resolving this issue."
+
+msgid "\nTo learn more, check out our [using Zulip for a class guide]({getting_started_url})!\n"
+msgstr "\nTo learn more, check out our [using Agora for a class guide]({getting_started_url})!\n"
+
+msgid "\nWe also have a guide for [setting up Zulip for a class]({organization_setup_url}).\n"
+msgstr "\nWe also have a guide for [setting up Agora for a class]({organization_setup_url}).\n"
+
+msgid "\nWe also have a guide for [moving your organization to Zulip]({organization_setup_url}).\n"
+msgstr "\nWe also have a guide for [moving your organization to Agora]({organization_setup_url}).\n"
+
+msgid "\nYou can always come back to the [Welcome to Zulip video]({navigation_tour_video_url}) for a quick app overview.\n"
+msgstr "\n"
+
+msgid "\nHello, and welcome to Zulip!👋 {inform_about_tracked_onboarding_messages_text}\n\n{getting_started_text} {organization_setup_text}\n\n{navigation_tour_video_text}\n\n{demo_organization_text}\n\n"
+msgstr "\nHello, and welcome to Agora!👋 {inform_about_tracked_onboarding_messages_text}\n\n{getting_started_text} {organization_setup_text}\n\n{navigation_tour_video_text}\n\n{demo_organization_text}\n\n"
+
+msgid "\nYou can [download](/apps/) the [mobile and desktop apps](/apps/).\nZulip also works great in a browser.\n"
+msgstr "\nYou can [download](/apps/) the [mobile and desktop apps](/apps/).\nAgora also works great in a browser.\n"
+
+msgid "\nYou can switch between [light and dark theme](/help/dark-theme), [pick your\nfavorite emoji set](/help/emoji-and-emoticons#change-your-emoji-set), [change\nyour language](/help/change-your-language), and otherwise customize your Zulip\nexperience in your [Preferences](#settings/preferences).\n"
+msgstr "\nYou can switch between [light and dark theme](/help/dark-theme), [pick your\nfavorite emoji set](/help/emoji-and-emoticons#change-your-emoji-set), [change\nyour language](/help/change-your-language), and otherwise customize your Agora\nexperience in your [Preferences](#settings/preferences).\n"
+
+msgid "\n[Topics](/help/introduction-to-topics) summarize what each conversation in Zulip\nis about. You can read Zulip one topic at a time, seeing each message in\ncontext, no matter how many other conversations are going on.\n\nWhen you start a conversation, label it with a new topic. For a good topic name,\nthink about finishing the sentence: “Hey, can we chat about…?”\n\nCheck out [Recent conversations](#recent) for a list of topics that are being\ndiscussed.\n"
+msgstr "\n[Topics](/help/introduction-to-topics) summarize what each conversation in Agora\nis about. You can read Agora one topic at a time, seeing each message in\ncontext, no matter how many other conversations are going on.\n\nWhen you start a conversation, label it with a new topic. For a good topic name,\nthink about finishing the sentence: “Hey, can we chat about…?”\n\nCheck out [Recent conversations](#recent) for a list of topics that are being\ndiscussed.\n"
+
+msgid "\nZulip's [keyboard shortcuts](#keyboard-shortcuts) let you navigate the app\nquickly and efficiently.\n\nPress `?` any time to see a [cheat sheet](#keyboard-shortcuts).\n"
+msgstr "\nAgora's [keyboard shortcuts](#keyboard-shortcuts) let you navigate the app\nquickly and efficiently.\n\nPress `?` any time to see a [cheat sheet](#keyboard-shortcuts).\n"
+
+msgid "\nZulip is organized to help you communicate more efficiently. Conversations are\nlabeled with topics, which summarize what the conversation is about.\n\nFor example, this message is in the “{topic_name}” topic in the\n#**{zulip_discussion_channel_name}** channel, as you can see in the left sidebar\nand above.\n"
+msgstr "\nAgora is organized to help you communicate more efficiently. Conversations are\nlabeled with topics, which summarize what the conversation is about.\n\nFor example, this message is in the “{topic_name}” topic in the\n#**{zulip_discussion_channel_name}** channel, as you can see in the left sidebar\nand above.\n"
+
+msgid "welcome to Zulip!"
+msgstr "welcome to Agora!"
+
+msgid "\nYou can read Zulip one conversation at a time, seeing each message in context,\nno matter how many other conversations are going on.\n"
+msgstr "\nYou can read Agora one conversation at a time, seeing each message in context,\nno matter how many other conversations are going on.\n"
+
+msgid "\n:point_right:  Use this topic to try out [Zulip's messaging features]({format_message_help_url}).\n"
+msgstr "\n:point_right:  Use this topic to try out [Agora's messaging features]({format_message_help_url}).\n"
+
+msgid "Network error while connecting to Zulip push notification service."
+msgstr "Network error while connecting to Agora push notification service."
+
+msgid "Internal server error on Zulip push notification service, retry later."
+msgstr "Internal server error on Agora push notification service, retry later."
+
+msgid "'{email}' is no longer using Zulip."
+msgstr "'{email}' is no longer using Agora."
+
+msgid "Zulip extra emoji"
+msgstr "Agora extra emoji"
+
+msgid "Zulip updates"
+msgstr "Agora updates"
+
+msgid "Available on Zulip Cloud Standard. Upgrade to access."
+msgstr "Available on Agora Standard. Upgrade to access."
+
+msgid "Available on Zulip Cloud Plus. Upgrade to access."
+msgstr "Available on Agora Plus. Upgrade to access."
+
+msgid "Some of those addresses are already using Zulip, so we didn't send them an invitation. We did send invitations to everyone else!"
+msgstr "Some of those addresses are already using Agora, so we didn't send them an invitation. We did send invitations to everyone else!"
+
+msgid "\nYou asked to watch the [Welcome to Zulip video]({navigation_tour_video_url}) later. Is this a good time?\n"
+msgstr "\nYou asked to watch the [Welcome to Agora video]({navigation_tour_video_url}) later. Is this a good time?\n"
+
+msgid "Your Zulip password is managed in LDAP"
+msgstr "Your Agora password is managed in LDAP"
+
+msgid "Must validate with valid Zulip server API key"
+msgstr "Must validate with valid Agora server API key"

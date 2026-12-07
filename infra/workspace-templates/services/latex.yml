@@ -1,0 +1,11 @@
+# Lab: LaTeX writing. code-server plus a TeX Live image used as a build container. Tags UNVERIFIED.
+code-server:
+  image: codercom/code-server:4
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/code-server.env
+  volumes: ["/srv/workspace/code:/home/coder/project"]
+texlive:
+  image: texlive/texlive:latest
+  restart: "no"
+  command: ["sleep", "infinity"]
+  volumes: ["/srv/workspace/code:/workdir"]

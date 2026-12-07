@@ -1,0 +1,39 @@
+{
+  "id": "solarized-light",
+  "name": "Solarized Light",
+  "appearance": "light",
+  "source": "Inspired by Solarized (altercation/solarized, MIT). Own file; accent hues darkened so every token passes 4.5:1 on base3",
+  "licence": "MIT (upstream palette)",
+  "colors": {
+    "bg": "#fdf6e3",
+    "fg": "#475b62",
+    "keyword": "#5f6e00",
+    "string": "#167a73",
+    "number": "#b02068",
+    "comment": "#5f7378",
+    "function": "#1a6aa6",
+    "type": "#8a6900",
+    "constant": "#5257ad",
+    "operator": "#5f6e00",
+    "punctuation": "#475b62",
+    "variable": "#475b62",
+    "builtin": "#a63c0f",
+    "tag": "#1a6aa6",
+    "attribute": "#8a6900",
+    "regex": "#b5221f",
+    "diffAdd": "#525f00",
+    "diffDel": "#b5221f",
+    "lineNumber": "#5f7378",
+    "selection": "#eee8d5",
+    "border": "#e4dcc5",
+    "error": "#b5221f"
+  },
+  "styles": {
+    "comment": {
+      "italic": true
+    },
+    "keyword": {
+      "bold": false
+    }
+  }
+}

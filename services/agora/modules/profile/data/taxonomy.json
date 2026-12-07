@@ -1,0 +1,24 @@
+{
+  "fields": [
+    "Physics", "Astrophysics", "Chemistry", "Biochemistry", "Molecular biology", "Cell biology", "Genetics and genomics",
+    "Neuroscience", "Ecology", "Evolutionary biology", "Microbiology", "Immunology", "Medicine", "Public health",
+    "Epidemiology", "Mathematics", "Statistics", "Computer science", "Machine learning", "Data science",
+    "Materials science", "Engineering", "Earth science", "Climate science", "Psychology", "Cognitive science",
+    "Economics", "Sociology", "Linguistics", "Philosophy of science", "Science communication"
+  ],
+  "methods": [
+    "Bayesian inference", "Regression", "Causal inference", "Time series analysis", "Machine learning", "Deep learning",
+    "Simulation", "Monte Carlo", "Finite element analysis", "Single-cell sequencing", "CRISPR", "Mass spectrometry",
+    "Microscopy", "Electrophysiology", "fMRI", "Field sampling", "Surveys", "Interviews", "Systematic review",
+    "Meta-analysis", "Network analysis", "Natural language processing", "Computer vision", "Optimization",
+    "Differential equations", "Qualitative coding", "Randomized controlled trial", "Bioinformatics"
+  ],
+  "topics": [
+    "Protein folding", "Gene regulation", "Neural coding", "Climate modelling", "Biodiversity loss", "Reproducibility",
+    "Open science", "Quantum computing", "Dark matter", "Battery materials", "Drug discovery", "Antibiotic resistance",
+    "Cancer biology", "Aging", "Language acquisition", "Decision making", "Complex systems", "Diffusion models",
+    "Causal discovery", "Pandemic modelling", "Science policy", "Research ethics"
+  ],
+  "career_stages": ["student", "phd_student", "postdoc", "faculty", "industry", "independent", "retired", "other"],
+  "goals": ["collaborator", "co-author", "mentor", "mentee", "study group", "reading group", "feedback", "learn a method", "teach a method"]
+}

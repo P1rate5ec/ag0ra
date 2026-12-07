@@ -1,0 +1,25 @@
+# Alertmanager: routes by severity. Receivers are placeholders; secrets are read from files on the telemetry host
+# (never committed). Alert text carries counts and names only, never user content (alert annotations above are generic).
+route:
+  receiver: ticket
+  group_by: [alertname, area]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="page"]
+      receiver: page
+      repeat_interval: 1h
+receivers:
+  - name: page
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/page-webhook-url   # on-call paging service; operator-supplied
+        send_resolved: true
+  - name: ticket
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/ticket-webhook-url
+        send_resolved: true
+inhibit_rules:
+  - source_matchers: [alertname="TargetDown"]
+    target_matchers: [area="telemetry"]
+    equal: []

@@ -1,0 +1,13 @@
+# Seed wordlist for the content filter. One entry per line, matched case-insensitively on word boundaries.
+# Lines starting with # are comments. Keep it SHORT and unambiguous (severe harassment, obvious scams):
+# a false positive only creates a moderator-queue item, but noise erodes trust in the queue.
+# Extend per deployment via AGORA_MODERATION_WORDLIST (path to another file of the same format).
+kill yourself
+kys
+go die
+i will find where you live
+free crypto
+guaranteed returns
+double your bitcoin
+send me gift cards
+click here to claim your prize

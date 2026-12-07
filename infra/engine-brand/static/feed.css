@@ -1,0 +1,16 @@
+/* Agora engine-brand rules for the feed engine (Mastodon), linked by the edge proxy. Colours, fonts and the
+ * logo-to-text swap live in the engine's Custom CSS setting (infra/branding/agora-feed.css, theme lane); this file only
+ * removes the engine's mascots and links to the engine's own site that no setting reaches. */
+img[src*="elephant_ui"],
+img[src*="/mascot"],
+.drawer__inner__mastodon,
+.compose-panel .mascot,
+.getting-started__trends + .flex-spacer + .mascot,
+a[href^="https://joinmastodon.org"],
+a[href^="https://github.com/mastodon"],
+a[href^="https://docs.joinmastodon.org"],
+a[href*="apps.apple.com/app/mastodon"],
+a[href*="play.google.com/store/apps/details?id=org.joinmastodon"],
+.link-footer p:has(a[href^="https://joinmastodon.org"]) {
+  display: none !important;
+}

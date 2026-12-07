@@ -1,0 +1,25 @@
+# postgres_exporter custom queries (format of --extend.query-path). Connect with a read-only monitoring role that can
+# read ONLY these tables' metadata/counters; do not reuse agora_backup. Counts and flags only: no row content leaves
+# the database. Not run anywhere. Role: see docs/security/DATABASE.md ("agora_monitor", grant list).
+agora_event_outbox:
+  query: "SELECT status, count(*)::float AS rows FROM event_outbox GROUP BY status"
+  metrics:
+    - status: {usage: LABEL, description: "pending | delivered | dead"}
+    - rows: {usage: GAUGE, description: "event_outbox rows by status"}
+agora_killswitch:
+  query: "SELECT name, CASE WHEN \"on\" THEN 1 ELSE 0 END AS state FROM tripwire_switches"
+  metrics:
+    - name: {usage: LABEL, description: "kill switch name"}
+    - state: {usage: GAUGE, description: "1 when the DB row says the switch is on (env-var pauses not visible)"}
+agora_tripwire:
+  query: "SELECT count(*)::float AS hits_total FROM tripwire_hits"
+  metrics:
+    - hits_total: {usage: GAUGE, description: "tripwire hits recorded (total rows)"}
+agora_llm_system:
+  query: "SELECT COALESCE(sum(cost_usd), 0)::float AS spend_usd_day FROM agents_usage WHERE owner_id IS NULL AND group_id IS NULL AND created_at >= date_trunc('day', now())"
+  metrics:
+    - spend_usd_day: {usage: GAUGE, description: "system-scope LLM spend in USD since UTC midnight"}
+agora_referee_erasure:
+  query: "SELECT count(*)::float AS pending FROM referee_sessions WHERE erased_at IS NOT NULL AND key_destroyed_at IS NULL"
+  metrics:
+    - pending: {usage: GAUGE, description: "erased sessions whose key destruction is still pending"}

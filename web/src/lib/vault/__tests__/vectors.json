@@ -1,0 +1,20 @@
+{
+  "private_key_raw_b64": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "public_key_b64": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=",
+  "plaintext_utf8": "A falsifiable idea: soil fungi route nitrogen to seedlings. ✓",
+  "sha256": "2a36e5f5e6dbab0ad995ad89ebc4e6d4ff5e43808b26bd61def43c9b78ead3da",
+  "entry_key_b64": "3yF9+HVIt+e+IInbIqTSJq1gFf7CIKdyCsGMHTsPW58=",
+  "ciphertext": "GebMNYprBQzuC1j8ZAT4GuBeiXw5b5LTe0L/bQebzNAQOv4dzT9HMuRXtTWppQISnyiO8vdNXhjrZKCiEU+9+6A/lWtau9TUhCkm/vA5Sw==",
+  "nonce": "AXiiRcJDEDSmrHHQ",
+  "owner_wrapped_key": {
+    "v": 1,
+    "alg": "x25519-hkdf-sha256-aes256gcm",
+    "epk": "xxN2ZtSNGhzJn2qHbIX1f3hg/9kvs2HhVV9ziqAbtVA=",
+    "nonce": "vXICA7ytD/Lr/gkX",
+    "ct": "27aRhSzWusRp47EDAhzvCxIofh1F6t29GczTpvCMtvmAf0HzPW2wA+U9g4UXMROz"
+  },
+  "encrypted_meta": {
+    "nonce": "Az17xKIF+hriOF3q",
+    "ct": "2YNjjg/8trfPNI7raC+UrUWRAtnPW8MK1Y4NHgPG7absag=="
+  }
+}

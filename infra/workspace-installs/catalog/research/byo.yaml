@@ -1,0 +1,1341 @@
+# Agora workspace install bundles: paid and bring-your-own (BYO) tools, with open-source alternatives.
+# Researched 2026-12-06. Rule for every entry: Agora never accepts a vendor licence for a user, never
+# ships a shared key, and never preinstalls a licensed binary on its own account. A member installs or
+# signs in with their own licence/key; the catalogue only offers a helper and the open alternative.
+# runs_on_server: native = runs headless on Ubuntu 24.04; webtop = GUI app, usable through the browser
+# desktop (Selkies/webtop); web-only = vendor SaaS in the member's own browser; api-only = key + HTTP API;
+# no = nothing useful runs on a Linux server.
+# verified: true = the key facts (platform, licence/auth mechanism, price where given) were read on an
+# official page today; false = from secondary sources or memory, re-check before shipping.
+tools:
+
+# ---------------------------------------------------------------- math / engineering
+- id: matlab
+  name: MATLAB
+  what: MathWorks' numerical computing language and desktop, installed with the MATLAB Package Manager.
+  category: math
+  fields: [math, engineering, physics, biology, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Licence options: Individual (one named user, file in ~/.matlab/<release>_licenses), Designated Computer (one machine), Concurrent / Network Named User (served by a FlexNet licence server; right choice for a group), Campus-Wide (university TAH; users sign in with their university MathWorks account). Home licences are now annual only (USD 165/yr per a 2026 MATLAB Answers thread) and are for personal, non-work use. One person's Individual licence must not serve the whole group."
+  runs_on_server: native
+  byo: "Per user: online sign-in (matlab -licmode onlinelicensing, or the matlab-proxy browser login), or a licence file in ~/.matlab/R2026b_licenses/license.lic, or a network licence via MLM_LICENSE_FILE=27000@<licence-server> reached over the tailnet (matlab -c also accepts port@host)."
+  install:
+    method: binary
+    spec: "https://www.mathworks.com/mpm/glnxa64/mpm then: ./mpm install --release=R2026b --destination=/opt/matlab/R2026b --products=MATLAB"
+    notes: "mpm is non-interactive and does not activate or accept a licence; it downloads products. Licensing happens at first start per user. Add Simulink etc. to --products. Serve in a browser with MathWorks' matlab-proxy (uv pip install matlab-proxy; 0.36.0 on PyPI, 2026-11-20; needs Xvfb) instead of a full webtop. Optional mpm flag --accept-vendor-licenses must NOT be passed by Agora scripts. Official Docker image: mathworks/matlab."
+  check: "command -v matlab || test -x /opt/matlab/R2026b/bin/matlab"
+  cost: "as listed on 2026-12-06: Home USD 165/yr (annual only, per MATLAB Answers 2183326); commercial and academic prices shown on mathworks.com store, not captured; many universities include it via Campus-Wide licence."
+  oss_alternatives: [octave, julia, python-scientific, sagemath, scilab]
+  security_notes: "matlab-proxy exposes a full MATLAB session on a web port: bind to localhost and put behind Caddy + Keycloak; MATLAB can run shell commands. Licence files are personal: chmod 600."
+  source: https://www.mathworks.com/help/install/ug/mpminstall.html
+  verified: true
+
+- id: matlab-online
+  name: MATLAB Online
+  what: MathWorks-hosted MATLAB in the browser, included with many current licences.
+  category: math
+  fields: [math, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Needs a licence current on Software Maintenance Service; personal MathWorks account sign-in."
+  runs_on_server: web-only
+  byo: "Member signs in at matlab.mathworks.com with their own MathWorks account."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install; catalogue shows a link. Files can sync via MATLAB Drive (proprietary)."
+  check: "true"
+  cost: "as listed on 2026-12-06: included with eligible licences; a limited free basic tier has existed (not re-verified)."
+  oss_alternatives: [octave, jupyterlab, julia]
+  security_notes: "Data leaves the workspace to MathWorks cloud."
+  source: https://mathworks.com/help/licensingoncloud/matlab-on-the-cloud.html
+  verified: false
+
+- id: simulink
+  name: Simulink
+  what: MathWorks block-diagram modelling and simulation environment for dynamic systems.
+  category: engineering
+  fields: [engineering, physics]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Separate product on the same MATLAB licence; the licence must include Simulink."
+  runs_on_server: webtop
+  byo: "Same as matlab (online login, licence file, or MLM_LICENSE_FILE)."
+  install:
+    method: binary
+    spec: "./mpm install --release=R2026b --destination=/opt/matlab/R2026b --products=MATLAB Simulink"
+    notes: "Block editor is graphical: use matlab-proxy (browser MATLAB desktop) or the webtop. Headless sim() runs fine in batch (matlab -batch)."
+  check: "test -d /opt/matlab/R2026b/toolbox/simulink"
+  cost: "as listed on 2026-12-06: not captured (MathWorks store)."
+  oss_alternatives: [openmodelica, scilab, julia]
+  security_notes: ""
+  source: https://www.mathworks.com/help/install/ug/mpminstall.html
+  verified: true
+
+- id: wolfram-engine
+  name: Wolfram Engine (free for developers)
+  what: The Wolfram Language kernel without the notebook front end, run from wolframscript or Jupyter.
+  category: math
+  fields: [math, physics, engineering]
+  tier: free-proprietary
+  licence: proprietary
+  licence_notes: "The free Wolfram Engine licence covers development, not production: it does not allow production use, or output made expressly for commercial or organisational use (for example a group's papers or reports). Members whose institution has a Wolfram site licence may use it under that licence's terms instead. Copies may not be redistributed (each user downloads from Wolfram). Two keys per Wolfram account; one-time cloud authentication per copy. A research group writing papers needs Mathematica/Wolfram|One or a site licence."
+  runs_on_server: native
+  byo: "Each member runs wolframscript -activate (or starts wolframscript) and signs in with their own Wolfram ID; or a site MathLM network licence (mathpass / -mathlm <server> over the tailnet)."
+  install:
+    method: manual
+    spec: "Member downloads WolframEngine_<ver>_LINUX.sh from wolfram.com/engine after accepting terms; or docker image wolframresearch/wolframengine"
+    notes: "Agora must not download/redistribute it (terms forbid redistribution). The installer has a silent mode (-- -auto) per Wolfram docs (not re-verified today). Jupyter kernel: WolframLanguageForJupyter (MIT) after activation."
+  check: "command -v wolframscript"
+  cost: "as listed on 2026-12-06: free under developer terms; production licence by quote."
+  oss_alternatives: [sagemath, sympy, maxima, julia, cas-classic]
+  security_notes: "Activation contacts Wolfram Cloud; keys are per account."
+  source: https://wolfram.com/engine/faq/
+  verified: true
+
+- id: mathematica
+  name: Wolfram Mathematica / Wolfram|One
+  what: Wolfram's notebook front end plus kernel for symbolic and numeric computing.
+  category: math
+  fields: [math, physics, engineering, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Personal (annual, monthly, Personal Plus perpetual), student, academic and site licences; network licences served by MathLM. Personal licences are for the named purchaser."
+  runs_on_server: webtop
+  byo: "Activation key + Wolfram ID sign-in per user, or MathLM network licence server over the tailnet (client points at the server via mathpass or -mathlm)."
+  install:
+    method: manual
+    spec: "Member downloads Mathematica_<ver>_LINUX.sh from their Wolfram account"
+    notes: "Download needs the member's account; the .sh installer supports an unattended -- -auto mode (not re-verified). Notebook GUI needs the webtop; the kernel (WolframKernel/wolframscript) is headless."
+  check: "command -v wolframscript || command -v WolframKernel"
+  cost: "as listed on 2026-12-06: personal plan prices are rendered dynamically on wolfram.com and were not captured."
+  oss_alternatives: [sagemath, jupyterlab, sympy, maxima, julia]
+  security_notes: ""
+  source: https://support.wolfram.com/12453
+  verified: false
+
+- id: maple
+  name: Maple
+  what: Maplesoft computer algebra system with a worksheet GUI.
+  category: math
+  fields: [math, engineering, physics]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Single-user activation or network (concurrent) licence; academic site licences common."
+  runs_on_server: webtop
+  byo: "Purchase code activation per user, or network licence server address."
+  install:
+    method: manual
+    spec: "Maple<ver>Linux64Installer.run from the member's Maplesoft account"
+    notes: "Installer is an InstallBuilder .run and has historically supported --mode unattended with licensing options; check vendor docs before scripting. Command-line maple works headless."
+  check: "command -v maple"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [sagemath, maxima, sympy, cas-classic]
+  security_notes: ""
+  source: https://www.maplesoft.com/support/install/
+  verified: false
+
+- id: comsol
+  name: COMSOL Multiphysics
+  what: Finite-element multiphysics simulation with a GUI model builder and batch solver.
+  category: engineering
+  fields: [engineering, physics]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Named Single User, CPU-locked, or Floating Network Licence (FNL, FlexNet lmgrd). Only FNL makes sense for a group server; a Named Single User licence must not be shared."
+  runs_on_server: webtop
+  byo: "Point the client at the group's FlexNet server over the tailnet (port@host in the installer or LMCOMSOL_LICENSE_FILE; variable name not re-verified)."
+  install:
+    method: manual
+    spec: "COMSOL 6.4 Linux DVD/ISO from the member's COMSOL Access account; ./setup -s setupconfig.ini for a silent install"
+    notes: "Media is licence-gated. Batch solves (comsol batch) run headless; model building needs webtop."
+  check: "command -v comsol"
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [fenicsx, fem-solvers, code-aster, openfoam, elmer]
+  security_notes: "FlexNet ports must be reachable only over the tailnet."
+  source: https://doc.comsol.com/6.4/doc/com.comsol.help.comsol/comsol_installation.02.093.html
+  verified: false
+
+- id: ansys
+  name: Ansys (Mechanical, Fluent, etc.)
+  what: Commercial simulation suite for structures, fluids and electromagnetics (Synopsys company).
+  category: engineering
+  fields: [engineering, physics]
+  tier: byo
+  licence: proprietary
+  licence_notes: "FlexNet licence server (ansyslmd); academic and commercial seats. Free Ansys Student is Windows-only."
+  runs_on_server: webtop
+  byo: "ANSYSLMD_LICENSE_FILE=1055@<server> over the tailnet (plus interconnect port 2325)."
+  install:
+    method: manual
+    spec: "Linux ISO from the member's Ansys customer portal; ./INSTALL -silent -install_dir /opt/ansys_inc -licserverinfo 2325:1055:<server>"
+    notes: "Silent install exists; media is licence-gated. Solvers (fluent -g, mapdl -b) run headless; Workbench GUI needs webtop and usually a GPU."
+  check: "test -d /opt/ansys_inc"
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [openfoam, code-aster, fenicsx, su2, elmer]
+  security_notes: ""
+  source: https://www.ansys.com/it-solutions/platform-support
+  verified: false
+
+- id: abaqus
+  name: Abaqus (SIMULIA)
+  what: Dassault Systemes finite-element analysis for nonlinear structural problems.
+  category: engineering
+  fields: [engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "DSLS or FlexNet token licences. Learning Edition is Windows-only."
+  runs_on_server: webtop
+  byo: "Licence server host/port in abaqus_v6.env (or DSLS server config) over the tailnet."
+  install:
+    method: manual
+    spec: "Linux media from 3DS software download (customer account)"
+    notes: "Officially RHEL/SUSE; Ubuntu works unofficially. Solver runs headless; CAE GUI via webtop."
+  check: "command -v abaqus"
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [code-aster, calculix, fenicsx, fem-solvers]
+  security_notes: ""
+  source: https://www.3ds.com/support/hardware-and-software
+  verified: false
+
+- id: gurobi
+  name: Gurobi Optimizer
+  what: Commercial LP/MIP/QP solver with a Python API (gurobipy).
+  category: math
+  fields: [math, engineering, stats-social]
+  tier: byo
+  licence: proprietary
+  licence_notes: "pip gurobipy ships a restricted non-production licence (2,000 variables and 2,000 constraints; 200 variables with quadratic terms). Free academic licences: Named-User (per machine, activated from a university network) or WLS Academic (per user, works in containers/cloud). Commercial: quote-based Named User, Floating token server, WLS, Instant Cloud. Licences are personal to the holder."
+  runs_on_server: native
+  byo: "Per user ~/gurobi.lic (WLS: WLSACCESSID/WLSSECRET/LICENSEID lines) or GRB_LICENSE_FILE=/path/gurobi.lic; floating: TOKENSERVER=<host> in the client gurobi.lic, reached over the tailnet."
+  install:
+    method: uv-pip
+    spec: "gurobipy (pin version)"
+    notes: "Installs non-interactively; no licence accepted at install. Members add their own licence file."
+  check: "python3 -c 'import gurobipy'"
+  cost: "as listed on 2026-12-06: academic free; commercial quote-based (no list price on gurobi.com/pricing); 30-day commercial trial."
+  oss_alternatives: [highs, scip, open-optimization, or-tools, cbc]
+  security_notes: "WLS secrets in gurobi.lic are credentials: chmod 600, never in a shared dir."
+  source: https://www.gurobi.com/pricing/
+  verified: true
+
+- id: cplex
+  name: IBM ILOG CPLEX
+  what: IBM's commercial LP/MIP solver with Python (docplex/cplex) APIs.
+  category: math
+  fields: [math, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "pip cplex/docplex Community Edition is size-limited (about 1,000 variables/constraints). Full CPLEX Optimization Studio is free for academics via IBM Academic Initiative; commercial is paid."
+  runs_on_server: native
+  byo: "Member installs their own full CPLEX Studio (licence is embedded in the installer they download) and points docplex at it."
+  install:
+    method: uv-pip
+    spec: "cplex docplex (community edition)"
+    notes: "Full edition: cplex_studio<ver>.linux_x86_64.bin with -i silent and a response file, downloaded by the member."
+  check: "python3 -c 'import cplex'"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [highs, scip, open-optimization]
+  security_notes: ""
+  source: https://www.ibm.com/products/ilog-cplex-optimization-studio
+  verified: false
+
+- id: mosek
+  name: MOSEK
+  what: Commercial conic/convex optimisation solver popular with CVXPY users.
+  category: math
+  fields: [math, engineering, stats-social]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free personal academic licences (per user) and trial licences; commercial paid; floating licences via a licence server."
+  runs_on_server: native
+  byo: "~/mosek/mosek.lic or MOSEKLM_LICENSE_FILE=<file or port@host>."
+  install:
+    method: uv-pip
+    spec: "Mosek"
+    notes: "pip install is non-interactive; solver refuses to run without a licence."
+  check: "python3 -c 'import mosek'"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [clarabel, scs, highs, scip, open-optimization]
+  security_notes: ""
+  source: https://www.mosek.com/products/academic-licenses/
+  verified: false
+
+- id: fico-xpress
+  name: FICO Xpress
+  what: Commercial optimisation suite with a Python API.
+  category: math
+  fields: [math, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "pip xpress includes a size-limited Community licence; academic licences free via FICO Academic Partner Program; commercial paid."
+  runs_on_server: native
+  byo: "XPAUTH_PATH=/path/xpauth.xpr (per user) or licence server."
+  install:
+    method: uv-pip
+    spec: "xpress"
+    notes: "Non-interactive."
+  check: "python3 -c 'import xpress'"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [highs, scip, open-optimization]
+  security_notes: ""
+  source: https://www.fico.com/en/fico-xpress-community-license
+  verified: false
+
+# ---------------------------------------------------------------- stats / data
+- id: stata
+  name: Stata
+  what: StataCorp statistics package with console (stata-mp) and GUI (xstata) builds for Linux.
+  category: stats
+  fields: [stats-social, medicine, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Single-user licences are per person; network (multi-user) licences cap concurrent users. StataNow editions BE/SE/MP; annual or perpetual."
+  runs_on_server: native
+  byo: "Member runs ./stinit with their serial number, code and authorization (writes stata.lic); network licences are set up once by the owner."
+  install:
+    method: manual
+    spec: "Stata19Linux64.tar.gz from download.stata.com (member's credentials); /tmp/statafiles/install into /usr/local/stata19"
+    notes: "Both install and stinit are interactive prompts per StataCorp; no documented silent mode. Console use headless; xstata GUI via webtop. pystata gives Jupyter access."
+  check: "test -x /usr/local/stata19/stata-mp || test -x /usr/local/stata19/stata-se || test -x /usr/local/stata19/stata"
+  cost: "as listed on 2026-12-06: not captured (stata.com/order)."
+  oss_alternatives: [r-cran-r2u, r-tidyverse, python-scientific, pspp, jasp, jamovi]
+  security_notes: "stata.lic holds the licence; keep group-readable only for a network licence."
+  source: https://www.stata.com/support/faqs/unix/install-download-on-linux/
+  verified: true
+
+- id: sas-ondemand
+  name: SAS OnDemand for Academics / SAS Viya
+  what: SAS analytics, used through SAS-hosted browser services or an institution's Viya.
+  category: stats
+  fields: [stats-social, medicine, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "SAS OnDemand for Academics is free for learning/non-commercial academic use with a SAS profile; Viya and SAS 9.4 server are enterprise licences."
+  runs_on_server: web-only
+  byo: "Member's SAS profile; from Python, saspy can connect to SAS OnDemand with credentials in ~/.authinfo (chmod 600)."
+  install:
+    method: uv-pip
+    spec: "saspy"
+    notes: "saspy is Apache-2.0 client only; SAS itself is not installed on the workspace."
+  check: "python3 -c 'import saspy'"
+  cost: "as listed on 2026-12-06: ODA free; Viya quote only."
+  oss_alternatives: [r-cran-r2u, python-scientific, pspp, jasp]
+  security_notes: "Data is processed on SAS servers."
+  source: https://www.sas.com/en_us/software/on-demand-for-academics.html
+  verified: false
+
+- id: spss-statistics
+  name: IBM SPSS Statistics
+  what: IBM point-and-click statistics package.
+  category: stats
+  fields: [stats-social, medicine]
+  tier: byo
+  licence: proprietary
+  licence_notes: "The SPSS subscription is Windows/macOS only. A Linux build exists for campus Authorized User and Concurrent licences, served by Sentinel RMS (UDP 5093, client set with LSHOST / LSFORCEHOST). Ubuntu 24.04 is not confirmed. Many campus licences limit use to campus machines, so ask your licence admin before using one on a rented server."
+  runs_on_server: "no"
+  byo: "Campus Concurrent/Authorized licence only: the member installs IBM's Linux build and sets LSFORCEHOST=<campus licence server> after recording their licence admin's consent (agora-install licence-consent). Otherwise use the desktop copy and share .sav files (PSPP/JASP read them)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Linux installer comes from the campus software portal, not from Agora. Subscription licences cannot be used on Linux."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [pspp, jasp, jamovi, r-cran-r2u]
+  security_notes: ""
+  source: https://www.ibm.com/support/pages/node/7235119
+  verified: true
+
+- id: jmp
+  name: JMP / JMP Pro
+  what: Interactive statistical discovery software from JMP Statistical Discovery (SAS subsidiary).
+  category: stats
+  fields: [stats-social, engineering, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Windows and macOS only."
+  runs_on_server: "no"
+  byo: "Not available on Linux."
+  install:
+    method: manual
+    spec: ""
+    notes: "No Linux build."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured; JMP Student Edition free for students (not re-verified)."
+  oss_alternatives: [jasp, jamovi, r-cran-r2u, python-scientific]
+  security_notes: ""
+  source: https://www.jmp.com/en/support/jmp/system-requirements
+  verified: false
+
+- id: origin
+  name: OriginPro
+  what: OriginLab graphing and data analysis package.
+  category: data
+  fields: [physics, chemistry, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Windows only (node-locked or concurrent)."
+  runs_on_server: "no"
+  byo: "Not available on Linux (Wine is unsupported)."
+  install:
+    method: manual
+    spec: ""
+    notes: "No Linux build."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [labplot, veusz, python-scientific, jupyterlab]
+  security_notes: ""
+  source: https://www.originlab.com/index.aspx?go=Products/Origin/SystemRequirements
+  verified: false
+
+- id: graphpad-prism
+  name: GraphPad Prism
+  what: Biostatistics and scientific graphing app (Dotmatics).
+  category: stats
+  fields: [biology, medicine]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Windows/macOS subscription; Prism Cloud is for sharing/viewing in a browser. GraphPad KB 326 says there is no Linux port."
+  runs_on_server: "no"
+  byo: "Not available on Linux; Prism Cloud links can be opened in a member's own browser."
+  install:
+    method: manual
+    spec: ""
+    notes: "No Linux build."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [jasp, jamovi, r-tidyverse, labplot]
+  security_notes: ""
+  source: https://www.graphpad.com/support/faq/will-you-port-prism-or-instat-to-linux-does-prism-work-with-the-windows-emulator-wine/
+  verified: false
+
+- id: tableau
+  name: Tableau (Server / Cloud / Desktop)
+  what: Salesforce business-intelligence dashboards.
+  category: data
+  fields: [data, marketing, stats-social]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Tableau Server runs on Ubuntu 20.04/22.04/24.04 LTS (24.04 from 2025.1) but needs at least 8 cores/16 vCPU and 128 GB RAM for production, so it does not fit a group workspace. Desktop is Windows/macOS. Role-based (Creator/Explorer/Viewer) user licences."
+  runs_on_server: web-only
+  byo: "Members use their Tableau Cloud site in their own browser; from the workspace, tableauserverclient (Apache-2.0) with a personal access token can publish data."
+  install:
+    method: uv-pip
+    spec: "tableauserverclient"
+    notes: "Only the API client; the server is out of scope."
+  check: "python3 -c 'import tableauserverclient'"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [superset, metabase, redash, grafana, observable-framework]
+  security_notes: "Personal access tokens are per user."
+  source: https://help.tableau.com/current/server-linux/en-us/requ.htm
+  verified: true
+
+- id: power-bi
+  name: Microsoft Power BI
+  what: Microsoft BI dashboards (Desktop for Windows, Service in the browser).
+  category: data
+  fields: [data, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Power BI Desktop is Windows-only; the Service is SaaS with per-user Pro/Premium licences."
+  runs_on_server: web-only
+  byo: "Member's Microsoft work account in their own browser; REST API via Entra app registration."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install on Linux."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [superset, metabase, redash, grafana]
+  security_notes: ""
+  source: https://learn.microsoft.com/power-bi/fundamentals/desktop-get-the-desktop
+  verified: false
+
+# ---------------------------------------------------------------- life science / chemistry
+- id: geneious-prime
+  name: Geneious Prime
+  what: Molecular biology and sequence analysis desktop app (Dotmatics).
+  category: science
+  fields: [biology, medicine]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Officially supports Ubuntu Desktop LTS 22.04 and 24.04 (Prime 2025+). Floating (FlexNet) licences cannot be activated on an Ubuntu 24.04 licence server, so on a workspace only named-user licences work: each member activates online with their own account. Personal licences are per user."
+  runs_on_server: webtop
+  byo: "Member signs in / activates inside the app (internet required)."
+  install:
+    method: manual
+    spec: "Geneious Prime Linux installer (.sh) from geneious.com/download"
+    notes: "GUI only, so webtop. Installer is an install4j-style script; unattended (-q) mode not verified."
+  check: "command -v geneious || test -d /opt/Geneious\\ Prime"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [ugene, python-bio, bio-core-cli, bioconductor]
+  security_notes: ""
+  source: https://help.geneious.com/hc/en-us/articles/44346793118740-Geneious-Prime-System-Requirements-and-Supported-Operating-Systems
+  verified: true
+
+- id: snapgene
+  name: SnapGene
+  what: Plasmid map, cloning simulation and primer design app (Dotmatics).
+  category: science
+  fields: [biology]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Paid per-user subscription; free SnapGene Viewer. A Linux build exists (vendor KB covers Ubuntu start-up issues). Floating licences are no longer sold; existing floating licences are legacy only."
+  runs_on_server: webtop
+  byo: "Member enters their own registration/sign-in in the app."
+  install:
+    method: manual
+    spec: "snapgene_<ver>_linux.deb (or .rpm) from snapgene.com download page"
+    notes: "Download form; GUI only."
+  check: "command -v snapgene"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [ugene, python-bio]
+  security_notes: ""
+  source: https://support.snapgene.com/hc/en-us/articles/10387335700372-Installation
+  verified: false
+
+- id: schrodinger-suite
+  name: Schrodinger Suite (Maestro, Glide, Desmond)
+  what: Commercial molecular modelling and drug-discovery platform.
+  category: science
+  fields: [chemistry, biology]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Token-based FlexNet licences, institutional; free Maestro for academics. Licence terms restrict use to the licensee institution."
+  runs_on_server: webtop
+  byo: "Point the install at the licence with `licadmin install -s <host>:<port>` (Schrodinger hosted licensing uses port 53000), after recording the licence admin's consent (agora-install licence-consent). Terms restrict use to the licensee institution."
+  install:
+    method: manual
+    spec: "Linux tarball from the member's Schrodinger account; ./INSTALL"
+    notes: "Compute jobs run headless; Maestro GUI needs webtop, ideally GPU."
+  check: "test -n \"$SCHRODINGER\" && test -x \"$SCHRODINGER/maestro\""
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [pymol-open-source, rdkit, openmm, gromacs, openbabel, chemprop]
+  security_notes: ""
+  source: https://www.schrodinger.com/supportedplatforms
+  verified: false
+
+- id: gaussian
+  name: Gaussian
+  what: Commercial quantum chemistry package.
+  category: science
+  fields: [chemistry, physics]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Site licences tied to an institution/site; binaries or source shipped on media to the licensee. Gaussian's licence has historically restricted publishing comparative benchmarks. Agora cannot install it."
+  runs_on_server: native
+  byo: "Group copies its own licensed binaries into its workspace (group-only directory) and sets g16root/GAUSS_SCRDIR."
+  install:
+    method: manual
+    spec: ""
+    notes: "No download; licensed media only."
+  check: "command -v g16"
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [psi4, cp2k, xtb-crest, nwchem]
+  security_notes: "ORCA (catalogue orca-qc) is free for academics but proprietary, so it is not listed as an open alternative."
+  source: https://gaussian.com/pricing/
+  verified: false
+
+- id: vasp
+  name: VASP
+  what: Vienna Ab initio Simulation Package for periodic DFT.
+  category: science
+  fields: [physics, chemistry]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Licence is per research group; only registered group members may use it. Source code from the VASP portal; compile yourself."
+  runs_on_server: native
+  byo: "Licensed member downloads source from the VASP portal and builds it in a directory readable only by registered members."
+  install:
+    method: manual
+    spec: ""
+    notes: "Build needs Fortran/MPI/BLAS (spack or apt). Agora must not cache or share binaries across groups."
+  check: "command -v vasp_std"
+  cost: "as listed on 2026-12-06: not captured (licence fee in EUR via VASP Software GmbH)."
+  oss_alternatives: [quantum-espresso, cp2k, ase-pymatgen, abinit, gpaw]
+  security_notes: "Restrict file permissions to registered users only."
+  source: https://www.vasp.at/sign_in/registration_form/
+  verified: false
+
+# ---------------------------------------------------------------- editors / IDEs
+- id: jetbrains-remote-dev
+  name: JetBrains IDEs (remote development backend)
+  what: IntelliJ IDEA, PyCharm, DataGrip and others run as a backend on the workspace and are driven from a thin client via Gateway or Toolbox over SSH.
+  category: editor
+  fields: [general, data, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Licence is activated on the member's client side (per-user subscription); the backend on the server is downloaded automatically. JetBrains moved IntelliJ IDEA and PyCharm to single products with a free core tier in 2025 and offers free non-commercial licences for several IDEs (not re-verified). Personal licences are for one person."
+  runs_on_server: native
+  byo: "Member connects with Gateway/Toolbox over SSH (tailnet) and signs in with their JetBrains Account on their own machine."
+  install:
+    method: manual
+    spec: ""
+    notes: "Gateway installs the backend under ~/.cache/JetBrains/RemoteDev on first connect; nothing to preinstall. Backend needs ~4+ GB RAM per user."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured (jetbrains.com/store)."
+  oss_alternatives: [code-server, openvscode-server, zed-remote, positron-server, jupyterlab]
+  security_notes: "Backend runs as the member's user; SSH only via tailnet."
+  source: https://jetbrains.com/help/idea/remote-development-overview.html
+  verified: false
+
+- id: windsurf
+  name: Windsurf (Cognition)
+  what: AI code editor (VS Code fork) with the Cascade agent, now marketed alongside Devin.
+  category: editor
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user plans; personal accounts are for one user."
+  runs_on_server: webtop
+  byo: "Member signs in with their own Windsurf account; or uses it on their own laptop with SSH remote to the workspace (preferred)."
+  install:
+    method: apt-repo
+    spec: "Windsurf Linux .deb / apt repo from windsurf.com/download (not re-verified)"
+    notes: "Desktop app; prefer the member's local editor connecting over SSH rather than a webtop."
+  check: "command -v windsurf"
+  cost: "as listed on 2026-12-06: Free USD 0, Pro USD 20/mo, Teams USD 40/seat/mo, Max USD 200/mo (plans effective 2026-03-19)."
+  oss_alternatives: [opencode, code-server, aider, cline-cli, continue-cli]
+  security_notes: "Agent runs shell commands."
+  source: https://devin.ai/blog/windsurf-pricing-plans
+  verified: false
+
+# ---------------------------------------------------------------- AI subscriptions used by agent CLIs
+- id: claude-plan
+  name: Claude subscription (Pro / Max / Ultra / Team) for Claude Code
+  what: Signing the unmodified Claude Code CLI in with a member's own Claude plan.
+  category: agent-cli
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Consumer Terms (eff. 2025-10-08) s.2: 'You may not share your Account login information, Anthropic API key, or Account credentials with anyone else' and 'may not make your Account available to anyone else'. Plan limits assume ordinary individual use. Claude Code docs: a platform that preinstalls or runs Claude Code (e.g. hosted sandboxes) must accept Anthropic's Commercial Terms, must not modify the binary or remove auth methods, must not pay for/resell/intermediate usage, and each end user authenticates with their own API key, plan credentials or cloud credential; developers may not collect or store Claude.ai credentials, and sign-in must go through Anthropic's own flow."
+  runs_on_server: native
+  byo: "Each member runs `claude` (or /login) in their own Linux account and completes Anthropic's OAuth flow; token stays in that user's ~/.claude. Never a group-wide login."
+  install:
+    method: apt-repo
+    spec: "claude-code (see agents.yaml id claude-code)"
+    notes: "Installer is in agents.yaml; this entry is only the BYO sign-in."
+  check: "command -v claude"
+  cost: "as listed on 2026-12-06: Pro USD 20/mo (USD 17/mo billed annually), Max USD 100/mo, Ultra USD 200/mo, Team standard USD 25/seat/mo monthly (USD 20 annual), Team premium USD 125/seat/mo monthly (USD 100 annual). Free plan has no Claude Code."
+  oss_alternatives: [opencode, aider, goose, crush, ollama]
+  security_notes: "Before Agora preinstalls Claude Code for groups, a human must review/accept the Commercial Terms condition (NEEDS_HUMAN)."
+  source: https://code.claude.com/docs/en/legal-and-compliance
+  verified: true
+
+- id: anthropic-api
+  name: Anthropic API key (Claude Console)
+  what: Pay-as-you-go API key for Claude models, usable by Claude Code, SDKs and most open agents.
+  category: ai-api
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Commercial Terms. A key may be configured in a dev environment or secrets manager for the key owner's own authorised users, provided usage is billed to the key owner and not resold. For a group, the cleanest pattern is a Console organisation with one key per member (or per agent) so spend and revocation are per person."
+  runs_on_server: api-only
+  byo: "ANTHROPIC_API_KEY env var; Claude Code also supports an apiKeyHelper script in settings.json to fetch it from a secret store. Bedrock/Vertex/Foundry credentials are alternatives."
+  install:
+    method: uv-pip
+    spec: "anthropic"
+    notes: "SDK only; nothing licensed."
+  check: "true"
+  cost: "as listed on 2026-12-06: per-token pricing on claude.com/pricing (not copied here)."
+  oss_alternatives: [ollama, vllm, llama-cpp, litellm-proxy]
+  security_notes: "Use workspace-scoped keys with spend limits; never put keys in a shared repo or /etc/environment."
+  source: https://code.claude.com/docs/en/legal-and-compliance
+  verified: true
+
+- id: chatgpt-plan
+  name: ChatGPT plan for Codex CLI
+  what: Signing OpenAI's open-source Codex CLI in with a member's own ChatGPT plan.
+  category: agent-cli
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "OpenAI Terms of Use: 'You may not share your account credentials or make your account available to anyone else.' Business/Enterprise plans give each member their own seat. Codex docs: treat ~/.codex/auth.json like a password."
+  runs_on_server: native
+  byo: "Member runs `codex login` in their own account (browser flow; headless device-code login was not confirmed on the auth page read today), or `codex login --with-api-key`. Credentials in ~/.codex/auth.json or the OS keyring (cli_auth_credentials_store = file | keyring | auto | ephemeral)."
+  install:
+    method: npm
+    spec: "@openai/codex (see agents.yaml id codex-cli)"
+    notes: "CLI is Apache-2.0 and can be preinstalled; this entry is the BYO sign-in."
+  check: "command -v codex"
+  cost: "as listed on 2026-12-06: Free USD 0, Go USD 8/mo, Plus USD 20/mo, Pro from USD 100/mo (USD 200 and 500 tiers), Business USD 25/user/mo monthly (USD 20 annual, 2+ users), Enterprise by quote. API-key sessions bill at API rates."
+  oss_alternatives: [opencode, aider, goose, crush, ollama]
+  security_notes: "Copying one person's auth.json into a shared folder is account sharing and leaks tokens."
+  source: https://learn.chatgpt.com/docs/auth
+  verified: true
+
+- id: openai-api
+  name: OpenAI API key
+  what: Pay-as-you-go OpenAI Platform API key.
+  category: ai-api
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Business/API terms; keys belong to a project. Use per-member project keys."
+  runs_on_server: api-only
+  byo: "OPENAI_API_KEY env var (also OPENAI_BASE_URL for compatible gateways)."
+  install:
+    method: uv-pip
+    spec: "openai"
+    notes: "SDK only."
+  check: "true"
+  cost: "as listed on 2026-12-06: per-token pricing on openai.com/api/pricing (not copied)."
+  oss_alternatives: [ollama, vllm, llama-cpp, litellm-proxy]
+  security_notes: "Set project spend limits; restrict key permissions."
+  source: https://learn.chatgpt.com/docs/pricing
+  verified: false
+
+- id: github-copilot
+  name: GitHub Copilot (CLI and editor)
+  what: GitHub's AI coding assistant; the Copilot CLI is a terminal agent available on all Copilot plans.
+  category: agent-cli
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "'A seat is a license for one user'; individual plans are tied to a single account. GitHub ToS: a login may only be used by one person. Copilot CLI also supports BYOK model providers without GitHub auth."
+  runs_on_server: native
+  byo: "`copilot login` (device-code flow on headless machines; token in libsecret keychain, or plaintext ~/.copilot/config.json fallback after a prompt) or env COPILOT_GITHUB_TOKEN > GH_TOKEN > GITHUB_TOKEN (fine-grained PAT with Copilot Requests permission; classic ghp_ PATs not supported)."
+  install:
+    method: npm
+    spec: "@github/copilot (Node 22+); alt: curl -fsSL https://gh.io/copilot-install | bash (see agents.yaml id copilot-cli)"
+    notes: "Non-interactive install; sign-in per user."
+  check: "command -v copilot"
+  cost: "as listed on 2026-12-06: Free; Pro USD 10/mo; Pro+ USD 39/mo; Max USD 100/mo (usage-based billing since 2026-06-01). Free for verified students/teachers (not re-verified)."
+  oss_alternatives: [opencode, aider, continue-cli, cline-cli, ollama]
+  security_notes: "A GH_TOKEN set in a shared env silently overrides each member's own login: never export one group-wide."
+  source: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli
+  verified: true
+
+- id: grok-build-plan
+  name: Grok Build (formerly Cursor) subscription
+  what: SpaceX/xAI's coding product after acquiring Cursor (Anysphere); the Cursor editor and CLI were rebranded Grok Build.
+  category: agent-cli
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user accounts; model availability (e.g. OpenAI models) reported to be winding down after the acquisition. Terms not read today."
+  runs_on_server: native
+  byo: "Member signs in with their own account or XAI_API_KEY (see agents.yaml id grok-build)."
+  install:
+    method: script
+    spec: "see agents.yaml id grok-build (https://x.ai/cli/unified/install.sh)"
+    notes: "Desktop editor is better used on the member's laptop via SSH remote."
+  check: "command -v grok"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [opencode, aider, code-server, continue-cli]
+  security_notes: ""
+  source: https://thenewstack.io/spacex-cursor-grok-build/
+  verified: false
+
+- id: gemini-api
+  name: Google Gemini API (AI Studio) and Vertex AI
+  what: Google's Gemini models via an AI Studio API key or a Google Cloud (Vertex AI) project.
+  category: ai-api
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Gemini API terms; free-tier data may be used to improve Google products (paid tier not). Gemini CLI docs banner: for unpaid tier and Google One users, Gemini CLI was replaced by Antigravity CLI on 2026-06-18."
+  runs_on_server: api-only
+  byo: "GEMINI_API_KEY (AI Studio key). Vertex: GOOGLE_CLOUD_PROJECT + GOOGLE_CLOUD_LOCATION with ADC (gcloud auth application-default login), a service-account JSON via GOOGLE_APPLICATION_CREDENTIALS, or GOOGLE_API_KEY. Gemini CLI also reads .gemini/.env."
+  install:
+    method: uv-pip
+    spec: "google-genai"
+    notes: "SDK only."
+  check: "true"
+  cost: "as listed on 2026-12-06: per-token pricing on ai.google.dev/pricing (not copied)."
+  oss_alternatives: [ollama, vllm, llama-cpp, litellm-proxy]
+  security_notes: "Prefer short-lived ADC over service-account JSON keys."
+  source: https://geminicli.com/docs/get-started/authentication
+  verified: true
+
+- id: mistral-api
+  name: Mistral API (La Plateforme)
+  what: Mistral AI's hosted models; many Mistral models are also open weights.
+  category: ai-api
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "API is paid with a free experiment tier; several models are Apache-2.0 open weights that can run locally instead."
+  runs_on_server: api-only
+  byo: "MISTRAL_API_KEY env var."
+  install:
+    method: uv-pip
+    spec: "mistralai"
+    notes: "SDK only."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [ollama, vllm, llama-cpp]
+  security_notes: ""
+  source: https://docs.mistral.ai/getting-started/quickstart/
+  verified: false
+
+- id: openrouter
+  name: OpenRouter
+  what: One OpenAI-compatible API key that routes to many model providers.
+  category: ai-api
+  fields: [general, ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Prepaid credits; a fee is charged on credit purchases. Prompts pass through a third party."
+  runs_on_server: api-only
+  byo: "OPENROUTER_API_KEY; base URL https://openrouter.ai/api/v1 (works with OpenAI SDKs and most open agents)."
+  install:
+    method: manual
+    spec: ""
+    notes: "No SDK required (OpenAI-compatible)."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [litellm-proxy, ollama, vllm]
+  security_notes: "Per-key credit limits available; use one key per member."
+  source: https://openrouter.ai/docs
+  verified: false
+
+- id: huggingface-pro
+  name: Hugging Face PRO / Inference Providers / Inference Endpoints
+  what: Paid Hugging Face account features, serverless inference across providers, and dedicated endpoints.
+  category: ai-api
+  fields: [ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free accounts get no monthly Inference Providers credits; PRO gets USD 2/month; Team/Enterprise USD 2 per seat shared. Each user authenticates with their own token; orgs can be billed via bill_to / X-HF-Bill-To."
+  runs_on_server: api-only
+  byo: "HF_TOKEN env var (or `hf auth login`, stored in ~/.cache/huggingface/token). OpenAI-compatible router at https://router.huggingface.co/v1."
+  install:
+    method: uv-pip
+    spec: "huggingface_hub"
+    notes: "Client only."
+  check: "true"
+  cost: "as listed on 2026-12-06: PRO monthly price not on the page read (historically USD 9/mo, not re-verified); pay-as-you-go at provider rates with no markup."
+  oss_alternatives: [vllm, tgi, ollama, llama-cpp]
+  security_notes: "Use fine-grained, read-only tokens for downloads; write tokens only when needed."
+  source: https://huggingface.co/docs/inference-providers/pricing
+  verified: true
+
+- id: wandb-cloud
+  name: Weights & Biases (cloud)
+  what: Hosted experiment tracking and model registry; the client is MIT.
+  category: ai-api
+  fields: [ai, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Client MIT; cloud SaaS with free and paid tiers; self-managed server needs a licence key. See ai.yaml id wandb for the client."
+  runs_on_server: api-only
+  byo: "WANDB_API_KEY env var or `wandb login` (writes ~/.netrc)."
+  install:
+    method: uv-pip
+    spec: "wandb"
+    notes: "Client only; WANDB_MODE=offline keeps data local."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [mlflow, langfuse, arize-phoenix]
+  security_notes: "Run data and code snapshots upload to wandb.ai by default."
+  source: https://wandb.ai/site/pricing
+  verified: false
+
+- id: nvidia-ai-enterprise
+  name: NVIDIA AI Enterprise / NIM
+  what: NVIDIA's supported AI software stack and NIM inference containers.
+  category: ai-api
+  fields: [ai]
+  tier: byo
+  licence: proprietary
+  licence_notes: "NIM is free for NVIDIA Developer Program members for research/dev/test (up to 16 GPUs); production needs NVIDIA AI Enterprise (from about USD 4,500 per GPU per year per ai.yaml research). Needs an NGC API key per user."
+  runs_on_server: native
+  byo: "NGC_API_KEY env var; docker login nvcr.io with username $oauthtoken and the key."
+  install:
+    method: docker
+    spec: "nvcr.io/nim/<org>/<model>:<tag> (see ai.yaml id nvidia-nim)"
+    notes: "Requires an NVIDIA GPU and the container toolkit."
+  check: "docker images --format '{{.Repository}}' | grep -q '^nvcr.io/nim/'"
+  cost: "as listed on 2026-12-06: about USD 4,500 per GPU per year for AI Enterprise (from ai.yaml; NVIDIA pricing page could not be fetched here)."
+  oss_alternatives: [vllm, sglang, tgi, ollama, llama-cpp]
+  security_notes: "NGC keys grant registry access; keep per user."
+  source: https://docs.nvidia.com/ai-enterprise/planning-resource/licensing-guide/latest/pricing.html
+  verified: false
+
+# ---------------------------------------------------------------- writing / references / research SaaS
+- id: overleaf-pro
+  name: Overleaf (cloud Pro plans)
+  what: Hosted collaborative LaTeX editor.
+  category: writing
+  fields: [general, math, physics, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user cloud plans; many universities have site licences. An Overleaf Pro plan does NOT grant a Server Pro (self-hosted) licence."
+  runs_on_server: web-only
+  byo: "Member's own overleaf.com account; Git integration uses a personal Git authentication token (paid feature) to clone into the workspace."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install; git clone https://git.overleaf.com/<project-id> with the member's token."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured (overleaf.com/user/subscription/plans)."
+  oss_alternatives: [overleaf-ce, typst, texlive-full, quarto, tinytex]
+  security_notes: "Git tokens per user; store with git-credential-libsecret or a 0600 credentials file."
+  source: https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition
+  verified: false
+
+- id: overleaf-server-pro
+  name: Overleaf Server Pro (self-hosted)
+  what: Commercial self-hosted Overleaf with sandboxed compiles, SSO (SAML/LDAP), track changes, comments and Git.
+  category: writing
+  fields: [general, math, physics]
+  tier: paid
+  licence: proprietary
+  licence_notes: "Quote from Overleaf sales. Community Edition compiles run with the container's privileges and should not be used where users need isolation; Server Pro sandboxes them."
+  runs_on_server: native
+  byo: "Licence obtained from Overleaf sales by the group or institution; configured in the Overleaf toolkit."
+  install:
+    method: docker
+    spec: "github.com/overleaf/toolkit with SERVER_PRO=true and the vendor-supplied registry credentials"
+    notes: "Needs a human to buy/accept the licence (NEEDS_HUMAN)."
+  check: "docker ps --format '{{.Image}}' | grep -q 'sharelatex-pro'"
+  cost: "as listed on 2026-12-06: quote only."
+  oss_alternatives: [overleaf-ce, typst, quarto]
+  security_notes: "Preferred over CE when members do not fully trust each other."
+  source: https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition
+  verified: true
+
+- id: zotero-storage
+  name: Zotero Storage plan
+  what: Paid file-sync quota for Zotero (the Zotero app itself is open source, AGPL).
+  category: writing
+  fields: [general, humanities, biology, medicine, stats-social]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Group libraries draw file storage from the group owner's plan."
+  runs_on_server: web-only
+  byo: "Member's zotero.org login in the Zotero app; Zotero Web API key (ZOTERO_API_KEY by convention) for scripts and zotero-mcp."
+  install:
+    method: manual
+    spec: ""
+    notes: "Free alternative: point Zotero file sync at the workspace Nextcloud WebDAV (see runtimes.yaml zotero-desktop)."
+  check: "true"
+  cost: "as listed on 2026-12-06: 300 MB free; 2 GB USD 20/yr; 6 GB USD 60/yr; Unlimited USD 120/yr; lab/institution plans separate."
+  oss_alternatives: [zotero-desktop, zotero-translation-server, nextcloud-webdav]
+  security_notes: "API keys can be scoped read-only and per library."
+  source: https://www.zotero.org/storage
+  verified: true
+
+- id: mendeley
+  name: Mendeley Reference Manager
+  what: Elsevier reference manager with desktop and web apps.
+  category: writing
+  fields: [general, biology, medicine]
+  tier: free-proprietary
+  licence: proprietary
+  licence_notes: "Free with an Elsevier account; Linux AppImage offered historically."
+  runs_on_server: webtop
+  byo: "Member's Elsevier/Mendeley login."
+  install:
+    method: manual
+    spec: "AppImage from mendeley.com/download-reference-manager"
+    notes: "GUI only."
+  check: "true"
+  cost: "as listed on 2026-12-06: free; not re-verified."
+  oss_alternatives: [zotero-desktop, jabref]
+  security_notes: "Library data stored by Elsevier."
+  source: https://www.mendeley.com/download-reference-manager
+  verified: false
+
+- id: endnote
+  name: EndNote
+  what: Clarivate reference manager (desktop Windows/macOS, EndNote online).
+  category: writing
+  fields: [general, medicine, biology]
+  tier: byo
+  licence: proprietary
+  licence_notes: "No Linux desktop; usually via institutional licence."
+  runs_on_server: web-only
+  byo: "Member's EndNote online account in their own browser."
+  install:
+    method: manual
+    spec: ""
+    notes: "No Linux build. Export RIS/XML to Zotero for workspace use."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [zotero-desktop, jabref]
+  security_notes: ""
+  source: https://endnote.com/product-details/compare-previous-versions/
+  verified: false
+
+- id: paperpile
+  name: Paperpile
+  what: Browser-based reference manager integrated with Google Docs.
+  category: writing
+  fields: [general, biology, medicine]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user subscription."
+  runs_on_server: web-only
+  byo: "Member's own account in their browser; BibTeX export/sync for LaTeX in the workspace."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [zotero-desktop, jabref]
+  security_notes: ""
+  source: https://paperpile.com/pricing
+  verified: false
+
+- id: elicit-consensus-scite
+  name: Elicit / Consensus / scite (research AI SaaS)
+  what: Hosted AI tools that search and summarise papers and citation contexts.
+  category: writing
+  fields: [general, biology, medicine, stats-social]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user subscriptions; free tiers exist. API/MCP availability varies by product and plan (not verified today)."
+  runs_on_server: web-only
+  byo: "Member's own account in their browser."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install. Results should be checked against the papers."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [paper-qa, semantic-scholar-mcp, arxiv-mcp-server, zotero-mcp, open-webui]
+  security_notes: "Do not paste unpublished group data unless the vendor's data terms allow it."
+  source: https://elicit.com/pricing
+  verified: false
+
+- id: grammarly
+  name: Grammarly
+  what: Writing assistant (browser extension, desktop apps for Windows/macOS).
+  category: writing
+  fields: [general, writing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Per-user plans; no Linux desktop app; the developer Text Editor SDK was discontinued (2024), so no server integration."
+  runs_on_server: web-only
+  byo: "Browser extension in the member's own browser (or in the webtop's browser)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing for the server."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [languagetool, vale]
+  security_notes: "Text is sent to the vendor."
+  source: https://www.grammarly.com/plans
+  verified: false
+
+- id: deepl-api
+  name: DeepL API
+  what: Machine translation API (Free and Pro).
+  category: writing
+  fields: [general, humanities]
+  tier: byo
+  licence: proprietary
+  licence_notes: "API Free has a monthly character cap (historically 500,000) and texts may be used to improve DeepL; API Pro does not keep texts."
+  runs_on_server: api-only
+  byo: "DEEPL_AUTH_KEY env var (as used in DeepL's official SDK examples); Free keys end in :fx and use api-free.deepl.com."
+  install:
+    method: uv-pip
+    spec: "deepl"
+    notes: "Official Python client (MIT)."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [libretranslate, argos-translate, ollama]
+  security_notes: "Use API Pro for confidential text."
+  source: https://www.deepl.com/pro-api
+  verified: false
+
+# ---------------------------------------------------------------- design / media
+- id: adobe-creative-cloud
+  name: Adobe Creative Cloud (Photoshop, Illustrator, InDesign, Premiere)
+  what: Adobe's desktop creative apps.
+  category: design
+  fields: [design, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "No Linux apps. Named-user subscription; signing in on too many devices is limited. Photoshop/Express on the web run in a browser with the member's own Adobe ID."
+  runs_on_server: "no"
+  byo: "Use Adobe web apps (Express, Photoshop web) in the member's own browser; move files via the workspace's Nextcloud."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing installable on Ubuntu; Wine is unsupported."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [gimp, krita, inkscape, scribus, darktable, kdenlive-audacity, penpot]
+  security_notes: ""
+  source: https://helpx.adobe.com/creative-cloud/system-requirements.html
+  verified: false
+
+- id: adobe-firefly-photoshop-api
+  name: Adobe Firefly Services / Photoshop API
+  what: Adobe's REST APIs for generative images and automated Photoshop edits.
+  category: design
+  fields: [design, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Photoshop API is for enterprise use under an ETLA (contact Adobe) or via AWS Marketplace; trials give 500 calls over a year with a personal Adobe ID. Each successful call is billable."
+  runs_on_server: api-only
+  byo: "Client ID (API key) and client secret from Adobe Developer Console, kept per user (e.g. ADOBE_CLIENT_ID / ADOBE_CLIENT_SECRET by convention)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Plain HTTPS; no SDK required."
+  check: "true"
+  cost: "as listed on 2026-12-06: enterprise contract or AWS Marketplace usage-based; trial 500 calls/yr."
+  oss_alternatives: [comfyui, invokeai, flux-models, gimp]
+  security_notes: "Trial credentials must not be used after an ETLA starts."
+  source: https://developer.adobe.com/photoshop/api/faq/faq/
+  verified: true
+
+- id: figma
+  name: Figma (web, REST API, MCP server)
+  what: Browser-based interface design tool with a REST API and an MCP server for coding agents.
+  category: design
+  fields: [design, general]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Seat-based plans; MCP access and rate limits depend on plan and seat type (Dev/Full seats get more); details not re-read today."
+  runs_on_server: web-only
+  byo: "Member's own browser for the app; personal access token (X-Figma-Token header, FIGMA_TOKEN by convention) for the API; remote MCP server with per-user OAuth sign-in from the agent CLI."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install; add the remote MCP server to the member's agent config."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [penpot, excalidraw, tldraw, inkscape]
+  security_notes: "Design files become agent context: treat MCP output as untrusted."
+  source: https://help.figma.com/hc/en-us/articles/32132100833559
+  verified: false
+
+- id: canva
+  name: Canva (web, Connect API, MCP)
+  what: Browser design tool with a Connect API and a remote MCP server for AI assistants.
+  category: design
+  fields: [design, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free and paid plans; Canva Developer Terms and an MCP usage policy apply to MCP use."
+  runs_on_server: web-only
+  byo: "Member's Canva account; OAuth sign-in for the Connect API and the remote MCP server (Canva AI Connector)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [penpot, inkscape, scribus, gimp]
+  security_notes: ""
+  source: https://canva.dev/docs/mcp/
+  verified: false
+
+- id: affinity
+  name: Affinity (by Canva)
+  what: All-in-one vector, photo and layout app, free since Canva's October 2025 relaunch.
+  category: design
+  fields: [design, marketing]
+  tier: free-proprietary
+  licence: proprietary
+  licence_notes: "Free with a Canva account; Canva AI features inside it need a paid Canva plan. Windows, macOS and iPadOS only; Canva said in Nov 2026 that a Linux version is in active development, with no date."
+  runs_on_server: "no"
+  byo: "Not available on Linux yet (unofficial Wine wrappers only)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Revisit when the Linux build ships."
+  check: "true"
+  cost: "as listed on 2026-12-06: free; Canva AI features paid."
+  oss_alternatives: [inkscape, gimp, krita, scribus, darktable]
+  security_notes: ""
+  source: https://omgubuntu.co.uk/2026/11/affinity-linux-release-confirmed
+  verified: true
+
+- id: davinci-resolve
+  name: DaVinci Resolve / Resolve Studio
+  what: Blackmagic Design video editing, colour, VFX and audio suite with a native Linux build.
+  category: design
+  fields: [design, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free version limits output to UHD and one processing GPU on Linux; Studio adds multi-GPU, 4K+, HDR and AI tools and is activated with a licence key or USB dongle. Linux free build lacks some codecs (H.264/AAC decode, not re-verified)."
+  runs_on_server: webtop
+  byo: "Studio activation key entered by the member inside the app (activations per key are limited)."
+  install:
+    method: manual
+    spec: "DaVinci_Resolve_<ver>_Linux.run from blackmagicdesign.com (download form)"
+    notes: "Officially Rocky Linux 8.6; Ubuntu works unofficially. Needs a discrete GPU with 4 GB+ VRAM (CUDA 12.8 / NVIDIA Studio driver 570.26+ or AMD OpenCL) and 32 GB RAM, plus a GPU-accelerated webtop (Selkies with NVIDIA). Not suitable for CPU-only workspaces."
+  check: "test -x /opt/resolve/bin/resolve"
+  cost: "as listed on 2026-12-06: free version USD 0; Studio one-off licence (historically USD 295, not re-verified)."
+  oss_alternatives: [kdenlive-audacity, blender, shotcut, natron]
+  security_notes: ""
+  source: https://www.blackmagicdesign.com/support/content/readme/b2ed24d7ddaf4ed9a639be3a63e7f484
+  verified: true
+
+- id: autodesk-maya
+  name: Autodesk Maya
+  what: 3D animation and modelling app with an official Linux build.
+  category: design
+  fields: [design, engineering]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Named-user subscription signed in with an Autodesk ID; free education licences for eligible students/educators. Officially RHEL/Rocky."
+  runs_on_server: webtop
+  byo: "Member signs in with their own Autodesk ID (named user); network licences via Autodesk Network License Manager for institutions."
+  install:
+    method: manual
+    spec: "Maya Linux .tgz/rpm from the member's Autodesk account"
+    notes: "RPM-based; on Ubuntu needs conversion and is unsupported. Needs GPU for viewport."
+  check: "command -v maya"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [blender]
+  security_notes: ""
+  source: https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-Autodesk-Maya-2026.html
+  verified: false
+
+- id: autodesk-fusion
+  name: Autodesk Fusion / AutoCAD
+  what: Autodesk CAD/CAM (Fusion) and drafting (AutoCAD) apps.
+  category: engineering
+  fields: [engineering, design]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Windows/macOS only; AutoCAD web exists in the browser."
+  runs_on_server: "no"
+  byo: "Not on Linux; member uses their own desktop or AutoCAD web."
+  install:
+    method: manual
+    spec: ""
+    notes: "No Linux build."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [freecad, kicad, librecad, openscad]
+  security_notes: ""
+  source: https://www.autodesk.com/products/fusion-360/overview
+  verified: false
+
+# ---------------------------------------------------------------- marketing / productivity APIs
+- id: google-analytics-4-api
+  name: Google Analytics 4 Data API
+  what: API for reading GA4 reports from a member's property.
+  category: marketing
+  fields: [marketing, data]
+  tier: byo
+  licence: proprietary
+  licence_notes: "GA4 standard is free (quota-limited); GA4 360 is paid. Collects visitor data on Google's servers (consent/GDPR obligations)."
+  runs_on_server: api-only
+  byo: "Service-account JSON via GOOGLE_APPLICATION_CREDENTIALS, with that account added as a Viewer on the property; property ID in config."
+  install:
+    method: uv-pip
+    spec: "google-analytics-data"
+    notes: "Client library only."
+  check: "true"
+  cost: "as listed on 2026-12-06: GA4 standard free; 360 by quote (not re-verified)."
+  oss_alternatives: [plausible-ce, matomo, umami, posthog-hobby]
+  security_notes: "Service-account keys are long-lived: prefer per-user OAuth or keep the JSON 0600."
+  source: https://developers.google.com/analytics/devguides/reporting/data/v1
+  verified: false
+
+- id: hubspot-api
+  name: HubSpot API
+  what: CRM and marketing automation API.
+  category: marketing
+  fields: [marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free CRM tier; Marketing/Sales Hub paid. Private-app access tokens are tied to a portal."
+  runs_on_server: api-only
+  byo: "Private app access token (HUBSPOT_ACCESS_TOKEN by convention); scopes limited to what is needed."
+  install:
+    method: uv-pip
+    spec: "hubspot-api-client"
+    notes: "Client only."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [twenty-crm, mautic, listmonk]
+  security_notes: "Tokens carry customer PII access."
+  source: https://developers.hubspot.com/docs/api/private-apps
+  verified: false
+
+- id: mailchimp-api
+  name: Mailchimp Marketing API
+  what: Email marketing (Intuit) API for lists and campaigns.
+  category: marketing
+  fields: [marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free and paid plans; API key includes the datacenter suffix (e.g. -us21)."
+  runs_on_server: api-only
+  byo: "MAILCHIMP_API_KEY by convention (key-dc), or OAuth for apps."
+  install:
+    method: uv-pip
+    spec: "mailchimp-marketing"
+    notes: "Client only."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [listmonk, mautic]
+  security_notes: "Subscriber lists are personal data."
+  source: https://mailchimp.com/developer/marketing/guides/quick-start/
+  verified: false
+
+- id: semrush-ahrefs-api
+  name: Semrush API / Ahrefs API
+  what: SEO keyword, backlink and ranking data APIs.
+  category: marketing
+  fields: [marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Semrush API needs a Business plan plus API units; Ahrefs API v3 is limited to its top (Enterprise) plans. Data may not be resold."
+  runs_on_server: api-only
+  byo: "SEMRUSH_API_KEY / AHREFS_API_KEY by convention, per member."
+  install:
+    method: manual
+    spec: ""
+    notes: "Plain HTTPS."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [matomo, plausible-ce]
+  security_notes: "No full open-source equivalent for third-party SEO data; own-site analytics and Google Search Console API (free) cover part of it. Screaming Frog (in the catalogue) is proprietary freemium."
+  source: https://developer.semrush.com/api/
+  verified: false
+
+- id: zapier
+  name: Zapier (and Zapier MCP)
+  what: Hosted no-code automation between SaaS apps, also exposed to agents as an MCP server.
+  category: marketing
+  fields: [marketing, general]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Task-based plans; MCP calls count against plan usage."
+  runs_on_server: web-only
+  byo: "Member's Zapier account; per-user MCP server URL/token generated in Zapier (treat as a secret)."
+  install:
+    method: manual
+    spec: ""
+    notes: "Nothing to install."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [activepieces, n8n, node-red]
+  security_notes: "n8n uses the Sustainable Use Licence (fair-code, not OSI); Activepieces core is MIT."
+  source: https://zapier.com/mcp
+  verified: false
+
+- id: notion-api
+  name: Notion API / Notion MCP
+  what: API and hosted MCP server for a member's Notion workspace.
+  category: writing
+  fields: [general, marketing]
+  tier: byo
+  licence: proprietary
+  licence_notes: "Free and paid plans; integrations only see pages shared with them."
+  runs_on_server: api-only
+  byo: "Internal integration secret (NOTION_TOKEN by convention) or OAuth via the remote Notion MCP server."
+  install:
+    method: uv-pip
+    spec: "notion-client"
+    notes: "Client only."
+  check: "true"
+  cost: "as listed on 2026-12-06: not captured."
+  oss_alternatives: [affine, appflowy, docmost]
+  security_notes: "Page text is untrusted input for agents."
+  source: https://developers.notion.com/
+  verified: false

@@ -1,0 +1,8 @@
+# Lab: bioinformatics. Jupyter with common tools plus Nextflow-ready tooling; image tags UNVERIFIED (check before launch).
+# Regulated human data (for example NIH controlled-access data) needs an environment your institution has approved:
+# this template does not make a machine compliant.
+bioinformatics:
+  image: quay.io/jupyter/datascience-notebook:latest   # UNVERIFIED: add bioconda/nextflow via a derived image
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/jupyterhub.env
+  volumes: ["/srv/workspace/notebooks:/home/jovyan/work", "/srv/workspace/reference:/data/reference:ro"]

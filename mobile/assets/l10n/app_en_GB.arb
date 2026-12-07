@@ -1,0 +1,18 @@
+{
+  "@aboutPageAppVersion": {
+    "description": "Label for Zulip app version in About Zulip page"
+  },
+  "@aboutPageOpenSourceLicenses": {
+    "description": "Item title in About Zulip page to navigate to Licenses page"
+  },
+  "@aboutPageTitle": {
+    "description": "Title for About Zulip page."
+  },
+  "@topicValidationErrorMandatoryButEmpty": {
+    "description": "Topic validation error when topic is required but was empty."
+  },
+  "aboutPageAppVersion": "App Version",
+  "aboutPageOpenSourceLicenses": "Open-source licences",
+  "aboutPageTitle": "About Agora",
+  "topicValidationErrorMandatoryButEmpty": "Topics are required in this organisation."
+}

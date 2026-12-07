@@ -1,0 +1,140 @@
+# Agora alert rules. NOT validated with promtool (not installed where this was written); YAML parses and the
+# structure is checked by a script (see docs/security/MONITORING.md). Metric sources:
+#   [log]  Vector log-derived metric from infra/monitoring/vector/agent.yaml (works with today's code)
+#   [pg]   postgres_exporter custom queries, infra/monitoring/postgres-exporter/queries.yaml (works with today's schema)
+#   [file] node_exporter textfile collector written by infra/backup scripts
+#   [code] metric the application does not export yet; the rule is inert until the code lands (listed in MONITORING.md)
+# Known gap: kill switches set through the AGORA_KILL_SWITCHES env var are not visible to the DB query (MONITORING.md).
+# Severity: page = wake someone (security or data loss), ticket = next working day.
+groups:
+  - name: agora-availability
+    rules:
+      - alert: ApiHigh5xxRate            # [log]
+        expr: |
+          sum(rate(agora_http_requests_total{service="api",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(agora_http_requests_total{service="api"}[5m])), 1) > 0.05
+        for: 10m
+        labels: {severity: page, area: availability}
+        annotations:
+          summary: "API 5xx ratio above 5% for 10 minutes"
+          runbook: "docs/RUNBOOK.md; check /readyz, worker and DB health, last deploy"
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels: {severity: page, area: availability}
+        annotations: {summary: "Scrape target {{ $labels.job }}/{{ $labels.instance }} is down"}
+      - alert: LogShippingBroken         # the monitoring itself failing is an alert
+        expr: |
+          rate(vector_component_errors_total[10m]) > 0 or rate(vector_events_discarded_total[10m]) > 0
+        for: 10m
+        labels: {severity: ticket, area: telemetry}
+        annotations: {summary: "Vector is erroring or discarding events; logs may not be reaching the telemetry host"}
+      - alert: LogsStoppedArriving       # [log] no API access-log lines at all for 15 minutes
+        expr: sum(rate(agora_http_requests_total{service="api"}[15m])) == 0
+        for: 15m
+        labels: {severity: ticket, area: telemetry}
+        annotations: {summary: "No API access-log metrics for 15 minutes: API idle or log shipping down"}
+
+  - name: agora-security
+    rules:
+      - alert: AuthFailureSpike          # [log] 401/403 responses (stolen-token replay, credential stuffing, scanning)
+        expr: sum(rate(agora_http_requests_total{service="api",status=~"401|403"}[5m])) > 2
+        for: 10m
+        labels: {severity: ticket, area: security}
+        annotations:
+          summary: "401/403 rate above 2/s for 10 minutes"
+          detail: "Tune after a week of baseline. Also watch Keycloak LOGIN_ERROR once its events are shipped."
+      - alert: KeycloakLoginErrorSpike   # [code] needs the Keycloak events listener/log shipped (not wired)
+        expr: sum(rate(agora_keycloak_login_error_total[5m])) > 1
+        for: 10m
+        labels: {severity: ticket, area: security}
+        annotations: {summary: "Keycloak login errors above 1/s (brute force or credential stuffing)"}
+      - alert: TripwireHit               # [log] + [pg]; any honeytoken or decoy touch is a security event
+        expr: |
+          increase(agora_log_tripwire_hit_total[15m]) > 0 or delta(agora_tripwire_hits_total[15m]) > 0
+        labels: {severity: page, area: security}
+        annotations:
+          summary: "Tripwire hit (honeytoken presented or decoy group touched)"
+          runbook: "docs/security/INCIDENT_PLAYBOOK.md and DECEPTION.md; autofreeze may already have paused agent grants and exports"
+      - alert: KillSwitchOn              # [pg] any switch on = a part of the product is paused
+        expr: max by (name) (agora_killswitch_state) == 1
+        labels: {severity: page, area: security}
+        annotations: {summary: "Kill switch '{{ $labels.name }}' is ON", detail: "Confirm a human did this on purpose (INCIDENT_PLAYBOOK)."}
+      - alert: KillSwitchChanged         # [pg] a switch flipped either way in the last hour
+        expr: changes(agora_killswitch_state[1h]) > 0
+        labels: {severity: page, area: security}
+        annotations: {summary: "Kill switch '{{ $labels.name }}' changed state in the last hour"}
+      - alert: PaymentWebhookMismatch    # [log] today's code logs "amount differs" / "currency mismatch" and does not credit
+        expr: increase(agora_log_payments_webhook_mismatch_total[30m]) > 0
+        labels: {severity: page, area: money}
+        annotations: {summary: "Payment webhook amount/currency differs from the stored checkout (not credited)"}
+      - alert: PaymentReconciliationMismatch   # [code] no reconciliation job exists yet (HARDENING_PLAN B3)
+        expr: agora_payments_reconciliation_mismatches > 0
+        for: 5m
+        labels: {severity: page, area: money}
+        annotations: {summary: "Ledger vs provider reconciliation found {{ $value }} mismatching items"}
+      - alert: LlmSpendOverBudget        # [pg] system-scope (nobody-pays) LLM spend today; threshold is a placeholder
+        expr: agora_llm_system_spend_usd_day > 50
+        labels: {severity: ticket, area: cost}
+        annotations: {summary: "System-scope LLM spend today above 50 USD (placeholder threshold; set from the real budget)"}
+      - alert: LlmBudgetExhausted        # [code] count of BudgetExceeded (429 "AI budget exceeded") responses
+        expr: increase(agora_llm_budget_exceeded_total[15m]) > 20
+        labels: {severity: ticket, area: cost}
+        annotations: {summary: "Many LLM calls refused for budget in 15 minutes (abuse or budget misconfigured)"}
+
+  - name: agora-data
+    rules:
+      - alert: OutboxDeadLetters         # [pg] event_outbox rows with status 'dead' (core/events.py MAX_ATTEMPTS exhausted)
+        expr: max(agora_event_outbox_rows{status="dead"}) > 0
+        for: 5m
+        labels: {severity: page, area: data}
+        annotations: {summary: "{{ $value }} dead-lettered events: consumers are missing facts", runbook: "re-drive after fixing Redis or the consumer"}
+      - alert: OutboxBacklog             # [pg]
+        expr: max(agora_event_outbox_rows{status="pending"}) > 1000
+        for: 15m
+        labels: {severity: ticket, area: data}
+        annotations: {summary: "Event outbox pending backlog above 1000: relay job stuck or Redis down"}
+      - alert: ErasurePending            # [pg] referee sessions erased but key not yet destroyed (KEYS_AND_ERASURE.md checklist)
+        expr: max(agora_referee_erasure_pending) > 0
+        for: 1h
+        labels: {severity: ticket, area: privacy}
+        annotations: {summary: "Referee sessions waiting for key destruction for over an hour"}
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 2m
+        labels: {severity: page, area: data}
+        annotations: {summary: "Postgres exporter cannot reach the database"}
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes < 0.12
+        for: 15m
+        labels: {severity: ticket, area: capacity}
+        annotations: {summary: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} under 12% free"}
+
+  - name: agora-backup-and-certs
+    rules:
+      - alert: BackupTooOld              # [file] 26h = nightly job plus 2h grace
+        expr: time() - max by (job) (agora_backup_last_success_timestamp_seconds{job=~"postgres|volumes"}) > 26 * 3600
+        labels: {severity: page, area: backup}
+        annotations: {summary: "No successful {{ $labels.job }} backup for over 26 hours"}
+      - alert: BackupMetricMissing       # job never reported (new host, textfile collector broken)
+        expr: absent(agora_backup_last_success_timestamp_seconds{job="postgres"})
+        for: 30m
+        labels: {severity: page, area: backup}
+        annotations: {summary: "No Postgres backup metric at all: backups may never have run"}
+      - alert: BackupJobFailed
+        expr: time() - max(agora_backup_last_failure_timestamp_seconds) < 3600
+        labels: {severity: page, area: backup}
+        annotations: {summary: "A backup unit failed in the last hour (systemd OnFailure)"}
+      - alert: RestoreDrillOverdue       # drill is monthly; 40 days = one missed run plus slack
+        expr: time() - max(agora_backup_last_success_timestamp_seconds{job="restore_drill"}) > 40 * 86400
+        labels: {severity: ticket, area: backup}
+        annotations: {summary: "No successful restore drill in 40 days"}
+      - alert: CertificateExpirySoon     # Caddy renews at 30 days; under 14 days means renewal is failing
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 14 * 86400
+        for: 1h
+        labels: {severity: ticket, area: tls}
+        annotations: {summary: "Certificate for {{ $labels.instance }} expires in under 14 days"}
+      - alert: CertificateExpiryCritical
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 3 * 86400
+        labels: {severity: page, area: tls}
+        annotations: {summary: "Certificate for {{ $labels.instance }} expires in under 3 days"}

@@ -1,0 +1,39 @@
+{{ _('Welcome to Agora!') }}
+
+{% if realm_creation %}
+    {% if is_demo_organization %}
+        {% trans demo_organizations_help_link="https://zulip.com/help/demo-organizations" %}Congratulations, you have created a new demo Agora organization. Note that this organization will be automatically deleted in 30 days. Learn more about demo organizations here: {{ demo_organizations_help_link }}!{% endtrans %}
+    {% else %}
+        {% trans %}Congratulations, you have created a new Agora organization: {{ realm_name }}.{% endtrans %}
+    {% endif %}
+{% else %}
+{% trans %}You've joined the organization {{ realm_name }}.{% endtrans %}
+{% endif %}
+
+
+{% trans apps_page_link="https://zulip.com/apps/" %}You will use the following info to log into the Agora web, mobile and desktop apps:{% endtrans %}
+
+* {% trans organization_url=realm_url %}Organization URL: {{ organization_url }}{% endtrans %}
+
+{% if ldap %}
+{% if ldap_username %}
+* {% trans %}Your username: {{ ldap_username }}{% endtrans %}
+{% else %}
+* {{ _('Use your LDAP account to log in') }}
+{% endif %}
+{% else %}
+* {% trans %}Your account email: {{ email }}{% endtrans %}
+{% endif %}
+
+
+{% trans %}If you are new to Agora, check out our getting started guide ({{ realm_url }}/help/)!{% endtrans %}
+{% if is_realm_admin %}
+{% trans %} We also have a guide for moving your organization to Agora ({{ realm_url }}/help/).{% endtrans %}
+{% endif %}
+
+
+{% if corporate_enabled %}
+    {% trans %}Questions? Contact us at {{ support_email }} — we'd love to help!{% endtrans %}
+{% else %}
+    {% trans %}If you have any questions, please contact this Agora server's administrators at {{ support_email }}.{% endtrans %}
+{% endif %}

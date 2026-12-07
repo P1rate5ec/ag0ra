@@ -1,0 +1,4 @@
+{"_fixture": "Hand-recorded from the Vultr API v2 reference shapes (docs.vultr.com/api, cross-checked with govultr field names); NOT captured from the live API. UNVERIFIED LIVE.",
+ "snapshot": {"id": "0b4a4ef1-1c3e-4a1b-9b3d-0e9b3f4c2a11", "date_created": "2026-12-06T00:00:00+00:00",
+  "description": "agora ws cb676a46-66fd-4dfb-b839-443f2e6c0b60 grace", "size": 0, "compressed_size": 0,
+  "status": "pending", "os_id": 2284, "app_id": 0}}

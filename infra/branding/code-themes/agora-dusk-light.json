@@ -1,0 +1,39 @@
+{
+  "id": "agora-dusk-light",
+  "name": "Agora Dusk Light",
+  "appearance": "light",
+  "source": "Agora Dusk tokens (../tokens.json light) plus two code-only hues (blue, teal)",
+  "licence": "Agora's own palette",
+  "colors": {
+    "bg": "#f2ecfa",
+    "fg": "#1f1730",
+    "keyword": "#6b3fc6",
+    "string": "#3b7a1e",
+    "number": "#a84a0c",
+    "comment": "#5f5475",
+    "function": "#2457b8",
+    "type": "#0b6680",
+    "constant": "#a84a0c",
+    "operator": "#55309f",
+    "punctuation": "#5f5475",
+    "variable": "#1f1730",
+    "builtin": "#9b2aa8",
+    "tag": "#b3261e",
+    "attribute": "#8a5a00",
+    "regex": "#b02a73",
+    "diffAdd": "#2f6816",
+    "diffDel": "#b3261e",
+    "lineNumber": "#5f5475",
+    "selection": "#ddd2ee",
+    "border": "#ddd2ee",
+    "error": "#b3261e"
+  },
+  "styles": {
+    "comment": {
+      "italic": true
+    },
+    "keyword": {
+      "bold": false
+    }
+  }
+}

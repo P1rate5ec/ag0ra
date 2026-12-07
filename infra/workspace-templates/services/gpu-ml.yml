@@ -1,0 +1,14 @@
+# Lab: GPU machine learning. Needs a GPU server with the NVIDIA driver and the NVIDIA Container Toolkit installed
+# (not in the default packages; a human must prepare the machine). Image tag UNVERIFIED.
+gpu-ml:
+  image: quay.io/jupyter/pytorch-notebook:cuda12-latest   # UNVERIFIED tag name
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/jupyterhub.env
+  volumes: ["/srv/workspace/notebooks:/home/jovyan/work"]
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]

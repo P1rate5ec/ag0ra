@@ -1,0 +1,723 @@
+{
+  "realm": "agora",
+  "enabled": true,
+  "displayName": "Agora",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "bruteForceProtected": true,
+  "sslRequired": "external",
+  "editUsernameAllowed": false,
+  "passwordPolicy": "length(12) and notUsername",
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "enabledEventTypes": [
+    "REGISTER",
+    "LOGIN",
+    "LOGIN_ERROR",
+    "UPDATE_EMAIL",
+    "VERIFY_EMAIL",
+    "DELETE_ACCOUNT",
+    "UPDATE_PROFILE",
+    "IDENTITY_PROVIDER_LINK_ACCOUNT",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL",
+    "UPDATE_PASSWORD"
+  ],
+  "eventsListeners": [
+    "jboss-logging"
+  ],
+  "attributes": {
+    "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events with header X-Agora-Webhook-Secret; then add its provider id to eventsListeners. See infra/keycloak/README.md.",
+    "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
+    "agoraStaffMfaNote": "Staff (admin, moderator) browser logins need a WebAuthn passkey or TOTP via flow agora-browser. Staff accounts must register one first (set required actions CONFIGURE_TOTP / webauthn-register at creation). Logins through an external IdP skip this flow; see docs/security/ASVS_L2_MAPPING.md. Untested against a running Keycloak.",
+    "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."
+  },
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT}",
+    "from": "${SMTP_FROM}",
+    "auth": "true",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}",
+    "starttls": "true"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Agora administrator"
+      },
+      {
+        "name": "moderator",
+        "description": "Agora moderator"
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-agora"
+  },
+  "clients": [
+    {
+      "clientId": "agora-api",
+      "name": "Agora API (resource server)",
+      "enabled": true,
+      "bearerOnly": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "agora-web",
+      "name": "Agora web app",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://app.${AGORA_DOMAIN}/*",
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "https://app.${AGORA_DOMAIN}",
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://app.${AGORA_DOMAIN}/*"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "orcid",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "claim.name": "orcid",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "orcid",
+            "aggregate.attrs": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "aud-agora-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "agora-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "agora-mobile",
+      "name": "Agora mobile apps",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "org.agora.app:/oauth2redirect",
+        "https://app.${AGORA_DOMAIN}/mobile/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "acr",
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "orcid",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "claim.name": "orcid",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "orcid",
+            "aggregate.attrs": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "aud-agora-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "agora-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "zulip",
+      "name": "Agora chat",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "${KC_ZULIP_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://chat.${AGORA_DOMAIN}/complete/oidc/"
+      ],
+      "webOrigins": [
+        "https://chat.${AGORA_DOMAIN}"
+      ],
+      "defaultClientScopes": [
+        "acr",
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ]
+    },
+    {
+      "clientId": "mastodon",
+      "name": "Agora feed",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "${KC_MASTODON_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://social.${AGORA_DOMAIN}/auth/auth/openid_connect/callback"
+      ],
+      "webOrigins": [
+        "https://social.${AGORA_DOMAIN}"
+      ],
+      "defaultClientScopes": [
+        "acr",
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ]
+    },
+    {
+      "clientId": "agora-admin",
+      "name": "Agora staff console (short-lived tokens)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://admin.${AGORA_DOMAIN}/*"
+      ],
+      "webOrigins": [
+        "https://admin.${AGORA_DOMAIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://admin.${AGORA_DOMAIN}/*",
+        "access.token.lifespan": "120",
+        "client.session.idle.timeout": "900",
+        "client.session.max.lifespan": "28800"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "basic",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "orcid",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "claim.name": "orcid",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "orcid",
+            "aggregate.attrs": "false",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "aud-agora-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "agora-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "agora-security",
+      "name": "Agora API: account security (service account)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "${KC_AGORA_SECURITY_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "orcid",
+      "displayName": "ORCID",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "authorizationUrl": "https://orcid.org/oauth/authorize",
+        "tokenUrl": "https://orcid.org/oauth/token",
+        "jwksUrl": "https://orcid.org/oauth/jwks",
+        "issuer": "https://orcid.org",
+        "userInfoUrl": "https://orcid.org/oauth/userinfo",
+        "validateSignature": "true",
+        "useJwksUrl": "true",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid",
+        "clientId": "${ORCID_CLIENT_ID}",
+        "clientSecret": "${ORCID_CLIENT_SECRET}",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "syncMode": "IMPORT"
+      }
+    },
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GOOGLE_CLIENT_ID}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET}",
+        "defaultScope": "openid profile email",
+        "syncMode": "IMPORT"
+      }
+    },
+    {
+      "alias": "apple",
+      "displayName": "Apple",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "authorizationUrl": "https://appleid.apple.com/auth/authorize",
+        "tokenUrl": "https://appleid.apple.com/auth/token",
+        "jwksUrl": "https://appleid.apple.com/auth/keys",
+        "issuer": "https://appleid.apple.com",
+        "validateSignature": "true",
+        "useJwksUrl": "true",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid name email",
+        "clientId": "${APPLE_CLIENT_ID}",
+        "clientSecret": "${APPLE_CLIENT_SECRET}",
+        "syncMode": "IMPORT"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "orcid-id-claim",
+      "identityProviderAlias": "orcid",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": {
+        "claim": "sub",
+        "user.attribute": "orcid",
+        "syncMode": "INHERIT"
+      }
+    },
+    {
+      "name": "orcid-email",
+      "identityProviderAlias": "orcid",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": {
+        "claim": "email",
+        "user.attribute": "email",
+        "syncMode": "INHERIT"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-agora-security",
+      "enabled": true,
+      "serviceAccountClientId": "agora-security",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "manage-users"
+        ]
+      }
+    }
+  ],
+  "browserFlow": "agora-browser",
+  "accessTokenLifespan": 300,
+  "accessCodeLifespan": 60,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "webAuthnPolicyRpEntityName": "Agora",
+  "webAuthnPolicySignatureAlgorithms": [
+    "ES256",
+    "RS256"
+  ],
+  "webAuthnPolicyUserVerificationRequirement": "required",
+  "webAuthnPolicyRequireResidentKey": "No",
+  "webAuthnPolicyAuthenticatorAttachment": "not specified",
+  "webAuthnPolicyAttestationConveyancePreference": "none",
+  "webAuthnPolicyCreateTimeout": 120,
+  "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyPasswordlessRpEntityName": "Agora",
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": [
+    "ES256",
+    "RS256"
+  ],
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+  "webAuthnPolicyPasswordlessAuthenticatorAttachment": "not specified",
+  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+  "webAuthnPolicyPasswordlessCreateTimeout": 120,
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA256",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "authenticationFlows": [
+    {
+      "alias": "agora-browser",
+      "description": "Browser login; staff (admin, moderator) must also present a passkey or TOTP",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        },
+        {
+          "flowAlias": "agora-browser forms",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-browser forms",
+      "description": "Username, password, then staff second factor",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-staff-mfa-admin",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        },
+        {
+          "flowAlias": "agora-staff-mfa-moderator",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 30
+        },
+        {
+          "flowAlias": "agora-member-otp",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 40
+        }
+      ]
+    },
+    {
+      "alias": "agora-staff-mfa-admin",
+      "description": "Only for users with realm role admin",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-role-admin",
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-staff-factor-admin",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-staff-factor-admin",
+      "description": "Passkey (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-staff-mfa-moderator",
+      "description": "Only for users with realm role moderator",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-role-moderator",
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-staff-factor-moderator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-staff-factor-moderator",
+      "description": "Passkey (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-member-otp",
+      "description": "Member two-step sign-in, only if the member configured a factor (authenticator app, security key or recovery codes); staff are handled by agora-staff-mfa-* (no double prompt)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-admin",
+          "priority": 20
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-moderator",
+          "priority": 30
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 40
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "cond-role-admin",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "cond-role-moderator",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "cond-not-admin",
+      "config": {
+        "condUserRole": "admin",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-moderator",
+      "config": {
+        "condUserRole": "moderator",
+        "negate": "true"
+      }
+    }
+  ],
+  "requiredActions": [
+    {
+      "alias": "webauthn-register",
+      "name": "Webauthn Register",
+      "providerId": "webauthn-register",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 70
+    },
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure OTP",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 60
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "name": "Webauthn Register Passwordless",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 80
+    },
+    {
+      "alias": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "name": "Recovery Authentication Codes",
+      "providerId": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 90
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 30
+    }
+  ]
+}

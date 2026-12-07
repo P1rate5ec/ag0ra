@@ -1,0 +1,35 @@
+# Runs on the BACKUP HOST only (separate machine, separate provider account, no shared admin credentials with
+# production). Design: docs/security/BACKUP_AND_RESTORE.md. NOT deployed, NOT run: untested.
+#
+# Two rest-server instances over the same repository directory:
+#   writer  :8000  --append-only --private-repos   given to the production host (the "backup identity"); it can add
+#                  data and snapshots but cannot delete or overwrite anything.
+#   (--private-repos: both htpasswd files use the SAME user name, so both reach /<user>/agora, with DIFFERENT passwords)
+#   admin   127.0.0.1:8001  full access; reachable only over the management network (SSH tunnel/WireGuard) for the
+#                  monthly `restic forget --prune` run by a human admin with a DIFFERENT credential.
+# Alternative with the same property: an S3-compatible bucket with Object Lock (compliance mode, retention >= 35 days)
+# and a write-only IAM policy for the backup identity.
+services:
+  rest-writer:
+    # TODO(digest): pin restic/rest-server by @sha256 before use (docs/security/SUPPLY_CHAIN.md).
+    image: restic/rest-server:0.13.0
+    command: ["--path", "/data", "--append-only", "--private-repos", "--prometheus"]
+    volumes:
+      - repo:/data
+      - ./htpasswd-writer:/data/.htpasswd:ro   # bcrypt entries; created with `htpasswd -B`; never committed
+    ports: ["0.0.0.0:8000:8000"]               # firewall: allow only the production host's address
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  rest-admin:
+    image: restic/rest-server:0.13.0
+    command: ["--path", "/data", "--private-repos"]
+    volumes:
+      - repo:/data
+      - ./htpasswd-admin:/data/.htpasswd:ro
+    ports: ["127.0.0.1:8001:8000"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  repo: {}

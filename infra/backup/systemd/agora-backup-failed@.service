@@ -1,0 +1,8 @@
+[Unit]
+Description=Agora backup failure notice for %i
+
+[Service]
+Type=oneshot
+# Writes a failure metric (alert BackupJobFailed) and a journal line. The alert itself comes from Prometheus
+# (infra/monitoring/alerts/agora.rules.yml): no email or webhook with secrets is configured here.
+ExecStart=/bin/sh -c 'mkdir -p /var/lib/node_exporter/textfile && printf "agora_backup_last_failure_timestamp_seconds{unit=\\"%%s\\"} %%s\\n" "%i" "$(date +%%s)" > "/var/lib/node_exporter/textfile/agora_backup_failed_%i.prom" && logger -p daemon.err "agora backup failed: %i"'

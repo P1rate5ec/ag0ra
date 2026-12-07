@@ -1,0 +1,15 @@
+{% if organization_type == "business" %}
+{{ _("Agora guide for businesses") }}
+{% elif organization_type == "opensource" %}
+{{ _("Agora guide for open-source projects") }}
+{% elif organization_type == "education" %}
+{{ _("Agora guide for education") }}
+{% elif organization_type == "research" %}
+{{ _("Agora guide for research") }}
+{% elif organization_type == "event" %}
+{{ _("Agora guide for events and conferences") }}
+{% elif organization_type == "nonprofit" %}
+{{ _("Agora guide for non-profits") }}
+{% elif organization_type == "community" %}
+{{ _("Agora guide for communities") }}
+{% endif %}

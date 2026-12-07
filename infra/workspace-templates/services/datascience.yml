@@ -1,0 +1,6 @@
+# Lab: data science (Python and R). Jupyter docker-stacks image; tag UNVERIFIED.
+datascience:
+  image: quay.io/jupyter/datascience-notebook:latest
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/jupyterhub.env
+  volumes: ["/srv/workspace/notebooks:/home/jovyan/work"]

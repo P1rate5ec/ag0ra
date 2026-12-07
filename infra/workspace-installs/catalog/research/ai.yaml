@@ -1,0 +1,1987 @@
+# Agora workspace install catalogue: AI frameworks, LLM ops, vector DBs, local inference, model UIs, GPU.
+# Researched 2026-12-06. Versions from PyPI / npm / Docker Hub APIs on that date; GitHub API was blocked, so binary-release versions are marked unverified.
+tools:
+- id: langchain
+  name: LangChain
+  what: Python library for building LLM applications and agents from composable model, tool and retriever parts.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. Provider integrations are separate packages (langchain-openai, langchain-anthropic, ...), all MIT.
+  install:
+    method: uv-pip
+    spec: langchain==1.5.2
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import langchain'''
+  version: 1.5.2 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: None by default. Tracing to LangSmith (cloud) only happens if LANGSMITH_TRACING=true and LANGSMITH_API_KEY
+    are set; leave unset.
+  security_notes: Agents built with it run whatever tools the developer gives them (shell, Python REPL tools exist in langchain-community).
+  wall_e: true
+  source: https://github.com/langchain-ai/langchain
+  verified: true
+- id: langgraph
+  name: LangGraph
+  what: Python library for stateful, graph-structured agent workflows with checkpoints and human-in-the-loop steps.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: The library is MIT. Only the separate Agent Server runtime (langgraph-api) is source-available; see langgraph-cli.
+  install:
+    method: uv-pip
+    spec: langgraph==1.2.25
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import langgraph'''
+  version: 1.2.25 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: None by default; LangSmith tracing only when LANGSMITH_TRACING/LANGSMITH_API_KEY are set.
+  security_notes: Executes tool nodes the developer defines.
+  wall_e: true
+  source: https://github.com/langchain-ai/langgraph
+  verified: true
+- id: langgraph-cli
+  name: LangGraph CLI / Agent Server (dev)
+  what: CLI that runs LangGraph graphs as a local HTTP API server (`langgraph dev`) or builds a Docker image (`langgraph build/up`).
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: source-available
+  licence_notes: CLI is MIT, but `langgraph dev` installs langgraph-api and langgraph-runtime-inmem, which are Elastic-2.0
+    (checked on PyPI). ELv2 forbids offering it to third parties as a hosted/managed service. Production self-hosting of the
+    Agent Server (formerly LangGraph Platform) has historically needed a LangSmith licence key; confirm current terms before
+    offering `langgraph up`.
+  install:
+    method: uv-tool
+    spec: langgraph-cli[inmem]==0.4.45
+    sha256: null
+    user: workspace
+    notes: ''
+  check: langgraph --version
+  version: 0.4.45 (langgraph-api 0.19.3, Elastic-2.0) (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: '`langgraph dev` opens LangGraph Studio in the browser, which is a smith.langchain.com web page talking
+    to the local server; anonymous usage reporting status not verified.'
+  security_notes: '`langgraph dev` binds 127.0.0.1:2024 by default; do not use --host 0.0.0.0 without a proxy with auth.'
+  wall_e: true
+  source: https://docs.langchain.com/langgraph-platform/cli
+  verified: false
+- id: llama-index
+  name: LlamaIndex
+  what: 'Python framework for retrieval-augmented generation (RAG): document loaders, indexes, query engines and agents.'
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. LlamaParse / LlamaCloud are separate paid cloud services; do not configure them by default.
+  install:
+    method: uv-pip
+    spec: llama-index==0.14.26
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import llama_index.core'''
+  version: 0.14.26 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: No telemetry known in the OSS library; the meta-package pulls the OpenAI integration and defaults to
+    OpenAI models if a key is present.
+  security_notes: Some readers fetch remote URLs; treat loaded documents as untrusted input to prompts.
+  wall_e: true
+  source: https://github.com/run-llama/llama_index
+  verified: true
+- id: crewai
+  name: CrewAI
+  what: Python framework for teams of role-playing agents that delegate tasks to each other.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT (LICENSE file). CrewAI AMP / Enterprise is a separate paid product.
+  install:
+    method: uv-pip
+    spec: crewai==1.15.50
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import crewai'''
+  version: 1.15.50 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.8
+  network_telemetry: Sends anonymous OpenTelemetry usage telemetry by default. Disable with CREWAI_DISABLE_TELEMETRY=true
+    (also OTEL_SDK_DISABLED=true).
+  security_notes: Code-interpreter tool runs generated code (uses Docker if available).
+  wall_e: true
+  source: https://github.com/crewAIInc/crewAI
+  verified: false
+- id: autogen-agentchat
+  name: Microsoft AutoGen (0.4+/0.7 AgentChat)
+  what: Microsoft's earlier multi-agent conversation framework, now in maintenance mode.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT (code). Microsoft states AutoGen is superseded by Microsoft Agent Framework (1.0 GA April 2026); only
+    fixes going forward.
+  install:
+    method: uv-pip
+    spec: autogen-agentchat==0.7.5
+    sha256: null
+    user: workspace
+    notes: Do not offer for new projects; offer microsoft-agent-framework or ag2 instead.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import autogen_agentchat'''
+  version: 0.7.5 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: None known.
+  security_notes: Code executors can run generated code locally; use the Docker executor.
+  wall_e: true
+  source: https://github.com/microsoft/autogen
+  verified: true
+- id: ag2
+  name: AG2 (community AutoGen fork)
+  what: Community-run continuation of the AutoGen 0.2 API for multi-agent conversations.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (PyPI metadata). Separate project from Microsoft's AutoGen.
+  install:
+    method: uv-pip
+    spec: ag2==1.4.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile. Imports as `autogen`, which clashes with Microsoft's autogen packages; do
+      not install both in one venv.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import autogen'''
+  version: 1.4.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: None known.
+  security_notes: LocalCommandLineCodeExecutor runs generated code on the host; prefer DockerCommandLineCodeExecutor.
+  wall_e: true
+  source: https://github.com/ag2ai/ag2
+  verified: true
+- id: microsoft-agent-framework
+  name: Microsoft Agent Framework
+  what: Microsoft's successor to AutoGen and Semantic Kernel for building agents and multi-agent workflows in Python and .NET.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT (LICENSE). 1.0 went GA on 2026-04-03.
+  install:
+    method: uv-pip
+    spec: agent-framework==1.26.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile. The meta-package pulls many Azure integrations; `agent-framework-core` is
+      the slim option.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import agent_framework'''
+  version: 1.26.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.8
+  network_telemetry: None known; Azure/OpenTelemetry exporters only if configured.
+  security_notes: Tool and code-execution functions run with workspace user rights.
+  wall_e: true
+  source: https://github.com/microsoft/agent-framework
+  verified: true
+- id: pydantic-ai
+  name: Pydantic AI
+  what: Type-safe Python agent framework from the Pydantic team with structured outputs and tool calling.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. Pydantic Logfire (observability) is a separate optional cloud service.
+  install:
+    method: uv-pip
+    spec: pydantic-ai-slim[openai,anthropic]==2.79.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile. The full `pydantic-ai` meta-package pulls every provider SDK; the slim package
+      with extras is lighter.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import pydantic_ai'''
+  version: 2.79.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: None by default; sends traces to Logfire only if logfire is installed and configured.
+  security_notes: Tools run in-process with workspace user rights.
+  wall_e: true
+  source: https://github.com/pydantic/pydantic-ai
+  verified: true
+- id: dspy
+  name: DSPy
+  what: Stanford framework that compiles and optimises LLM prompts and pipelines from declarative Python modules.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: dspy==3.5.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import dspy'''
+  version: 3.5.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.4
+  network_telemetry: None known.
+  security_notes: dspy.ReAct runs tools you pass; the PythonInterpreter tool uses a Deno/Pyodide sandbox.
+  wall_e: true
+  source: https://github.com/stanfordnlp/dspy
+  verified: true
+- id: haystack
+  name: Haystack
+  what: deepset's Python framework for RAG pipelines and agents.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. deepset Studio/Cloud is separate.
+  install:
+    method: uv-pip
+    spec: haystack-ai==3.5.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import haystack'''
+  version: 3.5.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.4
+  network_telemetry: Sends anonymous usage telemetry (PostHog) by default; disable with HAYSTACK_TELEMETRY_ENABLED=False.
+  security_notes: ''
+  wall_e: true
+  source: https://github.com/deepset-ai/haystack
+  verified: false
+- id: smolagents
+  name: smolagents
+  what: Hugging Face's small agent library where agents act by writing and running Python code.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (LICENSE).
+  install:
+    method: uv-pip
+    spec: smolagents==1.26.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import smolagents'''
+  version: 1.26.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: None known; Hub tools/models download from huggingface.co.
+  security_notes: CodeAgent executes LLM-written Python. The default local executor is NOT a security sandbox; use executor_type='docker'
+    (or e2b/modal, which are paid clouds).
+  wall_e: true
+  source: https://github.com/huggingface/smolagents
+  verified: true
+- id: openai-agents
+  name: OpenAI Agents SDK
+  what: OpenAI's lightweight Python SDK for agents, handoffs, guardrails and tracing; works with other providers via LiteLLM.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: openai-agents==0.26.2
+    sha256: null
+    user: workspace
+    notes: 'Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile. TypeScript version: npm @openai/agents 0.23.1 (MIT).'
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import agents'''
+  version: 0.26.2 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: Uploads traces to the OpenAI platform by default when an OpenAI key is set. Disable with OPENAI_AGENTS_DISABLE_TRACING=1
+    (or set_tracing_disabled(True)).
+  security_notes: Tools run in-process.
+  wall_e: true
+  source: https://github.com/openai/openai-agents-python
+  verified: false
+- id: claude-agent-sdk
+  name: Claude Agent SDK
+  what: Anthropic's SDK that runs the Claude Code agent loop (file, shell, web and MCP tools) from Python or TypeScript.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: proprietary-free
+  licence_notes: The Python SDK code is MIT, but it drives the Claude Code CLI (bundled), which is governed by Anthropic's
+    commercial terms; the TypeScript package @anthropic-ai/claude-agent-sdk (0.3.337) says 'SEE LICENSE IN README'. Needs
+    a paid Anthropic API key (or Bedrock/Vertex) per group; never Agora's key.
+  install:
+    method: uv-pip
+    spec: claude-agent-sdk==0.2.190
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import claude_agent_sdk'''
+  version: 0.2.190 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: Claude Code sends usage telemetry and error reports; disable with DISABLE_TELEMETRY=1 and CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1.
+    All prompts go to the Anthropic API.
+  security_notes: Built-in Bash/Edit tools execute on the host; configure permission mode and allowed tools, run as the unprivileged
+    workspace user.
+  wall_e: true
+  source: https://github.com/anthropics/claude-agent-sdk-python
+  verified: false
+- id: google-adk
+  name: Google Agent Development Kit (ADK)
+  what: Google's Python framework for building, evaluating and deploying agents (Gemini-first, model-agnostic via LiteLLM).
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (LICENSE).
+  install:
+    method: uv-pip
+    spec: google-adk==2.16.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import google.adk'''
+  version: 2.16.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: None known; Gemini/Vertex calls go to Google when used.
+  security_notes: '`adk web` dev UI binds 127.0.0.1:8000; it is a dev server without auth.'
+  wall_e: true
+  source: https://github.com/google/adk-python
+  verified: true
+- id: mastra
+  name: Mastra
+  what: TypeScript agent framework with workflows, RAG, memory and a local dev playground.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 per npm metadata (@mastra/core). Enterprise features may sit under a separate licence; check ee/
+    folders before redistributing.
+  install:
+    method: npm
+    spec: '@mastra/core@1.87.0 mastra@1.41.0'
+    sha256: null
+    user: workspace
+    notes: Install per project (`npm i`), not globally.
+  check: npx --no-install mastra --version
+  version: '@mastra/core 1.87.0; mastra CLI 1.41.0 (checked 2026-12-06, npm registry latest)'
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: The CLI collects anonymous usage telemetry; disable with MASTRA_TELEMETRY_DISABLED=1 (env var name not
+    verified).
+  security_notes: '`mastra dev` playground binds localhost:4111 without auth.'
+  wall_e: true
+  source: https://github.com/mastra-ai/mastra
+  verified: false
+- id: vercel-ai-sdk
+  name: Vercel AI SDK
+  what: TypeScript toolkit for streaming chat, tool calling and agents across model providers.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. Works without Vercel hosting.
+  install:
+    method: npm
+    spec: ai@7.1.1
+    sha256: null
+    user: workspace
+    notes: Per-project dependency; provider packages are @ai-sdk/<provider>.
+  check: npm ls ai >/dev/null 2>&1
+  version: 7.1.1 (checked 2026-12-06, npm registry latest)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: None in the library. Vercel AI Gateway is only used if configured.
+  security_notes: ''
+  wall_e: true
+  source: https://github.com/vercel/ai
+  verified: true
+- id: letta
+  name: Letta (ex-MemGPT)
+  what: Agent server with long-term, self-editing memory, exposed over a REST API.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. Letta Cloud is a separate paid service.
+  install:
+    method: docker
+    spec: letta/letta:0.34.91
+    sha256: null
+    user: root
+    notes: Needs Postgres+pgvector (bundled in image or external).
+  check: docker image inspect letta/letta:0.34.91 >/dev/null 2>&1
+  version: 0.34.91 (PyPI `letta` shows 0.34.12) (checked 2026-12-06, Docker Hub tags)
+  gpu: optional
+  disk_gb: 3
+  network_telemetry: Not verified; the server can call Letta Cloud only if configured.
+  security_notes: API on port 8283; set SECURE=true and LETTA_SERVER_PASSWORD, bind to 127.0.0.1. Custom tools run Python
+    in a sandbox (local by default).
+  wall_e: true
+  source: https://github.com/letta-ai/letta
+  verified: false
+- id: instructor
+  name: instructor
+  what: Python library that gets validated, Pydantic-typed structured output from LLMs.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: instructor==1.18.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import instructor'''
+  version: 1.18.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: None known.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/567-labs/instructor
+  verified: true
+- id: outlines
+  name: Outlines
+  what: Python library for constrained (grammar/JSON-schema) generation with local and remote models.
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: uv-pip
+    spec: outlines==1.3.3
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import outlines'''
+  version: 1.3.3 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 0.3
+  network_telemetry: None known.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/dottxt-ai/outlines
+  verified: true
+- id: litellm-proxy
+  name: LiteLLM Proxy
+  what: OpenAI-compatible gateway that routes to 100+ model providers with keys, budgets and logging.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT except the enterprise/ directory (commercial licence needed for SSO, audit logs etc.).
+  install:
+    method: uv-tool
+    spec: litellm[proxy]==1.112.2
+    sha256: null
+    user: workspace
+    notes: Use `uv tool install --with-requirements` hashes; never `latest`.
+  check: litellm --version
+  version: 1.112.2 (Docker Hub litellm/litellm:v1.108.26-lts is the LTS line) (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 1
+  network_telemetry: Not fully verified; set LITELLM_TELEMETRY=False. Proxy fetches a model cost map from GitHub at start
+    (LITELLM_LOCAL_MODEL_COST_MAP=True to stop).
+  security_notes: 'SUPPLY CHAIN: PyPI releases 1.82.7 and 1.82.8 (2026-03-24) were backdoored with a credential stealer (TeamPCP).
+    Always pin an exact version and install with hashes. The proxy holds every provider key: require LITELLM_MASTER_KEY, bind
+    127.0.0.1:4000, protect /ui.'
+  wall_e: false
+  source: https://github.com/BerriAI/litellm
+  verified: true
+- id: agno
+  name: Agno
+  what: Python framework and runtime for multi-agent systems (2025-26 newcomer, formerly phidata).
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (PyPI classifier). AgentOS control plane UI is a hosted service.
+  install:
+    method: uv-pip
+    spec: agno==3.3.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import agno'''
+  version: 3.3.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: Sends anonymous telemetry by default; disable with AGNO_TELEMETRY=false (not verified).
+  security_notes: ''
+  wall_e: true
+  source: https://github.com/agno-agi/agno
+  verified: false
+- id: strands-agents
+  name: Strands Agents
+  what: AWS's open-source model-driven agent SDK (works with Bedrock, Anthropic, OpenAI, Ollama, LiteLLM).
+  category: agent-framework
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: uv-pip
+    spec: strands-agents==1.69.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import strands'''
+  version: 1.69.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: None known; defaults to Amazon Bedrock as model provider if not configured.
+  security_notes: ''
+  wall_e: true
+  source: https://github.com/strands-agents/sdk-python
+  verified: true
+- id: deepagents
+  name: Deep Agents (LangChain)
+  what: LangChain's harness for long-running agents with planning, sub-agents and a virtual filesystem.
+  category: agent-framework
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: deepagents==0.7.45
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import deepagents'''
+  version: 0.7.45 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: LangSmith tracing only if configured.
+  security_notes: Optional shell/filesystem backends act on the real host.
+  wall_e: true
+  source: https://github.com/langchain-ai/deepagents
+  verified: true
+- id: langfuse
+  name: Langfuse (self-hosted)
+  what: 'LLM observability platform: traces, prompt management, evaluations and datasets.'
+  category: llm-ops
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: Core is MIT; ee/ directories need a commercial key (SSO enforcement, audit logs etc.). Langfuse is now owned
+    by ClickHouse, Inc. (copyright line in LICENSE, 2023-2026).
+  install:
+    method: docker
+    spec: langfuse/langfuse:4.94.0 + langfuse/langfuse-worker:4.94.0 (docker-compose.yml from the repo at the same tag)
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect langfuse/langfuse:4.94.0 >/dev/null 2>&1
+  version: 4.94.0 (SDK `langfuse` 5.3.0 on PyPI) (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 12
+  network_telemetry: Sends anonymous usage stats by default; disable with TELEMETRY_ENABLED=false.
+  security_notes: 'Needs Postgres, ClickHouse, Redis/Valkey and S3-compatible storage (MinIO): about 4 GB RAM minimum. Set
+    NEXTAUTH_SECRET, SALT, ENCRYPTION_KEY, AUTH_DISABLE_SIGNUP=true; compose file publishes 3000 and MinIO ports, bind to
+    127.0.0.1.'
+  wall_e: false
+  source: https://langfuse.com/self-hosting
+  verified: true
+- id: arize-phoenix
+  name: Arize Phoenix
+  what: OpenTelemetry-based LLM tracing and evaluation UI that runs locally.
+  category: llm-ops
+  fields:
+  - ai
+  licence: Elastic-2.0
+  licence_flag: source-available
+  licence_notes: 'Elastic License 2.0: free to self-host and modify, but you may not offer it to third parties as a hosted/managed
+    service or remove licence-key functionality. Fine for a group''s own workspace; Agora must not resell it as a service.'
+  install:
+    method: docker
+    spec: arizephoenix/phoenix:version-22.1.0
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect arizephoenix/phoenix:version-22.1.0 >/dev/null 2>&1
+  version: 22.1.0 (PyPI arize-phoenix 22.1.0) (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 2
+  network_telemetry: Anonymous usage telemetry; disable with PHOENIX_TELEMETRY_ENABLED=false (not verified).
+  security_notes: UI/collector on 6006 and OTLP gRPC 4317 with no auth by default; set PHOENIX_ENABLE_AUTH=true and PHOENIX_SECRET.
+  wall_e: false
+  source: https://github.com/Arize-ai/phoenix
+  verified: false
+- id: mlflow
+  name: MLflow
+  what: Open-source platform for experiment tracking, model registry and (since 3.x) GenAI tracing and evaluation.
+  category: llm-ops
+  fields:
+  - ai
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: uv-tool
+    spec: mlflow==3.18.0
+    sha256: null
+    user: workspace
+    notes: ''
+  check: mlflow --version
+  version: 3.18.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 1
+  network_telemetry: MLflow 3.x collects anonymous usage data; disable with MLFLOW_DISABLE_TELEMETRY=true or DO_NOT_TRACK=true
+    (not verified).
+  security_notes: '`mlflow server` binds 127.0.0.1:5000 by default and has no auth unless started with --app-name basic-auth.'
+  wall_e: false
+  source: https://github.com/mlflow/mlflow
+  verified: false
+- id: wandb
+  name: Weights & Biases client
+  what: Python client for experiment tracking; logs to wandb.ai cloud, offline files, or a self-managed W&B Server.
+  category: llm-ops
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: Client is MIT. The cloud is a paid SaaS (free tier). A self-managed W&B Server (docker wandb/local) is proprietary
+    and needs a licence key; there is no fully open local server.
+  install:
+    method: uv-pip
+    spec: wandb==0.31.3
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import wandb'''
+  version: 0.31.3 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 0.3
+  network_telemetry: Uploads run data to api.wandb.ai by default. Use WANDB_MODE=offline (or disabled) to keep data local.
+  security_notes: Requires an API key for cloud sync; never store Agora credentials.
+  wall_e: false
+  source: https://github.com/wandb/wandb
+  verified: false
+- id: promptfoo
+  name: promptfoo
+  what: CLI for testing, comparing and red-teaming prompts and LLM apps with YAML test suites.
+  category: llm-ops
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. OpenAI announced its acquisition of Promptfoo on 2026-03-09; the CLI remains MIT on npm.
+  install:
+    method: npm
+    spec: promptfoo@0.127.0
+    sha256: null
+    user: workspace
+    notes: npm install -g as workspace user with a user prefix, or per project. The PyPI `promptfoo` package is a thin wrapper.
+  check: promptfoo --version
+  version: 0.127.0 (checked 2026-12-06, npm registry latest)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Sends anonymous usage telemetry; disable with PROMPTFOO_DISABLE_TELEMETRY=1. Red-team generation may
+    call promptfoo's remote API unless PROMPTFOO_DISABLE_REMOTE_GENERATION=true (not verified).
+  security_notes: '`promptfoo view` serves a local web UI on port 15500.'
+  wall_e: false
+  source: https://github.com/promptfoo/promptfoo
+  verified: false
+- id: inspect-ai
+  name: Inspect AI
+  what: UK AI Security Institute's framework for LLM and agent evaluations with sandboxed tool use.
+  category: llm-ops
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: inspect-ai==0.3.295
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import inspect_ai'''
+  version: 0.3.295 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: None known.
+  security_notes: Agent evals run model-chosen shell/Python commands; use the Docker sandbox (needs Docker access).
+  wall_e: true
+  source: https://github.com/UKGovernmentBEIS/inspect_ai
+  verified: true
+- id: openllmetry
+  name: OpenLLMetry (Traceloop SDK)
+  what: OpenTelemetry instrumentation for LLM SDKs and frameworks; exports to any OTLP backend (Langfuse, Phoenix, Grafana).
+  category: llm-ops
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: uv-pip
+    spec: traceloop-sdk==0.63.1
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import traceloop.sdk'''
+  version: 0.63.1 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: SDK sends anonymous telemetry by default; disable with TRACELOOP_TELEMETRY=false. Set TRACELOOP_BASE_URL
+    to the local collector or it targets Traceloop cloud.
+  security_notes: Traces can contain full prompts; set TRACELOOP_TRACE_CONTENT=false if prompts are sensitive.
+  wall_e: false
+  source: https://github.com/traceloop/openllmetry
+  verified: false
+- id: pgvector
+  name: pgvector
+  what: PostgreSQL extension for vector similarity search (the same engine Agora itself uses).
+  category: vector-db
+  fields:
+  - ai
+  - general
+  licence: PostgreSQL
+  licence_flag: none
+  licence_notes: PostgreSQL licence (permissive).
+  install:
+    method: apt
+    spec: postgresql-16-pgvector
+    sha256: null
+    user: root
+    notes: Ubuntu noble (universe) has postgresql-16-pgvector; for 0.8.x use the PGDG apt repo (postgresql-17-pgvector) or
+      image pgvector/pgvector:0.8.7-pg17.
+  check: dpkg -s postgresql-16-pgvector >/dev/null 2>&1
+  version: upstream 0.8.7 (checked 2026-12-06, Docker Hub pgvector/pgvector tags); Ubuntu 24.04 archive ships an older 0.6.x
+    build
+  gpu: none
+  disk_gb: 0.1
+  network_telemetry: None.
+  security_notes: Inherits Postgres settings; keep listen_addresses=localhost.
+  wall_e: false
+  source: https://github.com/pgvector/pgvector
+  verified: false
+- id: qdrant
+  name: Qdrant
+  what: Rust vector database with filtering, hybrid search and a REST/gRPC API.
+  category: vector-db
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: docker
+    spec: qdrant/qdrant:v1.20.3
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect qdrant/qdrant:v1.20.3 >/dev/null 2>&1
+  version: v1.20.3 (= latest digest) (checked 2026-12-06, Docker Hub tags)
+  gpu: optional
+  disk_gb: 1
+  network_telemetry: Sends anonymous telemetry by default; disable with QDRANT__TELEMETRY_DISABLED=true.
+  security_notes: Ports 6333 (REST, includes web UI) and 6334 (gRPC) with no auth by default; set QDRANT__SERVICE__API_KEY
+    and publish on 127.0.0.1 only.
+  wall_e: false
+  source: https://github.com/qdrant/qdrant
+  verified: true
+- id: chroma
+  name: Chroma
+  what: Embedded or client/server vector database aimed at simple RAG prototypes.
+  category: vector-db
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. Chroma Cloud is separate.
+  install:
+    method: uv-pip
+    spec: chromadb==1.5.9
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import chromadb'''
+  version: 1.5.9 (image chromadb/chroma:1.5.9 also exists) (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.6
+  network_telemetry: Historically sent anonymous PostHog telemetry; set ANONYMIZED_TELEMETRY=False (current 1.x behaviour
+    not verified).
+  security_notes: '`chroma run` server (port 8000) has no auth by default; bind to localhost.'
+  wall_e: false
+  source: https://github.com/chroma-core/chroma
+  verified: false
+- id: weaviate
+  name: Weaviate
+  what: Go vector database with hybrid search and pluggable embedding modules.
+  category: vector-db
+  fields:
+  - ai
+  licence: BSD-3-Clause
+  licence_flag: source-available
+  licence_notes: 'Open core: code outside the repo''s wl/ directory is BSD-3-Clause; wl/ (added 2026) is proprietary ''Weaviate
+    License'' enterprise code enabled only by a paid licence key. The free image is fine; do not try to unlock enterprise
+    features.'
+  install:
+    method: docker
+    spec: cr.weaviate.io/semitechnologies/weaviate:1.41.1
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect cr.weaviate.io/semitechnologies/weaviate:1.41.1 >/dev/null 2>&1
+  version: 1.41.1 (semitechnologies/weaviate on Docker Hub) (checked 2026-12-06, Docker Hub tags)
+  gpu: optional
+  disk_gb: 1.5
+  network_telemetry: Sends anonymous usage telemetry; disable with DISABLE_TELEMETRY=true.
+  security_notes: Anonymous access is enabled in the sample compose (AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=true); switch
+    to API-key auth. Ports 8080/50051.
+  wall_e: false
+  source: https://github.com/weaviate/weaviate
+  verified: false
+- id: milvus
+  name: Milvus
+  what: Distributed vector database (standalone mode runs with etcd and MinIO).
+  category: vector-db
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. Zilliz Cloud is separate.
+  install:
+    method: docker
+    spec: milvusdb/milvus:v3.0.7
+    sha256: null
+    user: root
+    notes: For small groups prefer Milvus Lite (embedded, `uv pip install pymilvus[milvus-lite]`) or pgvector/Qdrant.
+  check: docker image inspect milvusdb/milvus:v3.0.7 >/dev/null 2>&1
+  version: 'v3.0.7 (2.6 line: v2.6.27; pymilvus 3.0.4) (checked 2026-12-06, Docker Hub tags)'
+  gpu: optional
+  disk_gb: 4
+  network_telemetry: None known.
+  security_notes: Standalone compose publishes 19530/9091 and MinIO with default minioadmin credentials; auth is off by default
+    (common.security.authorizationEnabled). Heavy for small VPS.
+  wall_e: false
+  source: https://github.com/milvus-io/milvus
+  verified: false
+- id: lancedb
+  name: LanceDB
+  what: Embedded, serverless vector database on the Lance columnar format; files live on disk or object storage.
+  category: vector-db
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: uv-pip
+    spec: lancedb==0.42.1
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import lancedb'''
+  version: 0.42.1 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.3
+  network_telemetry: None known.
+  security_notes: No server, no port.
+  wall_e: false
+  source: https://github.com/lancedb/lancedb
+  verified: true
+- id: meilisearch
+  name: Meilisearch
+  what: Fast typo-tolerant full-text search engine with hybrid (vector) search.
+  category: vector-db
+  fields:
+  - ai
+  - general
+  licence: MIT AND BUSL-1.1
+  licence_flag: source-available
+  licence_notes: 'SPDX in LICENSE: MIT AND OpenLDAP AND BUSL-1.1. Core is MIT; Enterprise Edition parts are BUSL-1.1 (no production
+    use without a licence). The default build/image is the Community (MIT) one; confirm the image tag is not an -ee variant.'
+  install:
+    method: docker
+    spec: getmeili/meilisearch:v1.59.0
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect getmeili/meilisearch:v1.59.0 >/dev/null 2>&1
+  version: v1.59.0 (= latest digest) (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 0.5
+  network_telemetry: Sends anonymous analytics by default; disable with MEILI_NO_ANALYTICS=true (or --no-analytics).
+  security_notes: Port 7700. In development mode there is no key; set MEILI_ENV=production and MEILI_MASTER_KEY (16+ bytes).
+  wall_e: false
+  source: https://github.com/meilisearch/meilisearch
+  verified: true
+- id: opensearch
+  name: OpenSearch
+  what: Apache-licensed search and analytics engine (Elasticsearch fork) with k-NN vector search.
+  category: vector-db
+  fields:
+  - ai
+  - general
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (Linux Foundation project).
+  install:
+    method: docker
+    spec: opensearchproject/opensearch:3.10.1
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect opensearchproject/opensearch:3.10.1 >/dev/null 2>&1
+  version: 3.10.1 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 2
+  network_telemetry: None by default.
+  security_notes: Requires OPENSEARCH_INITIAL_ADMIN_PASSWORD; needs sysctl vm.max_map_count=262144 and ~4 GB RAM. Ports 9200/9600;
+    Dashboards is a separate image.
+  wall_e: false
+  source: https://github.com/opensearch-project/OpenSearch
+  verified: true
+- id: ollama
+  name: Ollama
+  what: Local model runner with a simple CLI, model library and OpenAI-compatible API on top of llama.cpp-derived engines.
+  category: local-inference
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. Models pulled from ollama.com keep their own licences (shown by `ollama show --license`). Ollama Cloud
+    models are a separate paid service.
+  install:
+    method: script
+    spec: https://ollama.com/install.sh (or image ollama/ollama:0.40.21; ollama/ollama:0.40.21-rocm for AMD)
+    sha256: null
+    user: root
+    notes: Prefer downloading the release tarball (ollama-linux-amd64.tar.zst) and checking its sha256 over piping install.sh
+      to sh; the script also installs a systemd unit and an `ollama` user. Models in /usr/share/ollama/.ollama/models (OLLAMA_MODELS).
+  check: ollama --version
+  version: 0.40.21 (= latest digest) (checked 2026-12-06, Docker Hub tags)
+  gpu: optional
+  disk_gb: 4
+  network_telemetry: Cloud models and web search are on by default; disable with OLLAMA_NO_CLOUD=1 (or disable_ollama_cloud
+    in ~/.ollama/server.json). Linux does not auto-update.
+  security_notes: 'Native install binds 127.0.0.1:11434 with NO authentication. The Docker image sets OLLAMA_HOST=0.0.0.0
+    inside the container, so `-p 11434:11434` exposes it on every interface: always publish as -p 127.0.0.1:11434:11434. Tens
+    of thousands of open Ollama servers are indexed on the internet. Never set OLLAMA_HOST=0.0.0.0 on a public VPS.'
+  wall_e: false
+  source: https://docs.ollama.com/linux
+  verified: true
+- id: llama-cpp
+  name: llama.cpp (llama-server)
+  what: Reference C/C++ GGUF inference engine with an OpenAI-compatible server; builds for CPU, CUDA, ROCm/HIP, Vulkan, SYCL
+    and Metal.
+  category: local-inference
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: docker
+    spec: ghcr.io/ggml-org/llama.cpp:server (CPU) | :server-cuda | :server-rocm | :server-vulkan | :server-intel
+    sha256: null
+    user: root
+    notes: 'Prebuilt Linux zips (CPU and Vulkan) are on GitHub releases; CUDA/ROCm builds come as Docker images or a source
+      build: `cmake -B build -DGGML_CUDA=ON` / `-DGGML_HIP=ON` / `-DGGML_VULKAN=ON`. Pin images by digest.'
+  check: docker image inspect ghcr.io/ggml-org/llama.cpp:server >/dev/null 2>&1 || command -v llama-server
+  version: 'not verified: GitHub API blocked from research sandbox; a stored copy of the releases page (Oct 2026) showed build
+    b11669'
+  gpu: optional
+  disk_gb: 2
+  network_telemetry: None. `-hf` downloads models from huggingface.co.
+  security_notes: llama-server binds 127.0.0.1:8080 by default; if you pass --host 0.0.0.0 also set --api-key. Built-in web
+    UI has no user accounts.
+  wall_e: false
+  source: https://github.com/ggml-org/llama.cpp
+  verified: false
+- id: vllm
+  name: vLLM
+  what: High-throughput GPU inference server (PagedAttention, continuous batching) with an OpenAI-compatible API.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: docker
+    spec: vllm/vllm-openai:v0.34.0
+    sha256: null
+    user: root
+    notes: 'Pip route: `uv pip install vllm==0.34.0` (CUDA wheels). ROCm uses separate images.'
+  check: docker image inspect vllm/vllm-openai:v0.34.0 >/dev/null 2>&1
+  version: v0.34.0 (PyPI vllm 0.34.0) (checked 2026-12-06, Docker Hub tags)
+  gpu: required
+  disk_gb: 20
+  network_telemetry: Reports anonymous usage stats by default; disable with VLLM_NO_USAGE_STATS=1 or DO_NOT_TRACK=1.
+  security_notes: '`vllm serve` listens on all interfaces (port 8000) unless --host 127.0.0.1; use --api-key. --trust-remote-code
+    runs Python from the model repo: only for trusted repos. Needs --ipc=host or large --shm-size in Docker.'
+  wall_e: false
+  source: https://github.com/vllm-project/vllm
+  verified: true
+- id: sglang
+  name: SGLang
+  what: Fast GPU serving engine (RadixAttention, structured outputs) with an OpenAI-compatible API.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: docker
+    spec: lmsysorg/sglang:v1.0.0
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect lmsysorg/sglang:v1.0.0 >/dev/null 2>&1
+  version: v1.0.0 (PyPI sglang 1.0.0) (checked 2026-12-06, Docker Hub tags)
+  gpu: required
+  disk_gb: 25
+  network_telemetry: None known.
+  security_notes: Server defaults to 127.0.0.1:30000; use --api-key if exposed. Same trust-remote-code caveat as vLLM.
+  wall_e: false
+  source: https://github.com/sgl-project/sglang
+  verified: true
+- id: tgi
+  name: Text Generation Inference (TGI)
+  what: Hugging Face's Rust/Python LLM server, now in maintenance mode.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: 'Apache-2.0. README: ''now in maintenance mode'' (minor fixes only); HF recommends vLLM, SGLang, llama.cpp
+    or MLX.'
+  install:
+    method: docker
+    spec: ghcr.io/huggingface/text-generation-inference:latest
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect ghcr.io/huggingface/text-generation-inference:latest >/dev/null 2>&1
+  version: maintenance mode (checked 2026-12-06, README); exact latest tag not verified
+  gpu: required
+  disk_gb: 15
+  network_telemetry: None known.
+  security_notes: Do not offer as a default; existing users should migrate to vLLM/SGLang.
+  wall_e: false
+  source: https://github.com/huggingface/text-generation-inference
+  verified: true
+- id: localai
+  name: LocalAI
+  what: Self-hosted OpenAI-compatible API that wraps many backends (llama.cpp, whisper, diffusers, TTS) behind one endpoint.
+  category: local-inference
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: docker
+    spec: 'localai/localai:v5.2.0 (GPU: localai/localai:v5.2.0-gpu-nvidia-cuda-12)'
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect localai/localai:v5.2.0 >/dev/null 2>&1
+  version: v5.2.0 (checked 2026-12-06, Docker Hub tags)
+  gpu: optional
+  disk_gb: 8
+  network_telemetry: None known; the model gallery downloads from GitHub/Hugging Face. P2P/federation features are off unless
+    enabled.
+  security_notes: Port 8080 with no auth by default; set API_KEY. Backends are downloaded at runtime as OCI images.
+  wall_e: false
+  source: https://github.com/mudler/LocalAI
+  verified: true
+- id: llamafile
+  name: llamafile
+  what: Mozilla.ai's single-file executables that bundle llama.cpp and a model for CPU/GPU inference.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (llamafile code); bundled llama.cpp is MIT; the embedded model keeps its own licence.
+  install:
+    method: binary
+    spec: https://github.com/mozilla-ai/llamafile/releases (llamafile-<version>)
+    sha256: null
+    user: workspace
+    notes: ''
+  check: command -v llamafile
+  version: not verified (GitHub API blocked from research sandbox)
+  gpu: optional
+  disk_gb: 0.1
+  network_telemetry: None.
+  security_notes: Server mode binds 127.0.0.1:8080; Linux may need binfmt_misc/APE loader registration.
+  wall_e: false
+  source: https://github.com/mozilla-ai/llamafile
+  verified: false
+- id: koboldcpp
+  name: KoboldCpp
+  what: Single-binary llama.cpp fork with a story/chat web UI and KoboldAI- and OpenAI-compatible APIs.
+  category: local-inference
+  fields:
+  - ai
+  licence: AGPL-3.0
+  licence_flag: copyleft-network
+  licence_notes: 'AGPL-3.0: if a group modifies it and lets others use it over the network, it must offer them the modified
+    source.'
+  install:
+    method: binary
+    spec: https://github.com/LostRuins/koboldcpp/releases (koboldcpp-linux-x64)
+    sha256: null
+    user: workspace
+    notes: ''
+  check: command -v koboldcpp
+  version: not verified (GitHub API blocked from research sandbox)
+  gpu: optional
+  disk_gb: 1
+  network_telemetry: None known.
+  security_notes: Port 5001; optional --password. Not needed if llama.cpp/Ollama are offered.
+  wall_e: false
+  source: https://github.com/LostRuins/koboldcpp
+  verified: false
+- id: tabbyapi
+  name: TabbyAPI + ExLlamaV3
+  what: OpenAI-compatible server for ExLlamaV2/V3 quantised (EXL2/EXL3) models on NVIDIA GPUs.
+  category: local-inference
+  fields:
+  - ai
+  licence: AGPL-3.0
+  licence_flag: copyleft-network
+  licence_notes: TabbyAPI is AGPL-3.0; ExLlamaV3 (PyPI exllamav3 1.7.0) is MIT.
+  install:
+    method: manual
+    spec: git clone https://github.com/theroyallab/tabbyAPI && ./start.sh
+    sha256: null
+    user: workspace
+    notes: ''
+  check: test -x ~/tabbyAPI/start.sh
+  version: exllamav3 1.7.0; TabbyAPI version not verified (checked 2026-12-06, PyPI)
+  gpu: required
+  disk_gb: 8
+  network_telemetry: None known.
+  security_notes: Generates an API key on first start (api_tokens.yml); binds 127.0.0.1:5000 by default.
+  wall_e: false
+  source: https://github.com/theroyallab/tabbyAPI
+  verified: false
+- id: tensorrt-llm
+  name: TensorRT-LLM
+  what: NVIDIA's optimised LLM inference library and server for NVIDIA GPUs.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0 AND LicenseRef-NVIDIA-Software-License
+  licence_flag: proprietary-free
+  licence_notes: Repo is Apache-2.0, but several kernel directories (prebuilt cubins) are under the NVIDIA Software License
+    Agreement + AI product terms; the PyPI wheel declares the NVIDIA SLA. NGC containers add NVIDIA terms.
+  install:
+    method: uv-pip
+    spec: tensorrt-llm==1.3.0
+    sha256: null
+    user: root
+    notes: ''
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import tensorrt_llm'''
+  version: 1.3.0 (checked 2026-12-06, PyPI)
+  gpu: required
+  disk_gb: 30
+  network_telemetry: None known.
+  security_notes: Large CUDA dependency set; prefer the NGC container nvcr.io/nvidia/tensorrt-llm/release.
+  wall_e: false
+  source: https://github.com/NVIDIA/TensorRT-LLM
+  verified: false
+- id: nvidia-nim
+  name: NVIDIA NIM
+  what: NVIDIA's prebuilt, optimised inference microservice containers for popular models.
+  category: local-inference
+  fields:
+  - ai
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: 'Free for NVIDIA Developer Program members for research, development and testing on up to 16 GPUs. Any production
+    use (serving real end users) needs NVIDIA AI Enterprise: from $4,500 per GPU per year or about $1 per GPU-hour in cloud
+    marketplaces; 90-day trial available. Needs an NGC API key per user.'
+  install:
+    method: manual
+    spec: nvcr.io/nim/<org>/<model>:<tag> (docker login nvcr.io with NGC API key)
+    sha256: null
+    user: root
+    notes: ''
+  check: docker images --format '{{.Repository}}' | grep -q '^nvcr.io/nim/'
+  version: n/a (terms checked 2026-12-06, docs.api.nvidia.com/nim/docs/product)
+  gpu: required
+  disk_gb: 30
+  network_telemetry: Containers contact NGC for model downloads and licence checks.
+  security_notes: 'Requires an NGC account: a human must create it (NEEDS_HUMAN). Not an Agora default.'
+  wall_e: false
+  source: https://docs.api.nvidia.com/nim/docs/product
+  verified: true
+- id: triton
+  name: NVIDIA Triton Inference Server
+  what: NVIDIA's multi-framework model server (TensorRT, ONNX, PyTorch, Python, vLLM backends).
+  category: local-inference
+  fields:
+  - ai
+  licence: BSD-3-Clause
+  licence_flag: none
+  licence_notes: Server source is BSD-3-Clause; NGC container images include CUDA/cuDNN under NVIDIA licence terms (free to
+    use).
+  install:
+    method: docker
+    spec: nvcr.io/nvidia/tritonserver:<YY.MM>-py3
+    sha256: null
+    user: root
+    notes: Overkill for most groups; listed for completeness.
+  check: docker images --format '{{.Repository}}' | grep -q tritonserver
+  version: tritonclient 2.75.0; server container tag not verified (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 15
+  network_telemetry: None known.
+  security_notes: Ports 8000/8001/8002 (HTTP/gRPC/metrics) without auth; Python backend runs arbitrary model code.
+  wall_e: false
+  source: https://github.com/triton-inference-server/server
+  verified: false
+- id: mlx-lm
+  name: MLX / mlx-lm
+  what: Apple's array framework and LLM runner for Apple Silicon (a CUDA backend exists for Linux).
+  category: local-inference
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: mlx-lm==0.32.2
+    sha256: null
+    user: workspace
+    notes: Only relevant for a group's own Mac joined over Tailscale; on Linux needs `mlx[cuda]` (not verified). Not for Vultr
+      VPS.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import mlx_lm'''
+  version: mlx 0.32.5, mlx-lm 0.32.2 (checked 2026-12-06, PyPI)
+  gpu: required
+  disk_gb: 1
+  network_telemetry: None.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/ml-explore/mlx-lm
+  verified: false
+- id: lm-studio-llmster
+  name: LM Studio llmster / lms (headless)
+  what: LM Studio's headless engine daemon (llmster) controlled by the `lms` CLI, serving an OpenAI-compatible API.
+  category: local-inference
+  fields:
+  - ai
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: LM Studio app/engine is closed source; free for home and work use since 2025-07-08 (app terms). The `lms`
+    CLI and lmstudio SDKs are MIT. Enterprise features are paid.
+  install:
+    method: script
+    spec: curl -fsSL https://lmstudio.ai/install.sh | bash
+    sha256: null
+    user: workspace
+    notes: ''
+  check: lms --help >/dev/null 2>&1
+  version: not verified (llmster docs fetched 2026-12-05)
+  gpu: optional
+  disk_gb: 2
+  network_telemetry: Not verified; the engine checks for updates and downloads runtimes/models from lmstudio.ai and Hugging
+    Face.
+  security_notes: Server on localhost:1234 by default; check the authentication settings before exposing.
+  wall_e: false
+  source: https://lmstudio.ai/docs/developer/core/headless_llmster
+  verified: false
+- id: jan
+  name: Jan
+  what: Open-source desktop app for running local models and calling remote APIs, with a local OpenAI-compatible server.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 (attribution requested in user-facing docs).
+  install:
+    method: manual
+    spec: Desktop AppImage/.deb from https://jan.ai
+    sha256: null
+    user: workspace
+    notes: ''
+  check: command -v jan
+  version: not verified
+  gpu: optional
+  disk_gb: 1
+  network_telemetry: Analytics are opt-in.
+  security_notes: Desktop app; not useful on a headless VPS.
+  wall_e: false
+  source: https://github.com/janhq/jan
+  verified: false
+- id: gpt4all
+  name: GPT4All
+  what: Nomic's desktop chat app for local models with local document chat.
+  category: local-inference
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: manual
+    spec: Desktop installer from https://www.nomic.ai/gpt4all
+    sha256: null
+    user: workspace
+    notes: ''
+  check: command -v chat
+  version: not verified (development appears slow)
+  gpu: optional
+  disk_gb: 1
+  network_telemetry: Opt-in 'datalake' sharing of chats and opt-in analytics; leave off.
+  security_notes: Desktop app; not for headless VPS.
+  wall_e: false
+  source: https://github.com/nomic-ai/gpt4all
+  verified: false
+- id: whisper-cpp
+  name: whisper.cpp
+  what: C/C++ port of OpenAI Whisper for fast local speech-to-text on CPU or GPU.
+  category: speech
+  fields:
+  - ai
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT. Whisper model weights are MIT.
+  install:
+    method: script
+    spec: git clone https://github.com/ggml-org/whisper.cpp && cmake -B build [-DGGML_CUDA=1] && cmake --build build -j --config
+      Release
+    sha256: null
+    user: workspace
+    notes: ''
+  check: test -x ~/whisper.cpp/build/bin/whisper-cli
+  version: not verified (GitHub API blocked from research sandbox)
+  gpu: optional
+  disk_gb: 1
+  network_telemetry: None; model download script fetches from huggingface.co.
+  security_notes: whisper-server binds 127.0.0.1:8080 by default.
+  wall_e: false
+  source: https://github.com/ggml-org/whisper.cpp
+  verified: false
+- id: faster-whisper
+  name: faster-whisper
+  what: Python Whisper speech-to-text reimplementation on CTranslate2, about 4x faster than the reference.
+  category: speech
+  fields:
+  - ai
+  - general
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: uv-pip
+    spec: faster-whisper==1.2.1
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import faster_whisper'''
+  version: 1.2.1 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 0.5
+  network_telemetry: None; models download from huggingface.co (HF_HUB_OFFLINE=1 after caching).
+  security_notes: GPU needs CUDA 12 + cuDNN 9 libraries.
+  wall_e: false
+  source: https://github.com/SYSTRAN/faster-whisper
+  verified: true
+- id: piper-tts
+  name: Piper TTS
+  what: Fast local neural text-to-speech that runs well on CPU.
+  category: speech
+  fields:
+  - ai
+  - general
+  licence: GPL-3.0-or-later
+  licence_flag: copyleft
+  licence_notes: 'Current Piper (OHF-Voice/piper1-gpl, PyPI piper-tts 1.9.0) is GPL-3.0-or-later; the old rhasspy/piper (MIT)
+    is archived. Each voice model has its own licence (some are non-commercial, e.g. trained on CC BY-NC data): check the
+    voice''s MODEL_CARD.'
+  install:
+    method: uv-pip
+    spec: piper-tts==1.9.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import piper'''
+  version: 1.9.0 (checked 2026-12-06, PyPI)
+  gpu: none
+  disk_gb: 0.2
+  network_telemetry: None; voices download from huggingface.co.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/OHF-Voice/piper1-gpl
+  verified: true
+- id: text-embeddings-inference
+  name: Text Embeddings Inference (TEI)
+  what: Hugging Face's Rust server for embedding and reranker models.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: docker
+    spec: 'ghcr.io/huggingface/text-embeddings-inference:cpu-<ver> (GPU: :<ver> / :89-<ver> etc.)'
+    sha256: null
+    user: root
+    notes: ''
+  check: docker images --format '{{.Repository}}' | grep -q text-embeddings-inference
+  version: not verified (ghcr not reachable from research sandbox)
+  gpu: optional
+  disk_gb: 3
+  network_telemetry: None known; downloads models from huggingface.co.
+  security_notes: Port 80 in container with no auth; set --api-key and bind to localhost.
+  wall_e: false
+  source: https://github.com/huggingface/text-embeddings-inference
+  verified: false
+- id: sentence-transformers
+  name: sentence-transformers
+  what: Python library for embedding, reranking and sparse-encoder models.
+  category: local-inference
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0. Each model has its own licence.
+  install:
+    method: uv-pip
+    spec: sentence-transformers==6.3.0
+    sha256: null
+    user: workspace
+    notes: Installed into the shared workspace venv $AGORA_AI_VENV (default ~/.venvs/ai) with `uv pip install --python $AGORA_AI_VENV/bin/python
+      <spec>`; pin the version in the lockfile.
+  check: '"${AGORA_AI_VENV:-$HOME/.venvs/ai}/bin/python" -c ''import sentence_transformers'''
+  version: 6.3.0 (checked 2026-12-06, PyPI)
+  gpu: optional
+  disk_gb: 3
+  network_telemetry: None; models download from huggingface.co.
+  security_notes: Pulls PyTorch (~2-3 GB with CUDA wheels; use the CPU index on CPU-only VPS). trust_remote_code=True runs
+    model-repo code.
+  wall_e: false
+  source: https://github.com/UKPLab/sentence-transformers
+  verified: true
+- id: open-webui
+  name: Open WebUI
+  what: Self-hosted ChatGPT-style web UI for Ollama and OpenAI-compatible APIs, with RAG, tools and multi-user accounts.
+  category: model-ui
+  fields:
+  - ai
+  licence: LicenseRef-Open-WebUI
+  licence_flag: source-available
+  licence_notes: 'Open WebUI License (since v0.6.6, April 2025) = BSD-3-Clause plus clause 4: you may NOT alter, remove, obscure
+    or replace any ''Open WebUI'' branding (name, logo, visual identifiers) in any deployment, unless (i) the deployment has
+    at most 50 end users (natural persons with direct access) in any rolling 30-day period, (ii) you have written permission,
+    or (iii) you hold an enterprise licence. Code from before the change keeps its old BSD-3 licence (LICENSE_HISTORY). Contributors
+    sign a CLA. Not OSI open source. Agora must ship it unmodified with branding intact and never rebrand it as an Agora feature.'
+  install:
+    method: docker
+    spec: ghcr.io/open-webui/open-webui:v0.13.5 (Docker Hub mirror openwebui/open-webui:0.13.5 verified)
+    sha256: null
+    user: root
+    notes: 'Alternative: `uv tool install open-webui==0.13.5` (Python 3.11). Pin tags; the :main tag moves.'
+  check: docker image inspect ghcr.io/open-webui/open-webui:v0.13.5 >/dev/null 2>&1 || docker image inspect openwebui/open-webui:0.13.5
+    >/dev/null 2>&1
+  version: 0.13.5 (checked 2026-12-06, PyPI open-webui and Docker Hub openwebui/open-webui)
+  gpu: optional
+  disk_gb: 5
+  network_telemetry: Set SCARF_NO_ANALYTICS=true, DO_NOT_TRACK=true and ANONYMIZED_TELEMETRY=false. It fetches embedding models
+    from Hugging Face on first start (pre-download or set offline mode).
+  security_notes: 'The FIRST account to sign up becomes admin: create it during install, then ENABLE_SIGNUP=false. Set WEBUI_SECRET_KEY.
+    Admin-installed Tools/Functions are arbitrary Python executed on the server. Container port 8080; publish on 127.0.0.1
+    or the tailnet only.'
+  wall_e: true
+  source: https://github.com/open-webui/open-webui
+  verified: true
+- id: librechat
+  name: LibreChat
+  what: Multi-provider chat UI with agents, MCP tools, file search and user management.
+  category: model-ui
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: docker
+    spec: librechat/librechat:v0.8.9 (+ mongo, meilisearch, rag_api with pgvector via the repo's docker-compose.yml)
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect librechat/librechat:v0.8.9 >/dev/null 2>&1
+  version: v0.8.9 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 4
+  network_telemetry: No telemetry known; Meilisearch in its compose should get MEILI_NO_ANALYTICS=true.
+  security_notes: 'Open registration by default: set ALLOW_REGISTRATION=false after creating accounts. Agents run MCP tools;
+    the hosted Code Interpreter API is a paid external service.'
+  wall_e: true
+  source: https://github.com/danny-avila/LibreChat
+  verified: true
+- id: anythingllm
+  name: AnythingLLM
+  what: All-in-one desktop/Docker app for chatting with documents, with agents and a built-in vector store.
+  category: model-ui
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: docker
+    spec: mintplexlabs/anythingllm:1.20.0
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect mintplexlabs/anythingllm:1.20.0 >/dev/null 2>&1
+  version: 1.20.0 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 3
+  network_telemetry: Sends anonymous telemetry (PostHog) by default; disable with DISABLE_TELEMETRY=true.
+  security_notes: Port 3001. Single-user mode has no password until you set one; enable multi-user mode with passwords. Agent
+    skills browse the web and call MCP servers.
+  wall_e: true
+  source: https://github.com/Mintplex-Labs/anything-llm
+  verified: false
+- id: lobehub
+  name: LobeHub (LobeChat)
+  what: Polished chat UI with plugins/MCP, agents marketplace and multi-provider support.
+  category: model-ui
+  fields:
+  - ai
+  licence: LicenseRef-LobeHub-Community
+  licence_flag: source-available
+  licence_notes: 'LobeHub Community License = Apache-2.0 plus: commercial use of the unmodified app is allowed, but developing
+    and distributing a derivative work needs a commercial licence. Agora must deploy it unmodified.'
+  install:
+    method: docker
+    spec: 'lobehub/lobehub:2.3.7 (v1 line: lobehub/lobe-chat-database:1.143.3)'
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect lobehub/lobehub:2.3.7 >/dev/null 2>&1
+  version: 2.3.7 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 2
+  network_telemetry: 'Next.js telemetry: set NEXT_TELEMETRY_DISABLED=1; app analytics are env-configured (not verified).'
+  security_notes: Server DB mode needs Postgres+pgvector, S3 and an auth provider (can use Agora Keycloak OIDC).
+  wall_e: true
+  source: https://github.com/lobehub/lobehub
+  verified: false
+- id: dify
+  name: Dify
+  what: Low-code platform for LLM apps, RAG pipelines, workflows and agents with a visual builder.
+  category: model-ui
+  fields:
+  - ai
+  licence: LicenseRef-Dify-Open-Source
+  licence_flag: source-available
+  licence_notes: '''Dify Open Source License'' = modified Apache-2.0: (a) you may NOT operate a multi-tenant environment (one
+    tenant = one Dify workspace) without written permission from LangGenius; (b) you may NOT remove or modify the logo/copyright
+    in the Dify console or apps (frontend = web/ dir or ''web'' image). LangGenius may change the licence. One group per instance
+    with one workspace looks permitted, but Agora mass-provisioning Dify for many groups should get legal review.'
+  install:
+    method: docker
+    spec: docker/docker-compose.yaml from github.com/langgenius/dify at tag 1.20.0 (langgenius/dify-api:1.20.0, langgenius/dify-web:1.20.0,
+      dify-sandbox, plugin-daemon, ssrf_proxy)
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect langgenius/dify-api:1.20.0 >/dev/null 2>&1
+  version: 1.20.0 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 10
+  network_telemetry: Not verified; check CHECK_UPDATE_URL and marketplace settings (MARKETPLACE_ENABLED) in .env.
+  security_notes: About 10 containers, 4+ GB RAM. Code nodes run in dify-sandbox; SSRF proxy included. Set strong SECRET_KEY
+    and init password (INIT_PASSWORD).
+  wall_e: true
+  source: https://github.com/langgenius/dify
+  verified: true
+- id: flowise
+  name: Flowise
+  what: Drag-and-drop builder for LLM flows and agents on LangChain.js.
+  category: model-ui
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0 except packages/server/src/enterprise (commercial licence).
+  install:
+    method: docker
+    spec: flowiseai/flowise:3.1.4
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect flowiseai/flowise:3.1.4 >/dev/null 2>&1
+  version: 3.1.4 (npm flowise 3.1.4) (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 2
+  network_telemetry: Sends anonymous telemetry; disable with DISABLE_FLOWISE_TELEMETRY=true.
+  security_notes: 'History of critical CVEs (auth bypass, RCE through custom function/MCP nodes): keep current, never expose
+    port 3000 publicly, enable app-level auth.'
+  wall_e: true
+  source: https://github.com/FlowiseAI/Flowise
+  verified: false
+- id: langflow
+  name: Langflow
+  what: Visual builder for agent and RAG flows in Python, exportable as APIs and MCP servers.
+  category: model-ui
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: MIT.
+  install:
+    method: docker
+    spec: langflowai/langflow:1.13.5
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect langflowai/langflow:1.13.5 >/dev/null 2>&1
+  version: 1.13.5 (checked 2026-12-06, Docker Hub tags)
+  gpu: none
+  disk_gb: 3
+  network_telemetry: Sends usage telemetry; disable with DO_NOT_TRACK=true.
+  security_notes: CVE-2025-3248 (unauthenticated RCE via /api/v1/validate/code, fixed in 1.3.0) was exploited in the wild.
+    Set LANGFLOW_AUTO_LOGIN=false and a superuser password; Python components run arbitrary code.
+  wall_e: true
+  source: https://github.com/langflow-ai/langflow
+  verified: true
+- id: n8n
+  name: n8n
+  what: Workflow automation tool with 400+ integrations and AI agent nodes.
+  category: model-ui
+  fields:
+  - ai
+  - general
+  licence: LicenseRef-Sustainable-Use-License-1.0
+  licence_flag: source-available
+  licence_notes: 'Sustainable Use License (fair-code, not open source): use/modify only for your own internal business purposes
+    or non-commercial/personal use; may distribute only free of charge for non-commercial purposes; no removing notices. *.ee.*
+    files need an n8n Enterprise licence. A group using it internally is fine; Agora must not sell n8n-as-a-service or charge
+    for hosting it as the product.'
+  install:
+    method: docker
+    spec: n8nio/n8n:3.4.4
+    sha256: null
+    user: root
+    notes: ''
+  check: docker image inspect n8nio/n8n:3.4.4 >/dev/null 2>&1
+  version: '3.4.4 (checked 2026-12-06, Docker Hub: latest/stable digest = 3.4.4; npm latest is the 2.50.7 ''release-v2'' line)'
+  gpu: none
+  disk_gb: 2
+  network_telemetry: 'Diagnostics on by default: set N8N_DIAGNOSTICS_ENABLED=false, N8N_VERSION_NOTIFICATIONS_ENABLED=false,
+    N8N_TEMPLATES_ENABLED=false.'
+  security_notes: 'Owner account is created at first visit: do it during install. Code nodes and AI agent tools execute arbitrary
+    JS/Python; several critical CVEs in 2025-2026, keep updated. Port 5678.'
+  wall_e: true
+  source: https://github.com/n8n-io/n8n
+  verified: false
+- id: comfyui
+  name: ComfyUI
+  what: Node-graph UI and backend for diffusion image/video/audio generation pipelines.
+  category: model-ui
+  fields:
+  - ai
+  licence: GPL-3.0
+  licence_flag: copyleft
+  licence_notes: GPL-3.0. Image models have their own terms (FLUX.1-dev non-commercial, SD 3.5 community licence).
+  install:
+    method: manual
+    spec: git clone https://github.com/comfyanonymous/ComfyUI && uv pip install -r requirements.txt (plus a CUDA/ROCm torch
+      wheel)
+    sha256: null
+    user: workspace
+    notes: ''
+  check: test -f ~/ComfyUI/main.py
+  version: not verified
+  gpu: required
+  disk_gb: 15
+  network_telemetry: Core has no telemetry known; ComfyUI-Manager and the desktop app may check registries.
+  security_notes: 'Binds 127.0.0.1:8188; --listen exposes it with NO auth. Custom nodes are arbitrary Python and malicious
+    nodes have been published: install only reviewed nodes.'
+  wall_e: false
+  source: https://github.com/comfyanonymous/ComfyUI
+  verified: false
+- id: nvidia-driver-ubuntu
+  name: NVIDIA driver (Ubuntu ubuntu-drivers, server branch)
+  what: Canonical-packaged, signed NVIDIA datacenter (ERD '-server') driver installed with ubuntu-drivers.
+  category: gpu
+  fields:
+  - ai
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: NVIDIA userspace is proprietary (free to use); the open kernel modules (-open variants) are dual MIT/GPL-2.0.
+    Required for Turing+ datacenter GPUs; Blackwell needs the open modules.
+  install:
+    method: apt
+    spec: ubuntu-drivers-common; then `ubuntu-drivers install --gpgpu` (pin e.g. `nvidia:<branch>-server-open`) + nvidia-utils-<branch>-server
+    sha256: null
+    user: root
+    notes: ''
+  check: nvidia-smi -L
+  version: branch chosen by `ubuntu-drivers list --gpgpu` (checked 2026-12-06, ubuntu.com server docs)
+  gpu: required
+  disk_gb: 1.5
+  network_telemetry: None (nvidia-persistenced, no phone-home).
+  security_notes: 'Prebuilt modules are signed by Canonical, so they work with Secure Boot; DKMS builds are not. Reboot required.
+    Vultr GPU images may ship drivers preinstalled: detect first.'
+  wall_e: false
+  source: https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/
+  verified: true
+- id: nvidia-driver-cuda-repo
+  name: NVIDIA driver (NVIDIA CUDA apt repo, open modules)
+  what: Newest NVIDIA driver from NVIDIA's own CUDA network repository using open kernel modules.
+  category: gpu
+  fields:
+  - ai
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: As above. From branch 590 the packages dropped branch numbers; select a branch with nvidia-driver-pinning-<branch>.
+  install:
+    method: apt-repo
+    spec: 'nvidia-open (headless compute-only: libnvidia-compute nvidia-dkms-open)'
+    repo:
+      key_url: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/3bf863cc.pub
+      fingerprint: EB693B3035CD5710E231E123A4B469963BF863CC
+      line: deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/
+        /
+    sha256: null
+    user: root
+    notes: NVIDIA's documented route is the cuda-keyring_1.1-1_all.deb package from the same directory, which installs the
+      same key.
+  check: nvidia-smi -L
+  version: latest branch not verified (checked 2026-12-06, docs.nvidia.com driver-installation-guide)
+  gpu: required
+  disk_gb: 1.5
+  network_telemetry: None.
+  security_notes: 'DKMS-built modules are unsigned: with Secure Boot on you must enrol a MOK. Do not mix with ubuntu-drivers
+    packages. The repo key''s self-signature uses SHA-1: Debian 13 rejects it since 2026-02-01; Ubuntu may follow.'
+  wall_e: false
+  source: https://docs.nvidia.com/datacenter/tesla/driver-installation-guide/ubuntu.html
+  verified: true
+- id: cuda-toolkit
+  name: CUDA Toolkit
+  what: NVIDIA compiler (nvcc), libraries and headers for building CUDA software.
+  category: gpu
+  fields:
+  - ai
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: 'NVIDIA CUDA EULA: free to use; redistribution of some runtime parts allowed.'
+  install:
+    method: apt-repo
+    spec: cuda-toolkit (or cuda-toolkit-<major>-<minor> to pin)
+    repo:
+      key_url: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/3bf863cc.pub
+      fingerprint: EB693B3035CD5710E231E123A4B469963BF863CC
+      line: deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/
+        /
+    sha256: null
+    user: root
+    notes: ''
+  check: /usr/local/cuda/bin/nvcc --version
+  version: not verified (CUDA 13.x expected)
+  gpu: required
+  disk_gb: 8
+  network_telemetry: None.
+  security_notes: Not needed to run Docker inference images (they bundle the CUDA runtime); only for building llama.cpp/whisper.cpp
+    with CUDA or custom kernels.
+  wall_e: false
+  source: https://docs.nvidia.com/cuda/cuda-installation-guide-linux/
+  verified: false
+- id: nvidia-container-toolkit
+  name: NVIDIA Container Toolkit
+  what: Lets Docker/containerd containers use NVIDIA GPUs (`docker run --gpus all`).
+  category: gpu
+  fields:
+  - ai
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: Apache-2.0.
+  install:
+    method: apt-repo
+    spec: nvidia-container-toolkit=1.20.2-1 nvidia-container-toolkit-base=1.20.2-1 libnvidia-container-tools=1.20.2-1 libnvidia-container1=1.20.2-1
+    repo:
+      key_url: https://nvidia.github.io/libnvidia-container/gpgkey
+      fingerprint: C95B321B61E88C1809C4F759DDCAE044F796ECB0
+      line: deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://nvidia.github.io/libnvidia-container/stable/deb/$(ARCH)
+        /
+    sha256: null
+    user: root
+    notes: 'Fingerprint: NVIDIA docs only show short ID f796ecb0, which matches; full fingerprint is from memory, so confirm
+      with `gpg --show-keys` before trusting. Official line comes from https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list
+      with signed-by injected.'
+  check: nvidia-ctk --version
+  version: 1.20.2-1 (checked 2026-12-06, docs.nvidia.com container-toolkit install guide)
+  gpu: required
+  disk_gb: 0.1
+  network_telemetry: None.
+  security_notes: Then run `nvidia-ctk runtime configure --runtime=docker && systemctl restart docker`. Containers with GPU
+    access can read GPU memory of other GPU jobs on the same device.
+  wall_e: false
+  source: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+  verified: false
+- id: amd-rocm
+  name: AMD ROCm Core SDK
+  what: AMD's GPU compute stack (HIP, libraries) for Instinct, Radeon RX 7000/9000 and Ryzen AI APUs.
+  category: gpu
+  fields:
+  - ai
+  licence: LicenseRef-ROCm-mixed
+  licence_flag: none
+  licence_notes: Mostly MIT/Apache/BSD components plus some AMD-licensed binaries; amdgpu kernel driver is GPL-2.0 (in-tree).
+  install:
+    method: apt-repo
+    spec: 'amdrocm10.2 (or GPU-specific amdrocm10.2-gfx942 etc.); driver: amdgpu-install_31.70.317000-1_all.deb then amdgpu-dkms'
+    repo:
+      key_url: https://stable.repo.amd.com/rocm/gpg/packages.gpg
+      fingerprint: null
+      line: deb [arch=amd64 signed-by=/etc/apt/keyrings/amdrocm.gpg] https://stable.repo.amd.com/rocm/core/packages/ubuntu2404/
+        stable main
+    sha256: null
+    user: root
+    notes: 'AMD publishes a deb822 .sources file (X-Repo-Id: amdrocm-stable); fingerprint not published on the page; record
+      it with `gpg --show-keys` on first fetch.'
+  check: test -e /dev/kfd && (rocminfo 2>/dev/null || /opt/rocm/bin/rocminfo) | grep -q gfx
+  version: ROCm Core SDK 10.2.0 (checked 2026-12-06, rocm.docs.amd.com; previous line 7.2.4 via repo.radeon.com amdgpu-install)
+  gpu: required
+  disk_gb: 25
+  network_telemetry: None known.
+  security_notes: Add users to render and video groups. Uninstall ROCm <= 7.2.4 before 10.x. Docker needs --device=/dev/kfd
+    --device=/dev/dri. Vultr AMD offers are 8-GPU MI300X/MI325X/MI355X nodes only.
+  wall_e: false
+  source: https://rocm.docs.amd.com/en/latest/install/rocm.html
+  verified: false
+- id: intel-gpu-compute
+  name: Intel GPU compute runtime (Level Zero / OpenCL)
+  what: Intel's compute drivers for Arc, Battlemage, Lunar/Panther Lake and Data Center GPUs.
+  category: gpu
+  fields:
+  - ai
+  licence: MIT
+  licence_flag: none
+  licence_notes: compute-runtime and level-zero are MIT.
+  install:
+    method: apt-repo
+    spec: libze-intel-gpu1 libze1 intel-metrics-discovery intel-opencl-icd clinfo intel-gsc (from ppa:kobuk-team/intel-graphics)
+    repo:
+      key_url: added by `add-apt-repository -y ppa:kobuk-team/intel-graphics` (Launchpad)
+      fingerprint: null
+      line: ppa:kobuk-team/intel-graphics
+    sha256: null
+    user: root
+    notes: ''
+  check: clinfo | grep -q 'Device Name'
+  version: PPA route (checked 2026-12-06, dgpu-docs.intel.com)
+  gpu: required
+  disk_gb: 0.5
+  network_telemetry: None.
+  security_notes: Users need the render group. Lunar Lake/Battlemage/Panther Lake need the HWE kernel on 24.04. Not offered
+    by Vultr; only relevant for a group's own server.
+  wall_e: false
+  source: https://dgpu-docs.intel.com/legacy/installation-guides/installing-packages-from-the-intel-ppa.html
+  verified: true
+- id: nvtop
+  name: nvtop
+  what: htop-like terminal monitor for NVIDIA, AMD and Intel GPU usage.
+  category: gpu
+  fields:
+  - ai
+  - general
+  licence: GPL-3.0
+  licence_flag: copyleft
+  licence_notes: GPL-3.0 (tool only, no impact on users' code).
+  install:
+    method: apt
+    spec: nvtop
+    sha256: null
+    user: root
+    notes: ''
+  check: command -v nvtop
+  version: Ubuntu 24.04 archive version (not checked)
+  gpu: optional
+  disk_gb: 0.01
+  network_telemetry: None.
+  security_notes: ''
+  wall_e: false
+  source: https://github.com/Syllo/nvtop
+  verified: false

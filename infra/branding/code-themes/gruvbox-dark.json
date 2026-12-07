@@ -1,0 +1,39 @@
+{
+  "id": "gruvbox-dark",
+  "name": "Gruvbox Dark",
+  "appearance": "dark",
+  "source": "Inspired by gruvbox (morhetz/gruvbox, MIT). Own file; red and grey lightened to pass 4.5:1",
+  "licence": "MIT (upstream palette)",
+  "colors": {
+    "bg": "#282828",
+    "fg": "#ebdbb2",
+    "keyword": "#fd6450",
+    "string": "#b8bb26",
+    "number": "#d3869b",
+    "comment": "#a89984",
+    "function": "#8ec07c",
+    "type": "#fabd2f",
+    "constant": "#d3869b",
+    "operator": "#fe8019",
+    "punctuation": "#d5c4a1",
+    "variable": "#83a598",
+    "builtin": "#fe8019",
+    "tag": "#83a598",
+    "attribute": "#fabd2f",
+    "regex": "#8ec07c",
+    "diffAdd": "#b8bb26",
+    "diffDel": "#fe7a68",
+    "lineNumber": "#a89984",
+    "selection": "#504945",
+    "border": "#3c3836",
+    "error": "#fd6450"
+  },
+  "styles": {
+    "comment": {
+      "italic": true
+    },
+    "keyword": {
+      "bold": false
+    }
+  }
+}

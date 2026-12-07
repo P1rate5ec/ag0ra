@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule: Agora backup Postgres dumps (encrypted, append-only repo)
+
+[Timer]
+OnCalendar=*-*-* 02:10:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

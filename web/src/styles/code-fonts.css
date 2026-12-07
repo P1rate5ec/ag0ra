@@ -1,0 +1,14 @@
+/* Optional code fonts a member can pick in Settings > Code (lib/codePrefs.ts). Self-hosted under public/fonts/, no CDN.
+   Both SIL OFL 1.1 (licence next to each font). From @fontsource/fira-code 5.3.0 and @fontsource/ibm-plex-mono 5.3.0,
+   latin subset. Browsers download a face only when a code block actually uses it. JetBrains Mono (the default) is
+   declared in app/globals.css. */
+@font-face { font-family: "Fira Code"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/fira-code/fira-code-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Code"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/fonts/fira-code/fira-code-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("/fonts/ibm-plex-mono/ibm-plex-mono-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/fonts/ibm-plex-mono/ibm-plex-mono-latin-700-normal.woff2") format("woff2"); }

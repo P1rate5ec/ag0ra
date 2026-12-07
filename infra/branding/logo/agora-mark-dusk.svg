@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 92" role="img" aria-label="Agora">
+  <g fill="none" stroke="#bb9af7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24.5 28 L45.5 85 L53 6"/>
+    <path d="M6 51.5 L32 53"/>
+  </g>
+  <g fill="#f479b8">
+    <circle cx="69" cy="34.5" r="5.2"/>
+    <circle cx="67" cy="54.5" r="5.2"/>
+  </g>
+</svg>

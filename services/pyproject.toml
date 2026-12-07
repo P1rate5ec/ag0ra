@@ -1,0 +1,28 @@
+[project]
+name = "agora-services"
+version = "0.1.0"
+description = "Agora services: modular monolith beside Zulip (chat) and Mastodon (feed)"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "sqlalchemy>=2", "pydantic-settings", "pyjwt[crypto]",
+  "httpx", "numpy", "cryptography", "redis", "anthropic", "pgvector", "psycopg[binary]", "python-multipart", "defusedxml",
+  "alembic", "pillow",
+]
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff", "embit>=0.8,<0.9", "lxml"]
+embeddings = ["fastembed"]
+bitcoin = ["embit>=0.8,<0.9"]  # real PSBT coordinator (escrow/psbt.py); bundles libsecp256k1
+training = ["torch", "transformers", "peft", "tokenizers", "accelerate"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+[tool.ruff]
+line-length = 110
+[tool.ruff.lint]
+ignore = ["B008"]
+[tool.setuptools.packages.find]
+include = ["agora*"]
+
+# Data files read at run time; without this a wheel/Docker install lacks them (found on first server bring-up).
+[tool.setuptools.package-data]
+agora = ["modules/*/data/*.json", "modules/*/*.txt"]

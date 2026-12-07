@@ -1,0 +1,194 @@
+/* Agora skin for the feed engine (Mastodon 4.7), theme "Agora Dusk". Stored in the engine's own "Custom CSS" admin
+   setting (Setting.custom_css), which the engine serves as /css/custom-<hash>.css after its theme on every page.
+   No engine code is changed. apply-feed.sh puts fonts/jetbrains-mono.css, tokens.css and the tokens pinned to the
+   member's explicit choice (scripts/pin-tokens.py) in front of this file, so the --agora-* variables resolve.
+   Plain text "Agora", no logo.
+
+   How the colours follow the member: Mastodon 4.7 builds every UI colour from semantic --color-* tokens set on
+   <html data-color-scheme="dark|light">. Its "auto" setting is resolved to dark or light by an inline script from
+   prefers-color-scheme, so html[data-color-scheme] always carries the scheme in effect. Below, each semantic token
+   is re-pointed at an --agora-* token, and the --agora-* tokens are pinned per scheme, so dark, light and auto
+   all get the matching Agora Dusk palette. Variable names read from the v4.7.3 image:
+   app/javascript/styles/mastodon/tokens/theme/_{base,dark,light}.scss, basics.scss, _shape.scss. */
+
+/* 1. Static ramps, re-tinted to Agora Dusk so any stray use of a raw ramp step stays on palette. */
+html {
+  --color-grey-50: #faf7fd;  --color-grey-100: #f2ecfa; --color-grey-200: #ddd2ee; --color-grey-300: #c4b6dc;
+  --color-grey-400: #a99cc6; --color-grey-500: #8c7fa6; --color-grey-600: #7d6d9c; --color-grey-700: #4f4366;
+  --color-grey-800: #3d3352; --color-grey-900: #282036; --color-grey-950: #15111e;
+  --color-indigo-50: #f5effe;  --color-indigo-100: #ebe0fd; --color-indigo-200: #d4bcff; --color-indigo-300: #bb9af7;
+  --color-indigo-400: #a57ff0; --color-indigo-500: #8d62e0; --color-indigo-600: #7a4fd4; --color-indigo-700: #6b3fc6;
+  --color-indigo-800: #55309f; --color-indigo-900: #3f2578; --color-indigo-950: #2a1a4f;
+}
+
+/* 2. Semantic tokens -> Agora tokens. (0,1,1) beats the engine's [data-color-scheme='dark'|'light'] (0,1,0). */
+html[data-color-scheme],
+html:not([data-color-scheme]) {
+  --font-body: var(--agora-font);
+  --font-heading: var(--agora-font);
+  --font-monospace: var(--agora-font-mono);
+  --radius-xs: var(--agora-radius-sm);
+  --radius-sm: var(--agora-radius-sm);
+  --radius-md: var(--agora-radius);
+  --radius-lg: var(--agora-radius-lg);
+  --radius-xl: var(--agora-radius-lg);
+  --avatar-border-radius: var(--agora-radius-sm);
+  --outline-focus-default: 2px solid var(--agora-focus);
+
+  /* text */
+  --color-text-primary: var(--agora-text);
+  --color-text-secondary: var(--agora-text-muted);
+  --color-text-tertiary: var(--agora-text-muted);
+  --color-text-inverted: var(--agora-bg);
+  --color-text-brand: var(--agora-accent);
+  --color-text-brand-soft: var(--agora-accent);
+  --color-text-on-brand-base: var(--agora-on-accent);
+  --color-text-brand-on-inverted: var(--agora-accent-strong);
+  --color-text-error: var(--agora-danger);
+  --color-text-on-error-base: var(--agora-on-accent);
+  --color-text-warning: var(--agora-warning);
+  --color-text-on-warning-base: var(--agora-on-accent);
+  --color-text-success: var(--agora-green);
+  --color-text-on-success-base: var(--agora-on-accent);
+  --color-text-disabled: var(--agora-border-strong);
+  --color-text-on-disabled: var(--agora-text-muted);
+  --color-text-favourite-highlight: var(--agora-pink);
+  --color-text-bookmark-highlight: var(--agora-orange);
+  --color-text-status-links: var(--agora-accent);   /* links, @mentions and #hashtags inside posts */
+
+  /* backgrounds: page = bg, columns/panels/cards = surface, raised = surface2 */
+  --color-bg-primary: var(--agora-bg);
+  --color-bg-secondary: var(--agora-bg-muted);
+  --color-bg-tertiary: var(--agora-bg-raised);
+  --color-bg-highlight: var(--agora-accent-soft);
+  --color-bg-overlay-highlight: var(--agora-accent-soft);
+  --color-bg-inverted: var(--agora-text);
+  --color-bg-disabled: var(--agora-border);
+  --color-bg-brand-base: var(--agora-accent);
+  --color-bg-brand-base-hover: var(--agora-accent-strong);
+  --color-bg-brand-soft: color-mix(in srgb, var(--agora-accent) 22%, var(--agora-bg-muted));
+  --color-bg-brand-softest: color-mix(in srgb, var(--agora-accent) 10%, var(--agora-bg-muted));
+  --color-bg-error-base: var(--agora-danger);
+  --color-bg-error-base-hover: color-mix(in srgb, var(--agora-danger) 85%, var(--agora-text));
+  --color-bg-error-soft: color-mix(in srgb, var(--agora-danger) 22%, var(--agora-bg-muted));
+  --color-bg-error-softest: color-mix(in srgb, var(--agora-danger) 10%, var(--agora-bg-muted));
+  --color-bg-warning-base: var(--agora-warning);
+  --color-bg-warning-soft: color-mix(in srgb, var(--agora-warning) 22%, var(--agora-bg-muted));
+  --color-bg-warning-softest: color-mix(in srgb, var(--agora-warning) 10%, var(--agora-bg-muted));
+  --color-bg-success-base: var(--agora-green);
+  --color-bg-success-soft: color-mix(in srgb, var(--agora-green) 22%, var(--agora-bg-muted));
+  --color-bg-success-softest: color-mix(in srgb, var(--agora-green) 10%, var(--agora-bg-muted));
+
+  /* borders */
+  --color-border-primary: var(--agora-border);
+  --color-border-strong: var(--agora-border-strong);
+  --color-border-brand: var(--agora-accent);
+  --color-border-brand-soft: color-mix(in srgb, var(--agora-accent) 45%, var(--agora-bg-muted));
+  --color-border-error: var(--agora-danger);
+  --color-border-success-soft: color-mix(in srgb, var(--agora-green) 45%, var(--agora-bg-muted));
+
+  /* quotes inside posts ("rich text") */
+  --rich-text-container-color: var(--agora-bg-raised);
+  --rich-text-text-color: var(--agora-text);
+  --rich-text-decorations-color: var(--agora-magenta);
+
+  background: var(--agora-bg);
+}
+
+/* 3. Pieces that set their own local variables or need a nudge. */
+body, input, textarea, select, button { font-family: var(--agora-font); }
+.icon-button { --focus-outline-color: var(--agora-focus); }
+:focus-visible { outline-color: var(--agora-focus); }
+
+/* Boost = green, favourite = pink (favourite comes from --color-text-favourite-highlight above). */
+.icon-button.active:has(.icon-retweet) {
+  --default-icon-color: var(--agora-green);
+  --hover-icon-color: var(--agora-green);
+  color: var(--agora-green);
+}
+.icon-button:not(.active):has(.icon-retweet):hover { --hover-icon-color: var(--agora-green); }
+.icon-button:not(.active).star-icon:hover { --hover-icon-color: var(--agora-pink); }
+.notification-group--reblog .notification-group__icon,
+.status__prepend .icon-retweet { color: var(--agora-green); }
+
+/* Mentions and hashtags. */
+.status__content a.mention, .reply-indicator__content a.mention, .hashtag-bar a { color: var(--agora-accent); }
+.status__content a.mention.hashtag { color: var(--agora-magenta); }
+
+/* Inputs: Agora surface, readable outline (borderStrong passes 3:1), focus ring. */
+.simple_form input:is([type='text'], [type='email'], [type='password'], [type='url'], [type='number'], [type='search']),
+.simple_form textarea, .simple_form select, .search__input, .compose-form__highlightable, .autosuggest-textarea__textarea {
+  background-color: var(--agora-bg-muted);
+  color: var(--agora-text);
+  border-color: var(--agora-border-strong);
+  border-radius: var(--agora-radius-sm);
+}
+.simple_form input:focus, .simple_form textarea:focus, .search__input:focus,
+.compose-form__highlightable:focus-within { border-color: var(--agora-focus); }
+
+/* Primary buttons (web UI .button and the server-rendered sign-in/authorize .btn). */
+.button:not(.button-secondary, .button--plain, .button--destructive, .button--dangerous), .simple_form .btn:not(.negative),
+.simple_form button:not(.negative, .button-secondary, .link-button) {
+  background-color: var(--agora-accent);
+  color: var(--agora-on-accent);
+  border-radius: var(--agora-radius-sm);
+}
+.button:not(.button-secondary, .button--plain, .button--destructive, .button--dangerous):hover,
+.simple_form .btn:not(.negative):hover { background-color: var(--agora-accent-strong); }
+.button.button-secondary { color: var(--agora-accent); border-color: var(--agora-accent); border-radius: var(--agora-radius-sm); }
+
+/* Sign-in, sign-up, authorize (server-rendered "admin" layout pages). */
+body.admin, .container-alt, .form-container { background: var(--agora-bg); color: var(--agora-text); }
+.simple_form .hint, .simple_form p.hint { color: var(--agora-text-muted); }
+.form-footer a, .simple_form a, .oauth-prompt a { color: var(--agora-accent); }
+.oauth-prompt h3, .simple_form strong { color: var(--agora-text); }
+
+/* 4. Wordmark: hide the engine's logo SVG everywhere, show the Agora mark (the Eridian "stars" glyph, a data: URI of
+      logo/agora-mark-dusk.svg) and the text "Agora" in its place. */
+:root { --agora-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 92'%3E%3Cg fill='none' stroke='%23bb9af7' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24.5 28 L45.5 85 L53 6'/%3E%3Cpath d='M6 51.5 L32 53'/%3E%3C/g%3E%3Cg fill='%23f479b8'%3E%3Ccircle cx='69' cy='34.5' r='5.2'/%3E%3Ccircle cx='67' cy='54.5' r='5.2'/%3E%3C/g%3E%3C/svg%3E"); }
+svg.logo, svg.logo--wordmark, svg.logo--icon, img.logo, img.logo--icon { display: none !important; }
+.logo-container a::before,
+.column-link--logo::before,
+.navigation-panel__logo a::before,
+.sidebar > a:has(img.logo)::before,
+.sidebar__toggle__logo a::before {
+  content: "";
+  display: inline-block;
+  width: 0.87em; height: 1em;       /* the mark is 80 x 92 */
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+  background: var(--agora-mark) center / contain no-repeat;
+}
+.logo-container a::after,
+.column-link--logo::after,
+.navigation-panel__logo a::after,
+.sidebar > a:has(img.logo)::after,
+.sidebar__toggle__logo a::after {
+  content: var(--agora-wordmark);
+  display: inline-block;   /* keeps the link underline off the wordmark */
+  font: 800 28px/1.2 var(--agora-font);
+  letter-spacing: -0.02em;
+  color: var(--agora-text);
+}
+.logo-container a, .sidebar > a:has(img.logo) { width: auto; text-decoration: none; }
+
+/* Settings/admin sidebar link "Back to Mastodon" (a locale string): text swapped for "Back to Agora". */
+.sidebar nav li#web > a { font-size: 0 !important; }
+.sidebar nav li#web > a > svg { font-size: 14px; width: 18px; height: 18px; }
+.sidebar nav li#web > a::after { content: "Back to " var(--agora-wordmark); font-size: 14px; }
+
+/* 5. Engine self-promotion, hidden: footer "Mastodon:" link group (about, apps, source code, version),
+      the "free, open-source software, trademark" line, the "powered by" byline. */
+[class*="link_footer__wrapper"] section:nth-of-type(2),
+.about__footer,
+.about__header > p:has(.about__mail),
+.server-banner__introduction,                 /* "... one of the many independent Mastodon servers ..." */
+.sign-in-banner > strong,                     /* "Mastodon is the best way to keep up ..." */
+.sign-in-banner > p { display: none !important; }
+
+/* 6. Default avatar: the engine's stock picture for accounts without one (/avatars/original/missing.png) is its
+      mascot. Hide it and show a neutral Agora tile in its place (same idea as the placeholder icons). */
+img[src*="/avatars/original/missing.png"], img[src*="/avatars/static/missing.png"] { opacity: 0 !important; }
+.account__avatar:has(img[src*="missing.png"]),
+.avatar:has(img[src*="missing.png"]),
+.account-card__title__avatar:has(img[src*="missing.png"]) { background: var(--agora-bg-raised) !important; }

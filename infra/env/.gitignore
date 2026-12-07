@@ -1,0 +1,2 @@
+# Real per-service env files hold secrets; only the *.example templates are committed.
+*.env

@@ -1,0 +1,127 @@
+# Vector AGENT, runs on each production host (app, data). Reads container logs, REDACTS on the host before anything
+# leaves it, derives metrics, and ships to the aggregator on the telemetry host over mutual TLS on the management network.
+# NOT validated: `vector validate` was not available where this was written. VRL below is untested; run
+# `vector validate --config-yaml agent.yaml` and `vector test` before use. No real hostnames or secrets in this file.
+#
+# Privacy rules (OPSEC P1-2, THREAT_MODEL section 5): no IP addresses, e-mail addresses, tokens or query strings
+# leave the host; message bodies are never logged by the app (core/http.py logs method, path, status, time only).
+data_dir: /var/lib/vector
+
+api:
+  enabled: false
+
+sources:
+  containers:
+    type: docker_logs
+    include_containers: [agora-api-1, agora-worker-1, agora-keycloak-1, agora-caddy-1, agora-engine-edge-1]
+    # Only stdout/stderr JSON-file driver logs; no Docker socket write access is needed (read-only socket proxy advised).
+  host_auth:
+    type: journald
+    include_units: [sshd, sudo, systemd-logind, agora-backup-postgres, agora-backup-volumes, agora-backup-check]
+
+transforms:
+  # 1. Structure: service name from the container, keep the original text in .message.
+  tag:
+    type: remap
+    inputs: [containers]
+    source: |
+      .service = replace(replace(string!(.container_name), "agora-", ""), r'-\d+$', "")
+      .message = string(.message) ?? ""
+      del(.container_id); del(.label); del(.source_type); del(.stream); del(.image)
+
+  # 2. Redaction. Order matters: tokens and JWTs before generic patterns; query strings before IP matching.
+  redact:
+    type: remap
+    inputs: [tag]
+    source: |
+      m = string!(.message)
+      m = replace(m, r'(?i)(authorization|cookie|set-cookie|x-agora-webhook-secret|x-api-key)[=:"\s]+[^\s",}]+', "$$1=[redacted]")
+      m = replace(m, r'(?i)bearer\s+[A-Za-z0-9._~+/=\-]+', "bearer [token]")
+      m = replace(m, r'eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]*', "[jwt]")
+      m = replace(m, r'\b(?:agt|agk|whsec|sk_live|sk_test|rk_live|rk_test|ghp|xoxb)_[A-Za-z0-9_\-]{8,}', "[token]")
+      m = replace(m, r'(/[^\s?"]*)\?[^\s"]*', "$$1?[query]")
+      m = replace(m, r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}', "[email]")
+      m = replace(m, r'\b(?:\d{1,3}\.){3}\d{1,3}\b', "[ip]")
+      m = replace(m, r'(?i)\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b', "[ip6]")
+      m = replace(m, r'(?i)(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f:]*', "[ip6]")
+      .message = m
+      # Caddy JSON access logs: drop client address and request headers outright (only works once Caddy logs JSON).
+      parsed, err = parse_json(m)
+      if err == null && is_object(parsed) && exists(parsed.request) {
+        .http = {"status": parsed.status, "method": parsed.request.method, "duration": parsed.duration}
+        .message = "access"
+      }
+
+  # 3. Metrics from today's log lines (no app /metrics endpoint exists yet).
+  api_access:
+    type: filter
+    inputs: [redact]
+    condition: 'starts_with(string!(.service), "api") && match(string!(.message), r"rid=\S+ [A-Z]+ \S+ \d{3} ")'
+  api_access_parsed:
+    type: remap
+    inputs: [api_access]
+    source: |
+      p = parse_regex!(.message, r'rid=\S+ (?P<method>[A-Z]+) (?P<path>\S+) (?P<status>\d{3}) (?P<ms>[\d.]+)ms')
+      .status = p.status
+      .ms = to_float!(p.ms)
+  metrics_http:
+    type: log_to_metric
+    inputs: [api_access_parsed]
+    metrics:
+      - {type: counter, field: status, name: agora_http_requests_total, increment_by_value: false,
+         tags: {service: "api", status: "{{ status }}"}}
+  tripwire_lines:
+    type: filter
+    inputs: [redact]
+    condition: 'contains(string!(.message), "tripwire hit ")'
+  payments_mismatch_lines:
+    type: filter
+    inputs: [redact]
+    condition: 'match(string!(.message), r"payments webhook (amount differs|currency mismatch)")'
+  metrics_tripwire:
+    type: log_to_metric
+    inputs: [tripwire_lines]
+    metrics:
+      - {type: counter, field: message, name: agora_log_tripwire_hit_total, increment_by_value: false}
+  metrics_payments:
+    type: log_to_metric
+    inputs: [payments_mismatch_lines]
+    metrics:
+      - {type: counter, field: message, name: agora_log_payments_webhook_mismatch_total, increment_by_value: false}
+
+  # 4. Security events: a small, high-value stream routed to the append-only store (aggregator.yaml).
+  security_events:
+    type: filter
+    inputs: [redact]
+    condition: |
+      contains(string!(.message), "tripwire") || contains(string!(.message), "dead-lettered") ||
+      contains(string!(.message), "agora.audit") || contains(string!(.message), "kill switch") ||
+      match(string!(.message), r"payments webhook (amount differs|currency mismatch)")
+  host_auth_redacted:
+    type: remap
+    inputs: [host_auth]
+    source: |
+      m = string(.message) ?? ""
+      m = replace(m, r'\b(?:\d{1,3}\.){3}\d{1,3}\b', "[ip]")
+      m = replace(m, r'(?i)(?:[0-9a-f]{1,4}:){2,7}[0-9a-f:]*', "[ip6]")
+      .message = m
+      .service = string(._SYSTEMD_UNIT) ?? "host"
+      . = {"timestamp": .timestamp, "message": .message, "service": .service, "host": .host}
+
+sinks:
+  to_aggregator_logs:
+    type: vector
+    inputs: [redact, host_auth_redacted]
+    address: "telemetry-1.mgmt.invalid:6000"
+    tls: {enabled: true, ca_file: /etc/vector/tls/ca.pem, crt_file: /etc/vector/tls/agent.pem, key_file: /etc/vector/tls/agent.key, verify_certificate: true}
+    buffer: {type: disk, max_size: 1073741824, when_full: block}
+  to_aggregator_security:
+    type: vector
+    inputs: [security_events]
+    address: "telemetry-1.mgmt.invalid:6001"
+    tls: {enabled: true, ca_file: /etc/vector/tls/ca.pem, crt_file: /etc/vector/tls/agent.pem, key_file: /etc/vector/tls/agent.key, verify_certificate: true}
+    buffer: {type: disk, max_size: 268435456, when_full: block}
+  local_metrics:
+    type: prometheus_exporter
+    inputs: [metrics_http, metrics_tripwire, metrics_payments]
+    address: "10.0.0.0:9598"   # placeholder: bind to the management-interface address only, never 0.0.0.0

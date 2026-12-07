@@ -1,0 +1,45 @@
+/* Agora design tokens: "Agora Dusk" (source of truth: tokens.json). Shared by the chat and feed stylesheets
+   (apply scripts prepend this file to each stylesheet). No logo yet: the product is plain text "Agora".
+   Dark is the default; light applies when the member's system asks for it. */
+:root {
+  --agora-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --agora-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --agora-bg: #15111e;
+  --agora-bg-muted: #1d1729;
+  --agora-bg-raised: #282036;
+  --agora-border: #3d3352;
+  --agora-border-strong: #7d6d9c;
+  --agora-text: #ebe4f7;
+  --agora-text-muted: #a99cc6;
+
+  --agora-accent: #bb9af7;         /* links, primary buttons (light purple) */
+  --agora-accent-strong: #d4bcff;  /* hover / pressed */
+  --agora-accent-soft: rgb(187 154 247 / 16%); /* selected rows, subtle fills */
+  --agora-on-accent: #1a1326;
+
+  --agora-pink: #f479b8;
+  --agora-magenta: #d870e8;
+  --agora-orange: #ff9e64;
+  --agora-green: #9ece6a;          /* highlights, success, focus ring */
+  --agora-danger: #ff7a93;
+  --agora-warning: #e0af68;
+  --agora-focus: #9ece6a;
+
+  --agora-radius-sm: 6px;
+  --agora-radius: 10px;
+  --agora-radius-lg: 14px;
+  --agora-wordmark: "Agora";       /* used as content: var(--agora-wordmark) until a logo exists */
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --agora-bg: #faf7fd; --agora-bg-muted: #ffffff; --agora-bg-raised: #f2ecfa;
+    --agora-border: #ddd2ee; --agora-border-strong: #8c7fa6;
+    --agora-text: #1f1730; --agora-text-muted: #5f5475;
+    --agora-accent: #6b3fc6; --agora-accent-strong: #55309f; --agora-accent-soft: rgb(107 63 198 / 12%); --agora-on-accent: #ffffff;
+    --agora-pink: #b02a73; --agora-magenta: #9b2aa8; --agora-orange: #a84a0c; --agora-green: #3b7a1e;
+    --agora-danger: #b3261e; --agora-warning: #8a5a00; --agora-focus: #6b3fc6;
+    color-scheme: light;
+  }
+}

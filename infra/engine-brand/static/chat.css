@@ -1,0 +1,38 @@
+/* Agora engine-brand rules for the chat engine (Zulip), linked by the edge proxy after the engine's own styles.
+ * Only hides engine-branded chrome; colours/fonts live in infra/branding/agora-chat.css (theme lane). */
+
+/* Menu entries that lead to the engine's own website, apps or "About" box ("Download apps", "Support Zulip",
+   "About Zulip", the "Zulip Server x.y" version line in the main menu). */
+.popover-menu-list-item:has(a[href*="zulip.com"]),
+.popover-menu-list-item:has(a[href*="zulipchat.com"]),
+.popover-menu-list-item:has(a[href*="github.com/zulip"]),
+.popover-menu-list-item:has(a[href="#about-zulip"]),
+.popover-menu-list-item:has(a[href^="/integrations"]),
+.popover-menu-list-item:has(a[href^="/api/"]),
+#gear_menu_about_zulip,
+.org-info.org-version,
+#about-zulip,
+/* the engine's logo drawn at the top/bottom of a conversation and while the app loads */
+.top-messages-logo,
+.bottom-messages-logo,
+.messages-logo-svg,
+.zulip-loading-logo,
+.nav-zulip-logo,
+#about-zulip-modal-container,
+.alert-zulip-logo,
+/* the onboarding "navigation tour" video and links to the engine's docs/site in any app chrome */
+.navigation-tour-video-wrapper,
+a.help-center-link[href*="zulip.com"],
+.settings-section a[href*="zulip.com"],
+.settings-section a[href*="zulip.readthedocs.io"] {
+  display: none !important;
+}
+
+/* The organization logo is the plain-text "Agora" image (apply.sh uploads it through the engine's own logo setting);
+   if it was never uploaded the engine falls back to its own logo file: hide that and print the word instead. */
+.brand img[src*="zulip-org-logo"] { display: none !important; }
+.brand:has(img[src*="zulip-org-logo"])::after {
+  content: "Agora";
+  font: 600 20px/1 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: inherit;
+}

@@ -1,0 +1,16 @@
+# Files: Nextcloud (AGPL-3.0). Image tag UNVERIFIED: pin to a checked major before launch.
+nextcloud-db:
+  image: postgres:16-alpine
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/nextcloud.env
+  volumes: ["/srv/workspace/nextcloud-db:/var/lib/postgresql/data"]
+nextcloud:
+  image: nextcloud:30-apache
+  restart: unless-stopped
+  depends_on: [nextcloud-db]
+  env_file: /srv/workspace/secrets/nextcloud.env
+  environment:
+    POSTGRES_HOST: nextcloud-db
+    NEXTCLOUD_TRUSTED_DOMAINS: "@@{hostname}"
+    OVERWRITEPROTOCOL: https
+  volumes: ["/srv/workspace/nextcloud:/var/www/html"]

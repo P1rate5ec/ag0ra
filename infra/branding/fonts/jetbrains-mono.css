@@ -1,0 +1,13 @@
+/* JetBrains Mono (SIL OFL 1.1, see OFL.txt), latin subset, self-hosted: no external CDN.
+   Files from @fontsource/jetbrains-mono 5.3.0. Every Agora edge serves this folder at /agora-brand/fonts/ on the
+   engine's own origin (the feed engine's Content-Security-Policy only allows fonts from 'self'). */
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/agora-brand/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("/agora-brand/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/agora-brand/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url("/agora-brand/fonts/jetbrains-mono-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("/agora-brand/fonts/jetbrains-mono-latin-400-italic.woff2") format("woff2"); }

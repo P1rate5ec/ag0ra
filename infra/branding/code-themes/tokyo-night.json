@@ -1,0 +1,39 @@
+{
+  "id": "tokyo-night",
+  "name": "Tokyo Night",
+  "appearance": "dark",
+  "source": "Inspired by Tokyo Night (enkia/tokyo-night-vscode-theme, MIT). Own file; comment and line-number hues lightened to pass 4.5:1",
+  "licence": "MIT (upstream palette)",
+  "colors": {
+    "bg": "#1a1b26",
+    "fg": "#c0caf5",
+    "keyword": "#bb9af7",
+    "string": "#9ece6a",
+    "number": "#ff9e64",
+    "comment": "#8089b3",
+    "function": "#7aa2f7",
+    "type": "#2ac3de",
+    "constant": "#ff9e64",
+    "operator": "#89ddff",
+    "punctuation": "#a9b1d6",
+    "variable": "#c0caf5",
+    "builtin": "#e0af68",
+    "tag": "#f7768e",
+    "attribute": "#73daca",
+    "regex": "#b4f9f8",
+    "diffAdd": "#9ece6a",
+    "diffDel": "#f7768e",
+    "lineNumber": "#8089b3",
+    "selection": "#283457",
+    "border": "#292e42",
+    "error": "#f7768e"
+  },
+  "styles": {
+    "comment": {
+      "italic": true
+    },
+    "keyword": {
+      "bold": false
+    }
+  }
+}

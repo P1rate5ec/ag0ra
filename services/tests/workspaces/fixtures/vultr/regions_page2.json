@@ -1,0 +1,3 @@
+{"_fixture": "Hand-recorded from the Vultr API v2 reference shapes (docs.vultr.com/api, cross-checked with govultr field names); NOT captured from the live API. UNVERIFIED LIVE.",
+ "regions": [{"id": "yto", "city": "Toronto", "country": "CA", "continent": "North America", "options": []}],
+ "meta": {"total": 3, "links": {"next": "", "prev": "cHJldl9fYW1z"}}}

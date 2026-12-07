@@ -1,0 +1,56 @@
+# Headscale configuration for Agora. Checked on 2026-12-06 with `headscale configtest` on v0.29.7 (Docker Hub
+# headscale/headscale:0.29.7) with a dummy OIDC secret file: it loads. Still diff against that version's
+# config-example.yaml before launch; the harness copy (infra/live-local/ws/headscale.yaml) is what ran live.
+server_url: https://hs.example.org            # NEEDS HUMAN: the real public URL (domain + TLS), see docs/NEEDS_HUMAN.md
+listen_addr: 0.0.0.0:8080
+metrics_listen_addr: 127.0.0.1:9090
+grpc_listen_addr: 127.0.0.1:50443             # the Agora backend uses the REST API over HTTPS, not gRPC
+noise:
+  private_key_path: /var/lib/headscale/noise_private.key
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+derp:
+  # Headscale v0.29.7 refuses to start with an empty DERP map (verified), so with no third-party map the embedded
+  # relay must be on. It needs a public IP, UDP 3478 and HTTPS on server_url. Relays only see encrypted packets.
+  server:
+    enabled: true
+    region_id: 999
+    region_code: agora
+    region_name: Agora embedded relay
+    stun_listen_addr: 0.0.0.0:3478
+    private_key_path: /var/lib/headscale/derp_server_private.key
+    automatically_add_embedded_derp_region: true
+  urls: []              # empty: do NOT use Tailscale Inc's public DERP map
+  paths: []
+  auto_update_enabled: false
+disable_check_updates: true
+node:
+  ephemeral:
+    inactivity_timeout: 30m   # (the old top-level ephemeral_node_inactivity_timeout key was removed)
+database:
+  type: sqlite
+  sqlite:
+    path: /var/lib/headscale/db.sqlite
+dns:
+  magic_dns: true
+  base_domain: mesh.example.org                 # NEEDS HUMAN: must differ from server_url's domain
+  override_local_dns: false
+  nameservers:
+    global: []                                  # members keep their own resolvers
+policy:
+  mode: database        # Agora pushes the generated policy through the API (PUT /api/v1/policy). Verified live on v0.29.7.
+# OIDC login for member devices (Keycloak). Agora's own flow uses single-use pre-auth keys; OIDC is the optional
+# second way so a member can log a device in with their Agora/Keycloak identity.
+oidc:
+  only_start_if_oidc_is_available: false
+  issuer: https://keycloak.example.org/realms/agora   # NEEDS HUMAN: realm URL
+  client_id: headscale
+  client_secret_path: /run/secrets/headscale_oidc_secret
+  scope: [openid, profile, email]
+  pkce:
+    enabled: true
+log:
+  level: info
+  format: text

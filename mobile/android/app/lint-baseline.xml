@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.12.0" type="baseline" client="gradle" dependencies="false" name="AGP (8.12.0)" variant="all" version="8.12.0">
+
+    <!-- TODO(patrol) These three lint errors come via Patrol. -->
+    <issue
+        id="InvalidPackage"
+        message="Invalid package reference in library; not included in Android: `java.net.http`. Referenced from `org.http4k.client.JavaHttpClient.invoke.2`.">
+        <location
+            file="$GRADLE_USER_HOME/caches/modules-2/files-2.1/org.http4k/http4k-core/5.47.0.0/8110ffa202bc762416f4828c9225043188ed4370/http4k-core-5.47.0.0.jar"/>
+    </issue>
+    <issue
+        id="InvalidPackage"
+        message="Invalid package reference in library; not included in Android: `javax.servlet.http`. Referenced from `org.http4k.servlet.Http4kServletAdapterKt`.">
+        <location
+            file="$GRADLE_USER_HOME/caches/modules-2/files-2.1/org.http4k/http4k-core/5.47.0.0/8110ffa202bc762416f4828c9225043188ed4370/http4k-core-5.47.0.0.jar"/>
+    </issue>
+    <issue
+        id="InvalidPackage"
+        message="Invalid package reference in library; not included in Android: `java.lang.management`. Referenced from `io.ktor.util.debug.IntellijIdeaDebugDetector`.">
+        <location
+            file="$GRADLE_USER_HOME/caches/modules-2/files-2.1/io.ktor/ktor-utils-jvm/3.2.2/3e428dc68493063ce992693c388513e101a282a2/ktor-utils-jvm-3.2.2.jar"/>
+    </issue>
+
+</issues>

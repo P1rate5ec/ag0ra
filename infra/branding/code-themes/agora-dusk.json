@@ -1,0 +1,39 @@
+{
+  "id": "agora-dusk",
+  "name": "Agora Dusk",
+  "appearance": "dark",
+  "source": "Agora Dusk tokens (../tokens.json dark) plus three code-only hues (blue, cyan, sky) in the Tokyo Night family",
+  "licence": "Agora's own palette",
+  "colors": {
+    "bg": "#15111e",
+    "fg": "#ebe4f7",
+    "keyword": "#bb9af7",
+    "string": "#9ece6a",
+    "number": "#ff9e64",
+    "comment": "#8b7fae",
+    "function": "#7aa2f7",
+    "type": "#7dcfff",
+    "constant": "#ff9e64",
+    "operator": "#89ddff",
+    "punctuation": "#a99cc6",
+    "variable": "#ebe4f7",
+    "builtin": "#d870e8",
+    "tag": "#ff7a93",
+    "attribute": "#e0af68",
+    "regex": "#f479b8",
+    "diffAdd": "#9ece6a",
+    "diffDel": "#ff7a93",
+    "lineNumber": "#8b7fae",
+    "selection": "#2f2547",
+    "border": "#3d3352",
+    "error": "#ff7a93"
+  },
+  "styles": {
+    "comment": {
+      "italic": true
+    },
+    "keyword": {
+      "bold": false
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{% trans %}Your Agora organization {{ realm_name }} has been deactivated{% endtrans %}

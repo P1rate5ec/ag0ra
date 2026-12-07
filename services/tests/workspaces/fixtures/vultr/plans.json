@@ -1,0 +1,7 @@
+{"_fixture": "Hand-recorded from the Vultr API v2 reference shapes (docs.vultr.com/api, cross-checked with govultr field names); NOT captured from the live API. UNVERIFIED LIVE.",
+ "plans": [
+  {"id": "vc2-1c-1gb", "vcpu_count": 1, "ram": 1024, "disk": 25, "disk_count": 1, "bandwidth": 1024, "monthly_cost": 5, "type": "vc2", "locations": ["ams", "fra", "yto"]},
+  {"id": "vc2-2c-4gb", "vcpu_count": 2, "ram": 4096, "disk": 80, "disk_count": 1, "bandwidth": 3072, "monthly_cost": 20.0, "type": "vc2", "locations": ["ams"]},
+  {"id": "vhf-1c-1gb", "vcpu_count": 1, "ram": 1024, "disk": 32, "disk_count": 1, "bandwidth": 1024, "monthly_cost": 6.67, "type": "vhf", "locations": []}
+ ],
+ "meta": {"total": 3, "links": {"next": "", "prev": ""}}}

@@ -1,0 +1,401 @@
+# Workspace install bundles: what a group picks in the Agora web app (or names on the command line).
+#
+# Open source first: every bundle except the "paid-*" ones installs only open tools by default. Tools with other
+# licences that appear in a bundle are skipped unless the group allows that tier (`--tiers`) or names the tool.
+# Tiers: open (OSI licence) | source-available | free (closed but free) | paid (needs your own subscription,
+# licence or API key) | restricted (non-commercial, academic-only or model terms).
+#
+# Fields per bundle: id, label, field, also_fields (other fields that see it), summary, tools (installed),
+# optional (offered, not installed unless named or --with-optional),
+# requires (gpu: nvidia|any, kvm: true), caveat (shown before install).
+
+recommended: [essentials, security-baseline, agents-open, ai-local, notebooks-plus]
+
+bundles:
+  # ---- everyone -------------------------------------------------------------------------------------------
+  - id: essentials
+    label: Essentials
+    field: general
+    summary: Everyday command-line tools plus the uv, pixi and Node.js toolchains every other bundle builds on.
+    tools: [base-cli, uv, pixi, nodejs-lts]
+    optional: [mise, rustup, juliaup]
+
+  - id: security-baseline
+    label: Security baseline
+    field: general
+    summary: Automatic security updates, an audit log of system changes, a hardening scan and software bills of materials.
+    tools: [unattended-upgrades, auditd, lynis, apparmor-profiles, syft, grype]
+    optional: [gvisor, trivy, clamav, fail2ban, restic, borgbackup]
+
+  - id: notebooks-plus
+    label: Notebooks and publishing basics
+    field: general
+    summary: marimo reactive notebooks, Pandoc and Hugo alongside the JupyterHub and code-server the workspace already runs.
+    tools: [marimo, pandoc, datasette, hugo]
+    optional: [quarto, typst, jupyter-book, mystmd, observable-framework, livebook]
+
+  # ---- AI agents --------------------------------------------------------------------------------------------
+  - id: agents-open
+    label: AI agents (open source)
+    field: ai
+    summary: Open coding and research agents that work with local models or any API key, plus sandboxing and MCP tools.
+    tools: [wall-e, opencode, aider, codex-cli, herdr, bubblewrap-socat, sandbox-runtime, mcp-research-pack,
+            mcp-server-filesystem, mcp-inspector]
+    optional: [goose, qwen-code, gemini-cli, cline-cli, kilo-cli, pi-coding-agent, mistral-vibe, crush, orca,
+               agent-of-empires, claude-squad, ccmanager, mini-swe-agent, openhands-agent-canvas, gvisor,
+               playwright-mcp, zotero-mcp, postgres-mcp, mcp-server-memory]
+    caveat: >-
+      Agents run shell commands as the member who starts them. On workspaces rented through Agora, wall-e is on by
+      default; group admins can switch it off (the change is logged). Keep agent web UIs on localhost or the mesh.
+
+  - id: agents-paid
+    label: AI agents (your own subscription)
+    field: ai
+    summary: Vendor agent CLIs that each member signs in to with their own plan. Nothing here is shared between members.
+    tools: [claude-code, copilot-cli, amp, grok-build, factory-droid, auggie]
+    optional: [kiro-cli, antigravity-cli, warp]
+    caveat: >-
+      Each member signs in with their own account; vendor terms forbid sharing one login or key with the group.
+      These tools send your code to the vendor's servers.
+
+  # ---- AI building blocks -----------------------------------------------------------------------------------
+  - id: ai-local
+    label: Local AI (CPU)
+    field: ai
+    summary: Ollama on localhost and a shared Python environment with LangChain, LangGraph, Pydantic AI, instructor and LanceDB.
+    tools: [ollama, langchain, langgraph, pydantic-ai, instructor, lancedb]
+    optional: [sentence-transformers, faster-whisper, qdrant, open-webui, litellm-proxy, chroma, pgvector]
+    caveat: >-
+      No model is downloaded automatically. Before you pull one, check its licence (`ollama show --license <model>`):
+      Llama needs "Built with Llama" and excludes some EU uses; FLUX.1 dev is non-commercial.
+
+  - id: ai-gpu
+    label: Local AI on a GPU
+    field: ai
+    summary: NVIDIA driver, container toolkit, vLLM serving and nvtop. Only offered when an NVIDIA GPU is present.
+    requires: {gpu: nvidia}
+    tools: [nvidia-driver-ubuntu, nvidia-container-toolkit, vllm, nvtop]
+    optional: [llama-cpp, sglang, text-embeddings-inference, cuda-toolkit, triton]
+    caveat: >-
+      GPU servers bill every hour they run, idle or not (an L40S on Vultr is about USD 1,220 a month as listed on
+      2026-12-06). Set a spend cap and auto-stop.
+
+  - id: ai-frameworks
+    label: Agent frameworks (extra)
+    field: ai
+    summary: The other major agent and LLM frameworks, installed into the same shared AI environment.
+    tools: [llama-index, crewai, dspy, haystack, smolagents, openai-agents, google-adk, microsoft-agent-framework,
+            strands-agents, deepagents, agno, outlines]
+    optional: [claude-agent-sdk, autogen-agentchat, ag2, langgraph-cli, mastra, vercel-ai-sdk]
+
+  - id: ai-ops
+    label: AI evaluation and tracing
+    field: ai
+    summary: MLflow tracking, Inspect AI evaluations, promptfoo and OpenTelemetry instrumentation for LLM apps.
+    tools: [mlflow, inspect-ai, promptfoo, openllmetry]
+    optional: [langfuse, arize-phoenix, wandb]
+
+  - id: ai-apps
+    label: AI apps with a web interface
+    field: ai
+    summary: Chat front-ends and visual flow builders for people who prefer not to code.
+    tools: [librechat, anythingllm, flowise, langflow]
+    optional: [open-webui, dify, n8n, lobehub, localai]
+    caveat: "Several of these run code from flows; keep them behind the workspace login. Open WebUI must keep its branding."
+
+  # ---- runtimes and infrastructure ---------------------------------------------------------------------------
+  - id: runtimes-vms
+    label: Containers, VMs and sandboxes
+    field: general
+    summary: Podman, Apptainer for HPC images, gVisor sandboxing, and KVM/Incus virtual machines where the server allows them.
+    tools: [podman, apptainer, gvisor]
+    optional: [kvm-libvirt, incus, docker-ce, docker-rootless, nerdctl, k3s, firecracker, kata-containers]
+    caveat: "Virtual machines need /dev/kvm. Most rented VPS plans do not have it; bare metal and your own servers usually do."
+
+  - id: collaboration
+    label: Group infrastructure
+    field: general
+    summary: Private Git with CI, S3-compatible storage, a password vault, uptime checks, file sync and backups.
+    tools: [forgejo, woodpecker-ci, garage-s3, vaultwarden, uptime-kuma, syncthing, restic]
+    optional: [gitea, borgbackup, headscale, tailscale, affine, appflowy, docmost, nextcloud-webdav]
+
+  - id: data-stats
+    label: Data and statistics
+    field: data
+    summary: DuckDB, Polars, R with fast binary packages, Stan/PyMC, dbt and a choice of dashboards.
+    tools: [polars, datasette, dbt-core, pspp, stan-pymc, metabase]
+    optional: [duckdb, r-cran-r2u, rstudio-server, superset, grafana, redash, label-studio, great-expectations, postgis, timescaledb, labplot, veusz]
+
+  - id: writing-publishing
+    label: Writing and publishing
+    field: writing
+    summary: TeX Live (sensible subset), Typst, Pandoc, Quarto, Jupyter Book and a citation translation server.
+    tools: [texlive-common, pandoc, jupyter-book, mystmd, zotero-translation-server]
+    optional: [typst, quarto, overleaf-ce, texlive-full, tinytex, ghost, jabref, graphviz, drawio, languagetool, vale, libretranslate, argos-translate, paper-qa, nextcloud-webdav]
+
+  - id: remote-desktop
+    label: Desktop apps in the browser
+    field: design
+    summary: Run desktop programs (Blender, QGIS, KiCad...) in a browser tab through the workspace login.
+    tools: [linuxserver-selkies-apps, jupyter-remote-desktop-proxy]
+    optional: [linuxserver-webtop, selkies, guacamole]
+    caveat: "These images have no login of their own and passwordless sudo inside. Never publish their ports; reach them only through the workspace login or the mesh."
+
+  # ---- fields -----------------------------------------------------------------------------------------------
+  - id: biology
+    label: Biology and bioinformatics
+    field: biology
+    summary: Nextflow/nf-core and Snakemake pipelines, samtools/BLAST/minimap2, QC tools, Biopython, Bioconductor, GATK.
+    tools: [nextflow, nf-core-tools, snakemake, bio-core-cli, bio-qc, python-bio, bioconductor, gatk4, pymol-open-source]
+    optional: [alphafold3, star, salmon, kallisto, bwa-mem2, bowtie2, bio-align-extras, igv, mafft, iqtree, ugene, qiime2, kraken2, r-ecology]
+
+  - id: bio-ai
+    label: Protein structure AI
+    field: biology
+    summary: Boltz-2 (MIT) and Chai-1 (Apache) structure prediction, ColabFold and ESM. Needs a GPU.
+    requires: {gpu: any}
+    tools: [boltz, chai-lab]
+    optional: [colabfold, esm, alphafold3]
+    caveat: "AlphaFold 3 weights and some ESM models are non-commercial and must be requested by each person. MSA-server options upload your sequences."
+
+  - id: chemistry
+    label: Chemistry and materials
+    field: chemistry
+    summary: RDKit, OpenMM, GROMACS, xtb/CREST, Psi4, ASE/pymatgen, Open Babel, CP2K and Quantum ESPRESSO.
+    tools: [rdkit, openmm, gromacs, xtb-crest, psi4, ase-pymatgen, openbabel, cp2k, quantum-espresso]
+    optional: [lammps, mace, chemprop, orca-qc, avogadro2, vmd, vesta, ovito, mdanalysis, mdtraj, phonopy, olex2, shelx, gsas-ii, nmrium, ketcher, pyscf, autodock-vina, nwchem, abinit, gpaw]
+    caveat: "ORCA (quantum chemistry) is free for academic use only, needs registration, and is unrelated to the Orca agent app."
+
+  - id: physics
+    label: Physics
+    field: physics
+    summary: ROOT, Geant4, the Scikit-HEP stack, Qiskit/Cirq/PennyLane, FEniCSx and ParaView.
+    tools: [root-cern, hep-python, geant4, quantum-computing, fenicsx, paraview]
+    optional: [meep, pyvisa, qcodes, pythia8, madgraph5]
+
+  - id: astronomy
+    label: Astronomy
+    field: astronomy
+    summary: Astropy and friends, CASA for radio data, SAOImage DS9, Source Extractor and TOPCAT.
+    tools: [astropy-stack, casa, ds9, source-extractor, topcat]
+    optional: [photutils, specutils, emcee, dynesty, corner, camb, classy, cobaya, getdist, rebound, yt, pynbody, heasoft, ciao, carta, aladin, ads-client]
+
+  - id: earth-climate
+    label: Earth, climate and GIS
+    field: earth-climate
+    summary: GDAL, the Pangeo stack (xarray, dask, zarr), CDO/NCO, PostGIS, QGIS Server and GeoServer.
+    tools: [gdal, pangeo-core, cdo-nco, postgis, qgis-server, geoserver]
+    optional: [qgis-desktop, earthengine-api, earth2studio, aurora, gmt, grass-gis, obspy, esa-snap, geo-python, r-spatial, cdsapi, wrf]
+
+  - id: math-formal
+    label: "Math: proofs and formal methods"
+    field: math
+    summary: Lean 4 (Mathlib per project), LeanInteract, Rocq, Isabelle and SMT solvers, with optional AI provers.
+    tools: [lean4-elan, lean-interact, rocq, isabelle, smt-solvers]
+    optional: [lean-copilot, goedel-prover-v2, deepseek-prover-v2]
+
+  - id: math-computing
+    label: "Math: computer algebra and numerics"
+    field: math
+    summary: SageMath, Maxima/GAP/PARI, Macaulay2, GNU Octave and Julia.
+    tools: [sagemath, cas-classic, macaulay2, octave, julia]
+    optional: [sympy, scilab]
+
+  - id: math-optimization
+    label: "Math: optimisation"
+    field: math
+    summary: HiGHS, SCIP (Apache-2.0) and OR-Tools; bring your own Gurobi or MOSEK licence if you have one.
+    tools: [open-optimization]
+    optional: [gurobi, mosek, cplex, fico-xpress, pyomo, cvxpy, ipopt, clarabel, scs, cbc]
+
+  - id: stats-social
+    label: Statistics, psychology and social science
+    field: stats-social
+    summary: R with tidyverse/brms/lavaan, Stan/PyMC, text analysis, online experiments, qualitative coding and surveys.
+    tools: [r-cran-r2u, stan-pymc, nlp-text, jspsych-jatos, taguette, limesurvey, pandoc-quarto, whisper-transcription]
+    optional: [rstudio-server, psychopy, jasp, qualcoder, r-lavaan, semopy, r-econometrics, r-lme4, r-survey, otree, networkx, igraph, gephi, r-quanteda, r-stm, mallet]
+
+  - id: humanities
+    label: Humanities and digital humanities
+    field: humanities
+    summary: OCR (Tesseract, OCRmyPDF, Kraken), interview transcription, text analysis and TEI tooling.
+    tools: [tesseract, ocrmypdf, kraken-ocr, whisper-transcription, nlp-text, tei-tooling]
+    optional: [escriptorium, voyant-server, omeka-s, qgis-desktop, mirador, praat, elan, antconc, mallet]
+
+  - id: medicine
+    label: Medicine and medical imaging
+    field: medicine
+    summary: Orthanc DICOM server, OHIF viewer, medical imaging Python, MONAI and TotalSegmentator.
+    tools: [orthanc, ohif-viewer, medimg-python, monai]
+    optional: [totalsegmentator, 3d-slicer, itk-snap, fsl, freesurfer]
+    caveat: >-
+      Agora does not certify HIPAA, PHIPA, PIPEDA or GDPR compliance and signs no BAAs. Identifiable patient data
+      needs your own ethics approval, data agreements and de-identification. None of these tools is a cleared medical device.
+
+  - id: engineering
+    label: Engineering
+    field: engineering
+    summary: KiCad, ngspice, OpenFOAM, ParaView, FEM solvers, code_aster, OpenModelica and ROS 2 Jazzy.
+    tools: [ngspice, openfoam, paraview, fem-solvers, code-aster, openmodelica, ros2-jazzy, kicad, freecad]
+    optional: [physicsnemo, openseespy, pypsa, energyplus-openstudio, cantera, coolprop, su2, scilab, openscad, librecad]
+
+  - id: marketing
+    label: Marketing and growth
+    field: marketing
+    summary: Privacy-friendly analytics, email newsletters, marketing automation, CRM, A/B tests and social scheduling.
+    tools: [plausible-ce, umami, listmonk, mautic, activepieces, growthbook, twenty-crm, postiz]
+    optional: [matomo, metabase, ghost, mixpost, n8n, posthog-hobby, node-red]
+
+  - id: design
+    label: Design and media
+    field: design
+    summary: Penpot, Excalidraw, Inkscape, GIMP, Krita, Blender, darktable, Scribus, ffmpeg/ImageMagick, Kdenlive and Audacity.
+    tools: [penpot, excalidraw, inkscape, gimp, krita, blender, darktable, scribus, media-cli, kdenlive-audacity]
+    optional: [tldraw, drawio, graphviz, shotcut, natron, openscad]
+
+  - id: design-ai
+    label: Image generation
+    field: design
+    summary: ComfyUI and InvokeAI for local image generation. Needs a GPU.
+    requires: {gpu: any}
+    tools: [comfyui, invokeai]
+    optional: [flux-models]
+    caveat: "Check each model's licence. FLUX.1 dev is non-commercial; Stable Diffusion 3.5 needs a paid licence above USD 1M revenue."
+
+  # ---- field add-ons (2026-12 field audit): every tool here is optional, pick the ones you need ----------
+  - id: scientific-python
+    label: Scientific Python base
+    field: data
+    also_fields: [physics, chemistry, biology, astronomy, earth-climate, engineering, math, stats-social]
+    summary: NumPy, SciPy, pandas, Matplotlib and friends, plus SymPy, in one shared environment.
+    tools: []
+    optional: [python-scientific, sympy]
+
+  - id: build-hpc
+    label: Compilers, MPI and HPC libraries
+    field: engineering
+    also_fields: [physics, chemistry, earth-climate, astronomy, math]
+    summary: gfortran, Open MPI, PETSc, FFTW, BLAS/LAPACK, a single-node Slurm and gnuplot for simulation codes.
+    tools: []
+    optional: [gfortran-toolchain, openmpi, petsc, fftw, hpc-math-libs, slurm-single-node, gnuplot]
+
+  - id: bioimage
+    label: Microscopy and bioimage analysis
+    field: biology
+    also_fields: [medicine]
+    summary: Fiji, napari, CellProfiler, QuPath, ilastik, Cellpose/StarDist segmentation and OMERO.
+    tools: []
+    optional: [fiji, napari, cellprofiler, qupath, ilastik, cellpose, stardist, bioimage-python, omero]
+
+  - id: neuroimaging
+    label: Neuroimaging
+    field: medicine
+    also_fields: [biology, stats-social]
+    summary: fMRIPrep, MRIQC, MNE, AFNI, ANTs and MRtrix3, with Apptainer to run BIDS apps.
+    tools: []
+    optional: [fmriprep, mriqc, mne, afni, ants, mrtrix3, medimg-python, apptainer]
+    caveat: "fMRIPrep and MRIQC can report usage to their developers; agora-install switches that off by default."
+
+  - id: clinical-research
+    label: Clinical research and biostatistics
+    field: medicine
+    also_fields: [stats-social]
+    summary: R clinical and survival packages, lifelines, OHDSI tools, Presidio text de-identification and DICOM anonymising.
+    tools: []
+    optional: [r-clinical-biostat, lifelines, ohdsi-hades, ohdsi-broadsea, presidio, dicom-anonymiser]
+    caveat: "Agora does not certify HIPAA, PHIPA, PIPEDA or GDPR compliance. De-identification tools reduce risk but do not make data anonymous; you still need ethics approval and data agreements."
+
+  - id: omics-ms
+    label: Proteomics and mass spectrometry
+    field: biology
+    also_fields: [chemistry]
+    summary: OpenMS (open), plus FragPipe, MaxQuant and DIA-NN, which each member registers for.
+    tools: []
+    optional: [openms, fragpipe, maxquant, dia-nn]
+    caveat: "FragPipe, MaxQuant and DIA-NN are free but closed, need each member to register, and some are academic-only."
+
+  - id: research-data
+    label: Research data management
+    field: data
+    also_fields: [biology, chemistry, physics, astronomy, earth-climate, medicine, stats-social, humanities, engineering, math]
+    summary: eLabFTW lab notebook, DataLad, rclone, repository deposit helpers and Globus Connect Personal.
+    tools: []
+    optional: [elabftw, datalad, rclone, deposit-helpers, globus-connect-personal]
+    caveat: "Globus Connect Personal and rclone remotes send data to outside services you configure. Nothing is set up until a member signs in."
+
+  - id: hdl-eda
+    label: Chip design (HDL and EDA)
+    field: engineering
+    also_fields: [physics]
+    summary: "OSS CAD Suite: Yosys, nextpnr, Verilator, Icarus Verilog and friends for FPGA and ASIC work."
+    tools: []
+    optional: [oss-cad-suite]
+
+  # ---- paid and bring-your-own -------------------------------------------------------------------------------
+  - id: paid-science-math
+    label: Paid science and math software (your licence)
+    field: math
+    also_fields: [physics, chemistry, biology, engineering, stats-social, medicine, astronomy, earth-climate]
+    summary: MATLAB, Mathematica, Maple, Stata, Gurobi and similar. Agora installs the client; you bring the licence.
+    tools: [matlab, wolfram-engine, gurobi, mosek]
+    optional: [simulink, mathematica, maple, cplex, fico-xpress, stata, sas-ondemand, comsol, ansys, abaqus, geneious-prime, snapgene, schrodinger-suite, gaussian, vasp, igor-pro, zemax, chemdraw, mestrenova]
+    caveat: "agora-install never accepts a licence for you. Use a network licence over the mesh or each member's own licence."
+
+  - id: paid-ai-apis
+    label: Paid AI APIs (your keys)
+    field: ai
+    summary: SDKs for Anthropic, OpenAI, Gemini, Mistral, Hugging Face and Weights & Biases. Each member uses their own key.
+    tools: [anthropic-api, openai-api, gemini-api, mistral-api, huggingface-pro]
+    optional: [openrouter, wandb-cloud, nvidia-nim, nvidia-ai-enterprise]
+    caveat: "Keep keys in your own ~/.config/agora/secrets.env (mode 600). Never put one key in a group-wide file."
+
+  - id: paid-design-marketing
+    label: Paid design and marketing services (your accounts)
+    field: marketing
+    summary: API clients and setup notes for Adobe, Figma, Canva, DaVinci Resolve, Google Analytics, HubSpot, Mailchimp and more.
+    tools: [google-analytics-4-api, hubspot-api, mailchimp-api, notion-api, deepl-api]
+    optional: [adobe-firefly-photoshop-api, adobe-creative-cloud, figma, canva, davinci-resolve, semrush-ahrefs-api, zapier]
+
+  - id: paid-writing-editors
+    label: Paid writing tools and editors (your accounts)
+    field: writing
+    summary: Overleaf Pro, JetBrains remote development, Windsurf and reference managers.
+    tools: [jetbrains-remote-dev, windsurf]
+    optional: [overleaf-pro, overleaf-server-pro, zotero-storage, grammarly, endnote, paperpile]
+
+# "If you pay for X, the open option is Y." open = catalogue ids; also = good open tools not yet in the catalogue.
+swaps:
+  - {paid: "MATLAB / Simulink", open: [octave, julia, openmodelica, scilab, python-scientific]}
+  - {paid: "Mathematica / Maple", open: [sagemath, cas-classic, julia, sympy]}
+  - {paid: "Stata / SPSS / SAS / JMP", open: [r-cran-r2u, pspp, jasp, stan-pymc]}
+  - {paid: "GraphPad Prism / Origin / Igor Pro", open: [jasp, r-cran-r2u, labplot, veusz]}
+  - {paid: "Gurobi / CPLEX / MOSEK", open: [open-optimization, clarabel, scs, cbc, pyomo, cvxpy]}
+  - {paid: "COMSOL / Ansys / Abaqus", open: [fenicsx, fem-solvers, code-aster, openfoam, su2]}
+  - {paid: "Schrödinger / Gaussian / VASP", open: [rdkit, openmm, gromacs, psi4, cp2k, quantum-espresso, xtb-crest, nwchem, abinit, gpaw, pyscf]}
+  - {paid: "Geneious / SnapGene", open: [ugene, python-bio, bio-core-cli, bioconductor]}
+  - {paid: "Tableau / Power BI", open: [superset, metabase, grafana, redash]}
+  - {paid: "JetBrains IDEs / Windsurf / Cursor (Grok Build)", open: [code-server, opencode, aider]}
+  - {paid: "Claude / ChatGPT / Copilot plans", open: [opencode, aider, goose, ollama, vllm]}
+  - {paid: "Anthropic / OpenAI / Gemini APIs", open: [ollama, vllm, llama-cpp, litellm-proxy]}
+  - {paid: "Weights & Biases", open: [mlflow, langfuse]}
+  - {paid: "Overleaf Pro", open: [overleaf-ce, typst, quarto, texlive-common]}
+  - {paid: "EndNote / Mendeley / Paperpile", open: [zotero-desktop, zotero-translation-server, jabref]}
+  - {paid: "Elicit / Consensus / scite", open: [paper-qa, arxiv-mcp-server, semantic-scholar-mcp, zotero-mcp]}
+  - {paid: "Grammarly / DeepL", open: [languagetool, vale, libretranslate, argos-translate, ollama]}
+  - {paid: "Adobe Photoshop / Illustrator / InDesign / Premiere", open: [gimp, krita, inkscape, scribus, kdenlive-audacity, darktable]}
+  - {paid: "Adobe Firefly / Midjourney", open: [comfyui, invokeai]}
+  - {paid: "Figma / Canva", open: [penpot, excalidraw, inkscape]}
+  - {paid: "DaVinci Resolve", open: [kdenlive-audacity, shotcut, natron, blender]}
+  - {paid: "Autodesk Maya / Fusion / AutoCAD", open: [blender, freecad, openscad, librecad, kicad]}
+  - {paid: "Google Analytics", open: [plausible-ce, matomo, umami, posthog-hobby]}
+  - {paid: "HubSpot / Mailchimp", open: [twenty-crm, mautic, listmonk]}
+  - {paid: "Zapier", open: [activepieces, n8n, node-red]}
+  - {paid: "Notion", open: [affine, appflowy, docmost]}
+  - {paid: "NVivo / ATLAS.ti", open: [taguette, qualcoder]}
+  - {paid: "Transkribus", open: [kraken-ocr, escriptorium, tesseract]}
+  - {paid: "ChemDraw / MestReNova", open: [ketcher, avogadro2, nmrium]}
+  - {paid: "Dropbox / Box sync", open: [nextcloud-webdav, rclone]}
+  - {paid: "LabArchives / Benchling notebook", open: [elabftw, datalad]}
+  - {paid: "Imaris / Amira / Arivis", open: [fiji, napari, qupath, cellprofiler]}
+  - {paid: "Proteome Discoverer / Spectronaut", open: [openms]}
+  - {paid: "Vivado / Quartus / Cadence", open: [oss-cad-suite]}

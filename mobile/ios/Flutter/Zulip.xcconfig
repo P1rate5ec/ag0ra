@@ -1,0 +1,14 @@
+// Configuration settings file format documentation can be found at:
+// https://help.apple.com/xcode/#/dev745c5c974
+
+// This should match the value in ios/Podfile.
+IPHONEOS_DEPLOYMENT_TARGET=15.0
+
+// AGORA: placeholder; the founder sets the Apple team and final bundle id (docs/NEEDS_HUMAN.md).
+// The one place the bundle id is defined; project.pbxproj refers to it.
+DEVELOPMENT_TEAM=
+AGORA_BUNDLE_ID=org.agora.app
+
+// This should match the `iosAppGroupIdentifier` variable in
+// lib/model/store.dart.
+ZULIP_APP_GROUP_IDENTIFIER=group.org.agora.app

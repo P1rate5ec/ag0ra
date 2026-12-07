@@ -1,0 +1,3440 @@
+# Agora workspace install bundles: per-field tool catalogue
+# Researched 2026-12-06. Versions from conda-forge/bioconda channeldata, PyPI, Docker Hub, npm and the Ubuntu noble archive unless noted.
+# Conventions: pixi entries go into a shared env /opt/agora/pixi/<bundle> whose bin/ is put on PATH (profile.d) and registered as a Jupyter kernel;
+# uv-pip entries go into /opt/agora/venvs/<bundle>; checks assume that env is on PATH.
+tools:
+  # ---------------------------------------------------------------- biology
+  - id: nextflow
+    name: Nextflow
+    what: Workflow engine that runs reproducible, containerised pipelines (the engine behind nf-core).
+    category: science
+    fields: [biology, data]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: Free for any use. Seqera Platform (the hosted UI) is a separate commercial product and is not needed.
+    install:
+      method: pixi
+      spec: "bioconda::nextflow (needs conda-forge::openjdk>=17 in the same env)"
+      sha256: null
+      user: root
+      notes: "Shared env /opt/agora/pixi/bio. Alternative official script (curl -s https://get.nextflow.io | bash) downloads at run time and is harder to audit."
+    check: "nextflow -version"
+    version: "26.10.7 (checked 2026-12-06, bioconda channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Downloads plugins and pipeline code from GitHub/registries on first run; set NXF_OFFLINE=true to forbid. No usage telemetry by default."
+    security_notes: "Pipelines pull container images and code from the internet; pin pipeline revisions (-r) and use docker or apptainer profiles."
+    wall_e: false
+    source: https://www.nextflow.io/
+    verified: true
+
+  - id: nf-core-tools
+    name: nf-core tools
+    what: Command-line helper to list, download, configure and launch the community nf-core pipelines.
+    category: science
+    fields: [biology]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use. Individual pipelines are MIT; tools inside them carry their own licences (GATK, etc).
+    install:
+      method: pixi
+      spec: "bioconda::nf-core"
+      sha256: null
+      user: root
+      notes: "Same env as nextflow. Container nfcore/tools:4.2.2 also exists."
+    check: "nf-core --version"
+    version: "4.2.2 (checked 2026-12-06, bioconda channeldata + PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Checks PyPI for a newer version on start; talks to nf-co.re and GitHub when listing pipelines."
+    security_notes: ""
+    wall_e: false
+    source: https://nf-co.re/tools
+    verified: true
+
+  - id: snakemake
+    name: Snakemake
+    what: Python-based workflow manager that builds pipelines from rules and runs them locally or on clusters.
+    category: science
+    fields: [biology, data]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "bioconda::snakemake"
+      sha256: null
+      user: root
+      notes: "Ubuntu noble apt has 7.32 (too old for current workflows); use bioconda."
+    check: "snakemake --version"
+    version: "9.27.2 (checked 2026-12-06, bioconda channeldata + PyPI)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None by default."
+    security_notes: "Snakefiles are Python code: review third-party workflows before running."
+    wall_e: false
+    source: https://snakemake.github.io/
+    verified: true
+
+  - id: bio-core-cli
+    name: Core sequence tools (samtools, bcftools, minimap2, BLAST+, bedtools, fastp, seqkit)
+    what: The everyday command-line kit for aligning, filtering and querying sequencing data.
+    category: science
+    fields: [biology]
+    licence: "MIT AND GPL-3.0-or-later"
+    licence_flag: copyleft
+    licence_notes: "Mixed: samtools/minimap2/bedtools/fastp/seqkit MIT, bcftools GPL-3.0-or-later, BLAST+ US public domain (NCBI). All free for commercial use; redistribution fine."
+    install:
+      method: pixi
+      spec: "bioconda::samtools bioconda::bcftools bioconda::minimap2 bioconda::blast bioconda::bedtools bioconda::fastp bioconda::seqkit"
+      sha256: null
+      user: root
+      notes: "Ubuntu apt versions lag (samtools 1.19 vs 1.25); use bioconda. BLAST databases are separate large downloads (update_blastdb.pl)."
+    check: "samtools --version && bcftools --version && minimap2 --version && blastn -version"
+    version: "samtools 1.25, bcftools 1.25, minimap2 2.31, blast 2.17.0 (checked 2026-12-06, bioconda channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None. BLAST remote mode (-remote) sends queries to NCBI; off unless used."
+    security_notes: ""
+    wall_e: false
+    source: https://bioconda.github.io/
+    verified: true
+
+  - id: bio-qc
+    name: FastQC + MultiQC
+    what: Quality-control reports for raw reads, aggregated into one HTML report per project.
+    category: science
+    fields: [biology]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: GPL; free for any use, including commercial.
+    install:
+      method: pixi
+      spec: "bioconda::fastqc bioconda::multiqc"
+      sha256: null
+      user: root
+      notes: ""
+    check: "fastqc --version && multiqc --version"
+    version: "fastqc 0.13.0, multiqc 1.35 (checked 2026-12-06, bioconda channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "MultiQC checks for a newer version online unless no_version_check: true is set in its config."
+    security_notes: ""
+    wall_e: false
+    source: https://multiqc.info/
+    verified: true
+
+  - id: gatk4
+    name: GATK 4
+    what: Broad Institute toolkit for variant discovery (germline and somatic) from sequencing data.
+    category: science
+    fields: [biology, medicine]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "GATK 4 is BSD-3-Clause (the old GATK 3 licence restrictions no longer apply). Some bundled resources (e.g. reference bundles, Funcotator data sources) have their own terms."
+    install:
+      method: pixi
+      spec: "bioconda::gatk4"
+      sha256: null
+      user: root
+      notes: "Needs Java 17 (pulled by the package). Official image broadinstitute/gatk is an alternative."
+    check: "gatk --version"
+    version: "4.6.2.0 (checked 2026-12-06, bioconda channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None by default."
+    security_notes: "Human genomic data is sensitive/regulated: see the medicine regulated-data caveat."
+    wall_e: false
+    source: https://gatk.broadinstitute.org/
+    verified: true
+
+  - id: python-bio
+    name: Biopython + scanpy + anndata
+    what: Python libraries for sequence/structure parsing (Biopython) and single-cell analysis (scanpy/anndata).
+    category: science
+    fields: [biology, data]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "Biopython is dual Biopython Licence / BSD-3-Clause; scanpy and anndata BSD-3-Clause. Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::biopython conda-forge::scanpy conda-forge::anndata conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: "Register the env as a JupyterHub kernel ('Python (bio)')."
+    check: "python3 -c 'import Bio, scanpy, anndata'"
+    version: "biopython 1.88, scanpy 1.13.0, anndata 0.14.0 (checked 2026-12-06, conda-forge channeldata + PyPI)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None. Biopython Entrez/NCBIWWW modules contact NCBI only when called."
+    security_notes: ""
+    wall_e: false
+    source: https://scanpy.readthedocs.io/
+    verified: true
+
+  - id: bioconductor
+    name: R + Bioconductor (DESeq2 etc.)
+    what: R and the Bioconductor package collection for genomics statistics (DESeq2, edgeR, limma, Seurat via CRAN).
+    category: science
+    fields: [biology, stats-social]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: "R is GPL; Bioconductor packages vary (Artistic-2.0, GPL, LGPL, MIT). Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::r-base bioconda::bioconductor-deseq2 conda-forge::r-seurat conda-forge::r-irkernel"
+      sha256: null
+      user: root
+      notes: "Bioconda carries most bioconductor-* packages; users can add others with BiocManager::install() into their own library."
+    check: "Rscript -e 'library(DESeq2)'"
+    version: "R 4.6.2, DESeq2 1.50.2, Seurat 5.5.1 (checked 2026-12-06, conda-forge/bioconda channeldata)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://bioconductor.org/
+    verified: true
+
+  - id: alphafold3
+    name: AlphaFold 3
+    what: DeepMind's structure predictor for proteins, nucleic acids, ligands and complexes.
+    category: science
+    fields: [biology, chemistry, ai]
+    licence: Apache-2.0
+    licence_flag: model-terms
+    licence_notes: "Code is Apache-2.0, but model parameters are only available on request from Google DeepMind (Google Form, granted at their discretion, each user applies personally) under the AlphaFold 3 Model Parameters Terms of Use: non-commercial use only, outputs have their own terms, no clinical use. Agora cannot request, preinstall or share the weights; each user must obtain them and place them in their own directory."
+    install:
+      method: manual
+      spec: "Docker build from https://github.com/google-deepmind/alphafold3 + user-supplied weights (af3.bin.zst) + genetic databases (fetch_databases.sh)"
+      sha256: null
+      user: workspace
+      notes: "Manual because the weights require a personal licence request; agora-install may build the image and prepare the database directory but must never fetch or accept the weight terms on a group's behalf."
+    check: "docker image inspect alphafold3 >/dev/null 2>&1 && test -f \"$HOME/af3_models/af3.bin.zst\""
+    version: "3.x (checked 2026-12-06, GitHub README; tag not verified)"
+    gpu: required
+    disk_gb: 700
+    gui: false
+    network_telemetry: "None at inference; database download from Google Cloud Storage."
+    security_notes: "Databases are ~0.6 TB uncompressed (approximate, verify); put them on a data volume. Not approved for clinical use."
+    wall_e: false
+    source: https://github.com/google-deepmind/alphafold3
+    verified: true
+
+  - id: boltz
+    name: Boltz-2
+    what: Open biomolecular structure and binding-affinity predictor (AlphaFold3-class).
+    category: science
+    fields: [biology, chemistry, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "Code and weights are MIT: academic and commercial use allowed; Agora may preinstall."
+    install:
+      method: uv-pip
+      spec: "boltz[cuda]==2.2.1"
+      sha256: null
+      user: root
+      notes: "Separate venv /opt/agora/venvs/boltz. Drop [cuda] on CPU-only servers (very slow). Weights download to ~/.boltz on first run."
+    check: "boltz --help >/dev/null"
+    version: "2.2.1 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 15
+    gui: false
+    network_telemetry: "--use_msa_server sends sequences to the public ColabFold MMseqs2 server (off-site). Off unless the flag is passed."
+    security_notes: "Warn users that the MSA server option uploads sequences; unsuitable for confidential targets."
+    wall_e: false
+    source: https://github.com/jwohlwend/boltz
+    verified: true
+
+  - id: chai-lab
+    name: Chai-1
+    what: Multi-modal structure predictor for proteins, ligands, nucleic acids and modifications.
+    category: science
+    fields: [biology, chemistry, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Code and weights Apache-2.0 per the README; academic and commercial use allowed. (Chai-2 is not open.)"
+    install:
+      method: uv-pip
+      spec: "chai_lab==0.6.1"
+      sha256: null
+      user: root
+      notes: "Separate venv. Needs a CUDA GPU with bfloat16 (A100/H100/L40S recommended; A10/A30 for small complexes)."
+    check: "chai-lab --help >/dev/null"
+    version: "0.6.1 (checked 2026-12-06, PyPI; last release 2025-03)"
+    gpu: required
+    disk_gb: 20
+    gui: false
+    network_telemetry: "--use-msa-server sends sequences to the ColabFold server; weights download on first run."
+    security_notes: "Same MSA-server privacy warning as Boltz."
+    wall_e: false
+    source: https://github.com/chaidiscovery/chai-lab
+    verified: true
+
+  - id: esm
+    name: ESM (EvolutionaryScale ESM C / ESM3)
+    what: Protein language models for embeddings, structure-aware design and variant scoring.
+    category: science
+    fields: [biology, ai]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "The esm Python package is MIT, but weights vary: ESM C 300M under the Cambrian Open License (requires 'Built with ESM' attribution, naming rules); ESM C 600M and ESM3-open under the Cambrian Non-Commercial License; larger models via paid API only. Hugging Face requires accepting terms (gated) per user. Older Meta ESM-2 (fair-esm) is MIT."
+    install:
+      method: uv-pip
+      spec: "esm==3.5.1"
+      sha256: null
+      user: root
+      notes: "Package only; each user accepts the model terms on Hugging Face with their own token. Script must not accept on their behalf."
+    check: "python3 -c 'import esm'"
+    version: "3.5.1 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 5
+    gui: false
+    network_telemetry: "Downloads weights from Hugging Face; Forge API calls send sequences to EvolutionaryScale."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/evolutionaryscale/esm
+    verified: true
+
+  - id: colabfold
+    name: ColabFold (local)
+    what: Fast AlphaFold2/MMseqs2 structure prediction you can run on your own GPU.
+    category: science
+    fields: [biology, ai]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "Code MIT; AlphaFold2 weights are CC BY 4.0 (commercial use allowed). Free to preinstall."
+    install:
+      method: pixi
+      spec: "bioconda::colabfold"
+      sha256: null
+      user: root
+      notes: "PyPI colabfold 1.6.3 is newer than bioconda 1.5.5; pip install 'colabfold[alphafold]' into a venv is the alternative. Local MSA databases are ~1 TB; default uses the public MSA server."
+    check: "colabfold_batch --help >/dev/null"
+    version: "bioconda 1.5.5 / PyPI 1.6.3 (checked 2026-12-06)"
+    gpu: optional
+    disk_gb: 10
+    gui: false
+    network_telemetry: "Default sends sequences to api.colabfold.com for MSAs (off-site) unless local databases are set up."
+    security_notes: "Same off-site MSA warning; confidential sequences need local databases."
+    wall_e: false
+    source: https://github.com/sokrypton/ColabFold
+    verified: true
+
+  - id: pymol-open-source
+    name: PyMOL (open-source)
+    what: Molecular visualisation for proteins and ligands, scriptable from Python.
+    category: science
+    fields: [biology, chemistry]
+    licence: LicenseRef-PyMOL
+    licence_flag: none
+    licence_notes: "Open-source PyMOL uses a permissive BSD-like licence; free for any use. Incentive PyMOL (Schrodinger) is a separate paid product."
+    install:
+      method: pixi
+      spec: "conda-forge::pymol-open-source"
+      sha256: null
+      user: root
+      notes: "Headless scripting (pymol -cq) works without a desktop; the GUI needs the remote desktop."
+    check: "pymol -cq -d 'quit'"
+    version: "3.1.0 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "fetch command downloads from RCSB PDB when used."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/schrodinger/pymol-open-source
+    verified: true
+
+  # ---------------------------------------------------------------- chemistry / materials
+  - id: rdkit
+    name: RDKit
+    what: Cheminformatics library for molecules, fingerprints, substructure search and descriptors.
+    category: science
+    fields: [chemistry, biology]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::rdkit"
+      sha256: null
+      user: root
+      notes: "Shared env /opt/agora/pixi/chem with Jupyter kernel."
+    check: "python3 -c 'import rdkit; print(rdkit.__version__)'"
+    version: "2026.09.3 (checked 2026-12-06, conda-forge channeldata + PyPI)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.rdkit.org/
+    verified: true
+
+  - id: openmm
+    name: OpenMM
+    what: GPU-accelerated molecular dynamics library driven from Python.
+    category: science
+    fields: [chemistry, biology]
+    licence: LGPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "Mixed MIT/LGPL; free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::openmm conda-forge::openff-toolkit conda-forge::mdanalysis"
+      sha256: null
+      user: root
+      notes: "conda-forge build picks the CUDA variant when a GPU driver is present."
+    check: "python3 -m openmm.testInstallation"
+    version: "8.6.1 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: optional
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openmm.org/
+    verified: true
+
+  - id: gromacs
+    name: GROMACS
+    what: High-performance molecular dynamics engine for biomolecules and soft matter.
+    category: science
+    fields: [chemistry, biology]
+    licence: LGPL-2.1-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::gromacs"
+      sha256: null
+      user: root
+      notes: "apt noble has 2023.3; conda-forge has current release. For best GPU performance build from source with CUDA (out of scope for the default bundle)."
+    check: "gmx --version"
+    version: "2026.3 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: optional
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.gromacs.org/
+    verified: true
+
+  - id: lammps
+    name: LAMMPS
+    what: Classical molecular dynamics code for materials, polymers and coarse-grained systems.
+    category: science
+    fields: [chemistry, physics, engineering]
+    licence: GPL-2.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use; modifications distributed must stay GPL.
+    install:
+      method: pixi
+      spec: "conda-forge::lammps"
+      sha256: null
+      user: root
+      notes: "Binary name is lmp (variants lmp_serial/lmp_mpi on some builds)."
+    check: "echo 'info' | lmp -h >/dev/null 2>&1 || lmp_serial -h >/dev/null"
+    version: "2025.07.22 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: optional
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.lammps.org/
+    verified: true
+
+  - id: psi4
+    name: Psi4
+    what: Open-source ab initio quantum chemistry package with a Python API.
+    category: science
+    fields: [chemistry]
+    licence: LGPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::psi4"
+      sha256: null
+      user: root
+      notes: "apt noble ships the obsolete 1.3.2; use conda-forge."
+    check: "psi4 --version"
+    version: "1.11 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://psicode.org/
+    verified: true
+
+  - id: xtb-crest
+    name: xtb + CREST
+    what: Fast semi-empirical tight-binding (GFN-xTB) energies and conformer searching.
+    category: science
+    fields: [chemistry]
+    licence: LGPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::xtb conda-forge::crest"
+      sha256: null
+      user: root
+      notes: "PyPI 'xtb' is a stale 2022 wrapper; use conda-forge."
+    check: "xtb --version && crest --version"
+    version: "xtb 6.8.0, crest 3.0.2 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/grimme-lab/xtb
+    verified: true
+
+  - id: ase-pymatgen
+    name: ASE + pymatgen
+    what: Python toolkits to build, run and analyse atomistic and materials simulations.
+    category: science
+    fields: [chemistry, physics]
+    licence: LGPL-2.1-or-later
+    licence_flag: copyleft
+    licence_notes: "ASE LGPL-2.1-or-later, pymatgen MIT; free for any use. Materials Project API needs a free personal API key."
+    install:
+      method: pixi
+      spec: "conda-forge::ase conda-forge::pymatgen"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python3 -c 'import ase, pymatgen.core'"
+    version: "ase 3.30.0, pymatgen 2026.10.24 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "pymatgen MPRester calls the Materials Project API only when used."
+    security_notes: ""
+    wall_e: false
+    source: https://wiki.fysik.dtu.dk/ase/
+    verified: true
+
+  - id: openbabel
+    name: Open Babel
+    what: Converts between 100+ chemical file formats and does basic cheminformatics.
+    category: science
+    fields: [chemistry]
+    licence: GPL-2.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::openbabel"
+      sha256: null
+      user: root
+      notes: "apt noble 3.1.1 also works."
+    check: "obabel -V"
+    version: "3.2.1 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openbabel.org/
+    verified: true
+
+  - id: cp2k
+    name: CP2K
+    what: DFT and mixed quantum/classical simulation package for solids, liquids and interfaces.
+    category: science
+    fields: [chemistry, physics]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::cp2k"
+      sha256: null
+      user: root
+      notes: "Binary names cp2k.psmp / cp2k.ssmp depending on build."
+    check: "cp2k.psmp --version || cp2k.ssmp --version"
+    version: "2026.2 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.cp2k.org/
+    verified: true
+
+  - id: quantum-espresso
+    name: Quantum ESPRESSO
+    what: Plane-wave DFT suite for electronic structure and materials modelling.
+    category: science
+    fields: [chemistry, physics]
+    licence: GPL-2.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use. Pseudopotential libraries have their own (mostly permissive) terms.
+    install:
+      method: pixi
+      spec: "conda-forge::qe"
+      sha256: null
+      user: root
+      notes: "apt noble ships 6.7 (old). conda-forge package name is 'qe'."
+    check: "command -v pw.x"
+    version: "7.6 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.quantum-espresso.org/
+    verified: true
+
+  - id: mace
+    name: MACE (machine-learned interatomic potentials)
+    what: Equivariant neural-network force fields, including foundation models usable through ASE.
+    category: science
+    fields: [chemistry, physics, ai]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "Code MIT. Foundation-model checkpoints vary: MACE-MP-0 family MIT; MACE-OFF models are under the Academic Software License (non-commercial). Check each checkpoint's licence before commercial use."
+    install:
+      method: uv-pip
+      spec: "mace-torch==0.3.17"
+      sha256: null
+      user: root
+      notes: "Not on conda-forge under this name; install into a venv with PyTorch (CUDA wheel if GPU)."
+    check: "python3 -c 'import mace'"
+    version: "0.3.17 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 6
+    gui: false
+    network_telemetry: "Downloads foundation-model checkpoints from GitHub on first use."
+    security_notes: "Checkpoints are PyTorch pickles: only load ones from trusted sources."
+    wall_e: false
+    source: https://github.com/ACEsuit/mace
+    verified: false
+
+  - id: chemprop
+    name: Chemprop
+    what: Message-passing neural networks for molecular property prediction.
+    category: science
+    fields: [chemistry, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: uv-pip
+      spec: "chemprop==2.3.1"
+      sha256: null
+      user: root
+      notes: "Install into the same venv as MACE/PyTorch to share the large torch install."
+    check: "chemprop --help >/dev/null"
+    version: "2.3.1 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 4
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/chemprop/chemprop
+    verified: true
+
+  - id: orca-qc
+    name: ORCA (quantum chemistry)
+    what: Widely used ab initio / DFT quantum chemistry program from MPI Kohlenforschung and FACCTs.
+    category: science
+    fields: [chemistry]
+    licence: proprietary
+    licence_flag: academic-only
+    licence_notes: "Free for academic and personal use after registering on the ORCA forum; commercial use needs a paid FACCTs licence. Redistribution is not permitted, so Agora cannot preinstall or mirror it: each user downloads it themselves. NAME CLASH: conda-forge 'orca' is Plotly's image exporter, Ubuntu apt 'orca' is the GNOME screen reader, and there is an unrelated agent tool called orca; never install by bare name."
+    install:
+      method: manual
+      spec: "User downloads orca_6_1_1_linux_x86-64_shared_openmpi*.tar.xz from https://orcaforum.kofo.mpg.de after registration; unpack to /opt/orca (or ~/orca)"
+      sha256: null
+      user: workspace
+      notes: "Manual because download requires personal registration and licence acceptance. agora-install may install the matching OpenMPI (apt openmpi-bin) and add /opt/orca to PATH once the user has placed the files."
+    check: "test -x /opt/orca/orca || test -x \"$HOME/orca/orca\""
+    version: "6.1.1 (checked 2026-12-06, ORCA manual foreword)"
+    gpu: none
+    disk_gb: 5
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Always call it by absolute path (/opt/orca/orca): ORCA requires the full path for parallel runs, and this avoids the name clash."
+    wall_e: false
+    source: https://www.faccts.de/orca/
+    verified: true
+
+  # ---------------------------------------------------------------- physics / astronomy
+  - id: root-cern
+    name: ROOT
+    what: CERN's data analysis framework for high-energy physics (histograms, fitting, TTrees, RDataFrame).
+    category: science
+    fields: [physics, data]
+    licence: LGPL-2.1-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::root"
+      sha256: null
+      user: root
+      notes: "Shared env /opt/agora/pixi/physics. Gives a C++ (ROOT) Jupyter kernel too."
+    check: "root-config --version"
+    version: "6.40.04 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://root.cern/
+    verified: true
+
+  - id: hep-python
+    name: Scikit-HEP Python stack (uproot, awkward, coffea, pyhf)
+    what: Read ROOT files and do columnar HEP analysis and statistical fits in plain Python.
+    category: science
+    fields: [physics, data]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "uproot/awkward/coffea BSD-3-Clause, pyhf Apache-2.0; free for any use."
+    install:
+      method: uv-pip
+      spec: "uproot==5.7.8 awkward==2.15.1 coffea==2026.11.0 pyhf==0.8.0"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python3 -c 'import uproot, awkward, coffea, pyhf'"
+    version: "uproot 5.7.8, awkward 2.15.1, coffea 2026.11.0, pyhf 0.8.0 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://scikit-hep.org/
+    verified: true
+
+  - id: geant4
+    name: Geant4
+    what: Toolkit for simulating the passage of particles through matter (detectors, medical physics, space).
+    category: science
+    fields: [physics, medicine]
+    licence: LicenseRef-Geant4
+    licence_flag: none
+    licence_notes: "Geant4 Software Licence is permissive (attribution, no endorsement); free for commercial use."
+    install:
+      method: pixi
+      spec: "conda-forge::geant4"
+      sha256: null
+      user: root
+      notes: "Physics data sets (several GB) come as separate geant4-data-* packages pulled by the main package; check disk."
+    check: "geant4-config --version"
+    version: "11.4.3 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 6
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://geant4.web.cern.ch/
+    verified: true
+
+  - id: astropy-stack
+    name: Astropy + SunPy + healpy + astroquery
+    what: Core astronomy Python libraries for units, coordinates, FITS, sky maps and archive queries.
+    category: science
+    fields: [astronomy, physics]
+    licence: "BSD-3-Clause AND GPL-2.0-only"
+    licence_flag: copyleft
+    licence_notes: "astropy BSD-3-Clause, sunpy BSD-2-Clause, healpy GPL-2.0-only (copyleft if redistributed in derived software). Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::astropy conda-forge::sunpy conda-forge::healpy conda-forge::astroquery conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python3 -c 'import astropy, sunpy, healpy, astroquery'"
+    version: "astropy 8.0.3, sunpy 8.0.1, healpy 1.20.1 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "astropy downloads IERS/leap-second tables from the internet when needed (can be disabled with astropy.utils.iers.conf.auto_download=False); astroquery contacts archives on request."
+    security_notes: ""
+    wall_e: false
+    source: https://www.astropy.org/
+    verified: true
+
+  - id: casa
+    name: CASA (modular casatools/casatasks)
+    what: NRAO's radio-astronomy data reduction package (ALMA/VLA calibration and imaging) as Python modules.
+    category: science
+    fields: [astronomy]
+    licence: LGPL-2.1-or-later
+    licence_flag: copyleft
+    licence_notes: "casatasks LGPL, casatools GPL-2.0 per PyPI metadata. Free for any use."
+    install:
+      method: uv-pip
+      spec: "casatools==6.7.6.14 casatasks==6.7.6.14"
+      sha256: null
+      user: root
+      notes: "Wheels exist only for specific Python versions (check PyPI before choosing the venv's Python). The monolithic CASA tarball with casaviewer/plotms GUIs is the alternative and needs the remote desktop."
+    check: "python3 -c 'import casatools, casatasks'"
+    version: "6.7.6.14 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "casadata/measures data are fetched from NRAO servers on first use (verify current behaviour)."
+    security_notes: ""
+    wall_e: false
+    source: https://casa.nrao.edu/
+    verified: false
+
+  - id: ds9
+    name: SAOImage DS9
+    what: Astronomical image viewer for FITS files with regions and catalogue overlays.
+    category: science
+    fields: [astronomy]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: apt
+      spec: "saods9"
+      sha256: null
+      user: root
+      notes: "conda-forge ds9 8.6 is newer. GUI: use through the remote desktop."
+    check: "command -v ds9"
+    version: "8.5 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.2
+    gui: true
+    network_telemetry: "Catalogue/image-server tools contact archives on request."
+    security_notes: ""
+    wall_e: false
+    source: https://sites.google.com/cfa.harvard.edu/saoimageds9
+    verified: true
+
+  - id: source-extractor
+    name: Source Extractor (SExtractor)
+    what: Detect and measure sources in astronomical images and write catalogues.
+    category: science
+    fields: [astronomy]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "GPL-3.0 (licence version not re-verified). Free for any use."
+    install:
+      method: apt
+      spec: "source-extractor"
+      sha256: null
+      user: root
+      notes: "Command-line only; Ubuntu installs the command as source-extractor (older docs say sex)."
+    check: "command -v source-extractor"
+    version: "2.28.0 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/astromatic/sextractor
+    verified: false
+
+  - id: topcat
+    name: TOPCAT
+    what: Explore, cross-match and plot large astronomical tables and catalogues; STILTS is its command-line twin.
+    category: science
+    fields: [astronomy]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "GPL (STIL libraries LGPL). Licence versions not re-verified. Free for any use."
+    install:
+      method: apt
+      spec: "topcat"
+      sha256: null
+      user: root
+      notes: "Java GUI (use the remote desktop); STILTS works headless."
+    check: "command -v topcat"
+    version: "4.9 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.4
+    gui: true
+    network_telemetry: "Queries Virtual Observatory services (TAP, cone search, SAMP hub) only when a member asks. Queries reveal the sky positions you look up to those archives."
+    security_notes: "SAMP hub listens on localhost only; do not expose it."
+    wall_e: false
+    source: https://www.star.bris.ac.uk/~mbt/topcat/
+    verified: false
+  - id: quantum-computing
+    name: Qiskit + Cirq + PennyLane + QuTiP
+    what: Quantum circuit SDKs, simulators and open-quantum-system dynamics in Python.
+    category: science
+    fields: [physics, ai]
+    licence: "Apache-2.0 AND BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Qiskit/Cirq/PennyLane Apache-2.0, QuTiP BSD-3-Clause. Running on real hardware (IBM, Google, AWS Braket) needs separate accounts and may cost money; the script never creates them."
+    install:
+      method: uv-pip
+      spec: "qiskit==2.6.3 cirq==1.7.0 pennylane==0.45.1 qutip==5.3.1"
+      sha256: null
+      user: root
+      notes: "Use PyPI (conda-forge pennylane is stale at 0.37)."
+    check: "python3 -c 'import qiskit, cirq, pennylane, qutip'"
+    version: "qiskit 2.6.3, cirq 1.7.0, pennylane 0.45.1, qutip 5.3.1 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None for local simulation; cloud backends send circuits to the provider."
+    security_notes: "Provider API tokens belong in the user's own home, never in shared env files."
+    wall_e: false
+    source: https://www.ibm.com/quantum/qiskit
+    verified: true
+
+  - id: fenicsx
+    name: FEniCSx (DOLFINx)
+    what: Finite-element framework for solving PDEs from Python with near-mathematical notation.
+    category: science
+    fields: [physics, engineering, math]
+    licence: LGPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::fenics-dolfinx conda-forge::mpich conda-forge::pyvista"
+      sha256: null
+      user: root
+      notes: "Official image dolfinx/dolfinx:stable is an alternative."
+    check: "python3 -c 'import dolfinx; print(dolfinx.__version__)'"
+    version: "0.11.0 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://fenicsproject.org/
+    verified: true
+
+  # ---------------------------------------------------------------- earth / climate / geo
+  - id: gdal
+    name: GDAL/OGR + PDAL
+    what: The standard libraries and CLI tools for reading, reprojecting and converting raster, vector and point-cloud geodata.
+    category: science
+    fields: [earth-climate, data]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "GDAL MIT, PDAL BSD-3-Clause; free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::gdal conda-forge::pdal"
+      sha256: null
+      user: root
+      notes: "Shared env /opt/agora/pixi/geo. apt gdal-bin (3.8) is an alternative when Python bindings are not needed."
+    check: "gdalinfo --version && pdal --version"
+    version: "gdal 3.13.3, pdal 2.10.2 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None (remote /vsicurl/ reads only when asked)."
+    security_notes: ""
+    wall_e: false
+    source: https://gdal.org/
+    verified: true
+
+  - id: pangeo-core
+    name: Pangeo core (xarray, dask, zarr, netCDF4, rioxarray, cartopy, geopandas, xesmf, metpy)
+    what: Python stack for labelled multi-dimensional climate and geospatial data at scale.
+    category: science
+    fields: [earth-climate, data]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Apache-2.0 / BSD / MIT mix; free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::xarray conda-forge::dask conda-forge::zarr conda-forge::netcdf4 conda-forge::rioxarray conda-forge::cartopy conda-forge::geopandas conda-forge::xesmf conda-forge::metpy conda-forge::cfgrib conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: "Add dask-labextension for the dashboard in JupyterLab."
+    check: "python3 -c 'import xarray, dask, zarr, netCDF4, rioxarray, cartopy, geopandas, xesmf, metpy'"
+    version: "xarray 2026.12.0, dask 2026.11.0, zarr 3.4.2, geopandas 1.2.1 (checked 2026-12-06, conda-forge channeldata + PyPI)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "cartopy downloads Natural Earth coastlines on first plot."
+    security_notes: ""
+    wall_e: false
+    source: https://pangeo.io/
+    verified: true
+
+  - id: cdo-nco
+    name: CDO + NCO + ncview
+    what: Command-line operators for slicing, averaging and remapping NetCDF/GRIB climate model output.
+    category: science
+    fields: [earth-climate]
+    licence: "BSD-3-Clause AND GPL-3.0-only"
+    licence_flag: copyleft
+    licence_notes: "CDO BSD-3-Clause, NCO BSD-3-Clause (conda-forge metadata), ncview GPL-3.0. Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::cdo conda-forge::nco conda-forge::ncview"
+      sha256: null
+      user: root
+      notes: "apt noble has cdo 2.4.0 / nco 5.2.1 if a system install is preferred. ncview needs X (remote desktop)."
+    check: "cdo --version && ncks --version"
+    version: "cdo 2.6.5, nco 5.4.2 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://code.mpimet.mpg.de/projects/cdo
+    verified: true
+
+  - id: qgis-desktop
+    name: QGIS Desktop
+    what: Full desktop GIS for mapping, editing and analysing spatial data.
+    category: science
+    fields: [earth-climate, humanities, engineering]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: apt-repo
+      spec: "deb https://qgis.org/ubuntu-ltr noble main (key https://download.qgis.org/downloads/qgis-archive-keyring.gpg); packages qgis qgis-plugin-grass"
+      sha256: null
+      user: root
+      notes: "Noble's own apt has 3.34.4 (old LTR). Current LTR is 3.44, stable is 4.4. Install inside the remote-desktop image (webtop) rather than on the host."
+    check: "qgis --version"
+    version: "LTR 3.44.16 / stable 4.4.0 (checked 2026-12-06, qgis/qgis-server Docker Hub tags + conda-forge)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "Fetches news feed and plugin repository index on start (can be disabled in settings)."
+    security_notes: "Plugins are arbitrary Python: only install from the official repository."
+    wall_e: false
+    source: https://qgis.org/
+    verified: false
+
+  - id: qgis-server
+    name: QGIS Server
+    what: Publishes QGIS projects as OGC web map/feature services (WMS/WFS/OGC API).
+    category: science
+    fields: [earth-climate]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "qgis/qgis-server:3.44.16-noble"
+      sha256: null
+      user: root
+      notes: "Put behind the workspace reverse proxy with auth."
+    check: "docker image inspect qgis/qgis-server:3.44.16-noble >/dev/null"
+    version: "3.44.16 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Do not expose WFS-T (editing) publicly without auth."
+    wall_e: false
+    source: https://docs.qgis.org/latest/en/docs/server_manual/
+    verified: true
+
+  - id: postgis
+    name: PostGIS
+    what: Spatial extension for PostgreSQL (geometry types, spatial indexes and SQL functions).
+    category: data
+    fields: [earth-climate, data]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use; using it as a database server does not impose GPL on your data or apps.
+    install:
+      method: docker
+      spec: "postgis/postgis:17-3.7"
+      sha256: null
+      user: root
+      notes: "Separate container from Agora/Nextcloud databases; volume on the data disk."
+    check: "docker image inspect postgis/postgis:17-3.7 >/dev/null"
+    version: "PostGIS 3.7 on PostgreSQL 17 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Bind to localhost or the workspace network only; set a strong POSTGRES_PASSWORD."
+    wall_e: false
+    source: https://postgis.net/
+    verified: true
+
+  - id: geoserver
+    name: GeoServer
+    what: Java server that publishes raster and vector data as OGC web services.
+    category: science
+    fields: [earth-climate]
+    licence: GPL-2.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "kartoza/geoserver:3.0.2"
+      sha256: null
+      user: root
+      notes: "Kartoza image is community-maintained; official image docker.osgeo.org/geoserver is the alternative (tag not verified). 2.28.x line still maintained."
+    check: "docker image inspect kartoza/geoserver:3.0.2 >/dev/null"
+    version: "3.0.2 (checked 2026-12-06, Docker Hub kartoza/geoserver)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Change the default admin/geoserver password immediately; keep the web admin behind auth."
+    wall_e: false
+    source: https://geoserver.org/
+    verified: true
+
+  - id: earthengine-api
+    name: Google Earth Engine Python API
+    what: Client library for Google's planetary-scale satellite imagery catalogue and analysis service.
+    category: science
+    fields: [earth-climate]
+    licence: Apache-2.0
+    licence_flag: proprietary-free
+    licence_notes: "Client is Apache-2.0, but the service needs a Google account and a registered Google Cloud project. Noncommercial/research use has free quota tiers; commercial use is paid. Each user or group registers themselves; Agora must not register on their behalf."
+    install:
+      method: uv-pip
+      spec: "earthengine-api==1.7.55 geemap"
+      sha256: null
+      user: root
+      notes: "Install only; authentication (earthengine authenticate) is per user."
+    check: "python3 -c 'import ee'"
+    version: "1.7.55 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "All computation and any uploaded data go to Google."
+    security_notes: "Credentials stored in ~/.config/earthengine; never in shared dirs."
+    wall_e: false
+    source: https://developers.google.com/earth-engine
+    verified: true
+
+  - id: earth2studio
+    name: NVIDIA Earth2Studio
+    what: Python framework to run AI weather and climate models (FourCastNet, GraphCast, Pangu, etc.) and score forecasts.
+    category: science
+    fields: [earth-climate, ai]
+    licence: Apache-2.0
+    licence_flag: model-terms
+    licence_notes: "Framework Apache-2.0; each model checkpoint has its own licence (some non-commercial, e.g. GraphCast weights are CC BY-NC-SA 4.0). Check the model card before commercial use."
+    install:
+      method: uv-pip
+      spec: "earth2studio==1.0.0"
+      sha256: null
+      user: root
+      notes: "Model-specific extras (earth2studio[fcn], etc.) add heavy dependencies; install per group request."
+    check: "python3 -c 'import earth2studio'"
+    version: "1.0.0 (checked 2026-12-06, PyPI)"
+    gpu: required
+    disk_gb: 30
+    gui: false
+    network_telemetry: "Downloads checkpoints and initial-condition data (ERA5/GFS) from NGC, Hugging Face and cloud buckets."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/NVIDIA/earth2studio
+    verified: false
+
+  - id: aurora
+    name: Microsoft Aurora
+    what: Foundation model for atmospheric forecasting (weather, air quality, ocean waves).
+    category: science
+    fields: [earth-climate, ai]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "Code MIT. Check each checkpoint's licence on Hugging Face before commercial use (not verified here)."
+    install:
+      method: uv-pip
+      spec: "microsoft-aurora==2.0.1"
+      sha256: null
+      user: root
+      notes: ""
+    check: "python3 -c 'import aurora'"
+    version: "2.0.1 (checked 2026-12-06, PyPI)"
+    gpu: required
+    disk_gb: 20
+    gui: false
+    network_telemetry: "Downloads checkpoints from Hugging Face."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/microsoft/aurora
+    verified: false
+
+  # ---------------------------------------------------------------- math
+  - id: lean4-elan
+    name: Lean 4 (via elan) + Mathlib
+    what: Interactive theorem prover and programming language; Mathlib is its community maths library.
+    category: math
+    fields: [math, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Lean, elan and Mathlib are Apache-2.0; free for any use."
+    install:
+      method: script
+      spec: "curl -sSf https://elan.lean-lang.org/elan-init.sh -o elan-init.sh && sh elan-init.sh -y --default-toolchain stable"
+      sha256: null
+      user: workspace
+      notes: "Per-user toolchains in ~/.elan; each project pins its own Lean version (lean-toolchain). Mathlib is a per-project dependency: `lake new proj math` then `lake exe cache get` downloads prebuilt oleans (~5 GB per project). Ubuntu noble apt also ships elan 3.1.0. The -y flag is standard rustup-style but the official page only documents the interactive form; verify."
+    check: "\"$HOME/.elan/bin/lean\" --version"
+    version: "stable ~v4.36 (checked 2026-12-06, LeanCopilot README; conda-forge lean4 lags at 4.33.0)"
+    gpu: none
+    disk_gb: 8
+    gui: false
+    network_telemetry: "elan and lake download toolchains and Mathlib caches from GitHub/Azure on demand; no telemetry."
+    security_notes: "Script is fetched over HTTPS; agora-install should pin and log its hash at install time (none published)."
+    wall_e: false
+    source: https://lean-lang.org/install/manual
+    verified: false
+
+  - id: lean-copilot
+    name: Lean Copilot
+    what: LLM-powered tactic suggestions and proof search inside Lean 4 projects.
+    category: math
+    fields: [math, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use; default models are downloaded from Hugging Face (check each model card).
+    install:
+      method: manual
+      spec: "Add to a project's lakefile: require LeanCopilot from git \"https://github.com/lean-dojo/LeanCopilot.git\" @ \"<lean version>\"; then lake update LeanCopilot && lake exe LeanCopilot/download && lake build"
+      sha256: null
+      user: workspace
+      notes: "Per-project Lake dependency, not a system install; agora-install can only provide a template project. Version must match the project's Lean version."
+    check: "test -d .lake/packages/LeanCopilot"
+    version: "tracks Lean releases (checked 2026-12-06, GitHub README)"
+    gpu: optional
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Downloads models from Hugging Face; can call external LLM APIs if configured."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/lean-dojo/LeanCopilot
+    verified: true
+
+  - id: lean-interact
+    name: LeanInteract
+    what: Python interface to the Lean REPL, used by AI agents and scripts to check proofs programmatically.
+    category: math
+    fields: [math, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: uv-pip
+      spec: "lean-interact==0.11.6"
+      sha256: null
+      user: root
+      notes: "Actively maintained replacement for LeanDojo-style interaction (lean-dojo 4.20.0 last released 2025-06; keep only for legacy code)."
+    check: "python3 -c 'import lean_interact'"
+    version: "0.11.6 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Clones the Lean REPL and Mathlib on first use."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/augustepoiroux/LeanInteract
+    verified: true
+
+  - id: deepseek-prover-v2
+    name: DeepSeek-Prover-V2 (7B)
+    what: Open-weights LLM that writes Lean 4 proofs; the 7B model fits on one large GPU.
+    category: math
+    fields: [math, ai]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "Code MIT; weights under the DeepSeek License Agreement v1.0 (royalty-free, commercial use allowed, with use-based restrictions). 671B variant needs a multi-GPU node."
+    install:
+      method: manual
+      spec: "huggingface-cli download deepseek-ai/DeepSeek-Prover-V2-7B (serve with vLLM or Ollama from the general AI bundle)"
+      sha256: null
+      user: workspace
+      notes: "Manual so a group member reads and accepts the model licence themselves."
+    check: "test -d \"$HOME/.cache/huggingface/hub/models--deepseek-ai--DeepSeek-Prover-V2-7B\""
+    version: "V2 (2025-04) (checked 2026-12-06, Hugging Face model card)"
+    gpu: required
+    disk_gb: 16
+    gui: false
+    network_telemetry: "None when served locally."
+    security_notes: "Prefer safetensors weights; serve on localhost only."
+    wall_e: false
+    source: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B
+    verified: true
+
+  - id: goedel-prover-v2
+    name: Goedel-Prover-V2 (8B / 32B)
+    what: Open Lean 4 theorem-proving LLM with self-correction, Apache-licensed.
+    category: math
+    fields: [math, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Apache-2.0 per the project README badge; commercial use allowed. Base-model terms not re-checked."
+    install:
+      method: manual
+      spec: "huggingface-cli download Goedel-LM/Goedel-Prover-V2-8B"
+      sha256: null
+      user: workspace
+      notes: "Serve via the general AI bundle (vLLM). Manual only because of size; no licence gate."
+    check: "test -d \"$HOME/.cache/huggingface/hub/models--Goedel-LM--Goedel-Prover-V2-8B\""
+    version: "V2 (checked 2026-12-06, GitHub README)"
+    gpu: required
+    disk_gb: 17
+    gui: false
+    network_telemetry: "None when served locally."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/Goedel-LM/Goedel-Prover-V2
+    verified: false
+
+  - id: sagemath
+    name: SageMath
+    what: Python-based computer algebra system combining PARI, GAP, Singular, Maxima, FLINT and more.
+    category: math
+    fields: [math]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::sage"
+      sha256: null
+      user: root
+      notes: "Official docs recommend conda-forge (mamba create -n sage sage). Separate env /opt/agora/pixi/sage (large solve). Register the 'SageMath' Jupyter kernel. Modular pip alternative: passagemath-standard 10.8.15."
+    check: "sage --version"
+    version: "10.10 (checked 2026-12-06, conda-forge channeldata + Sage docs)"
+    gpu: none
+    disk_gb: 6
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://doc.sagemath.org/html/en/installation/conda.html
+    verified: true
+
+  - id: cas-classic
+    name: GAP + PARI/GP + Singular + Maxima
+    what: Specialist computer algebra systems for group theory, number theory, commutative algebra and symbolic calculus.
+    category: math
+    fields: [math]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: All GPL-2.0-or-later; free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::gap conda-forge::pari conda-forge::singular conda-forge::maxima"
+      sha256: null
+      user: root
+      notes: "Already included inside SageMath; install separately only for groups that do not want Sage."
+    check: "gap -h >/dev/null && echo 'quit' | gp -q && Singular -v </dev/null >/dev/null && maxima --version"
+    version: "gap 4.16.1, pari 2.19.1, singular 4.4.1.5, maxima 5.50.0 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.gap-system.org/
+    verified: true
+
+  - id: macaulay2
+    name: Macaulay2
+    what: Computer algebra system for algebraic geometry and commutative algebra.
+    category: math
+    fields: [math]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: apt
+      spec: "macaulay2"
+      sha256: null
+      user: root
+      notes: "Noble's 1.22 is older; the Macaulay2 PPA (ppa:macaulay2/macaulay2) carries newer releases (not verified)."
+    check: "M2 --version"
+    version: "1.22 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://macaulay2.com/
+    verified: true
+
+  - id: julia
+    name: Julia (via juliaup)
+    what: Fast dynamic language for numerical and scientific computing.
+    category: math
+    fields: [math, physics, data]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: script
+      spec: "curl -fsSL https://install.julialang.org -o juliaup-init.sh && sh juliaup-init.sh --yes"
+      sha256: null
+      user: workspace
+      notes: "Official installer (juliaup) per user; add IJulia for a Jupyter kernel. conda-forge julia exists but Julia upstream discourages it. --yes flag not re-verified."
+    check: "\"$HOME/.juliaup/bin/julia\" --version"
+    version: "1.13.x (checked 2026-12-06, conda-forge channeldata shows 1.13.4; official release not re-checked)"
+    gpu: optional
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Pkg sends anonymous usage info to the package server (pkg.julialang.org) by default; opt out via ~/.julia/servers/pkg.julialang.org/telemetry.toml or JULIA_PKG_SERVER."
+    security_notes: ""
+    wall_e: false
+    source: https://julialang.org/downloads/
+    verified: false
+
+  - id: octave
+    name: GNU Octave
+    what: MATLAB-compatible language for numerical computing.
+    category: math
+    fields: [math, engineering]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::octave conda-forge::octave_kernel"
+      sha256: null
+      user: root
+      notes: "apt noble has 8.4.0 if a system package is preferred."
+    check: "octave --version"
+    version: "10.3.0 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "pkg install -forge downloads from Octave Forge when used."
+    security_notes: ""
+    wall_e: false
+    source: https://octave.org/
+    verified: true
+
+  - id: rocq
+    name: Rocq Prover (formerly Coq)
+    what: Interactive proof assistant based on dependent type theory.
+    category: math
+    fields: [math]
+    licence: LGPL-2.1-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: script
+      spec: "apt install opam && opam init -y --disable-sandboxing && opam install -y rocq-prover"
+      sha256: null
+      user: workspace
+      notes: "Per-user opam switch. Noble apt 'coq' is 8.18 (pre-rename) if an old version is acceptable. Rocq Platform bundles are an alternative."
+    check: "rocq --version || coqc --version"
+    version: "9.2.0 or later (checked 2026-12-06, rocq-prover.org changelog)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "opam downloads from opam.ocaml.org."
+    security_notes: "--disable-sandboxing is needed in containers; acceptable for single-group VPS."
+    wall_e: false
+    source: https://rocq-prover.org/install
+    verified: false
+
+  - id: isabelle
+    name: Isabelle
+    what: Generic proof assistant (Isabelle/HOL) with the Archive of Formal Proofs.
+    category: math
+    fields: [math]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "Isabelle is BSD-style; bundled components vary. Free for any use."
+    install:
+      method: binary
+      spec: "https://isabelle.in.tum.de/dist/Isabelle2025_linux.tar.gz (unpack to /opt)"
+      sha256: null
+      user: root
+      notes: "Release name/URL not re-verified; a newer annual release may exist. The jEdit IDE needs the remote desktop; isabelle build works headless."
+    check: "/opt/Isabelle2025/bin/isabelle version"
+    version: "Isabelle2025 (checked 2026-12-06, isabelle.in.tum.de; newer release possible)"
+    gpu: none
+    disk_gb: 4
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://isabelle.in.tum.de/
+    verified: false
+
+  - id: smt-solvers
+    name: Z3 + cvc5
+    what: SMT solvers for verification, constraint solving and automated reasoning, with Python bindings.
+    category: math
+    fields: [math, engineering]
+    licence: "MIT AND BSD-3-Clause"
+    licence_flag: none
+    licence_notes: "Z3 MIT, cvc5 BSD-3-Clause; free for any use."
+    install:
+      method: uv-pip
+      spec: "z3-solver==5.5.0.0 cvc5==1.4.2"
+      sha256: null
+      user: root
+      notes: "apt noble has z3 4.8.12 / cvc5 1.1.2 (old)."
+    check: "python3 -c 'import z3, cvc5'"
+    version: "z3-solver 5.5.0.0, cvc5 1.4.2 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/Z3Prover/z3
+    verified: true
+
+  - id: open-optimization
+    name: OR-Tools + HiGHS + SCIP
+    what: Open-source optimisation solvers for LP, MIP, constraint programming and routing.
+    category: math
+    fields: [math, engineering, data]
+    licence: "Apache-2.0 AND MIT"
+    licence_flag: none
+    licence_notes: "OR-Tools Apache-2.0, HiGHS MIT, SCIP Apache-2.0 since 8.0.3 (no more ZIB Academic Licence), PySCIPOpt MIT. Commercial use allowed."
+    install:
+      method: uv-pip
+      spec: "ortools==9.15.6755 highspy==1.16.1 pyscipopt==6.3.0"
+      sha256: null
+      user: root
+      notes: "For the SCIP command-line binary use conda-forge::scip (10.1.0) or the official .deb packages for Ubuntu (from 10.0)."
+    check: "python3 -c 'import ortools, highspy, pyscipopt'"
+    version: "ortools 9.15.6755, highspy 1.16.1, pyscipopt 6.3.0, SCIP 10.1.0 (checked 2026-12-06, PyPI + scipopt.org)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://scipopt.org/
+    verified: true
+
+  - id: gurobi
+    name: Gurobi Optimizer
+    what: Commercial MIP/LP/QP solver, often the fastest; free academic licences exist.
+    category: math
+    fields: [math, engineering, data]
+    licence: proprietary
+    licence_flag: proprietary-paid
+    licence_notes: "gurobipy from PyPI runs with a size-limited trial licence. Full use needs a licence: free academic named-user (validated from a university network) or academic WLS licence for servers/containers; commercial is paid. Licences are personal to the holder and must not be shared across a group unless the licence type allows it."
+    install:
+      method: manual
+      spec: "uv pip install gurobipy==14.0.0; licence file gurobi.lic or WLS credentials supplied by the user"
+      sha256: null
+      user: workspace
+      notes: "Manual: the script may install the package but must never request, accept or place a licence on the group's behalf."
+    check: "python3 -c 'import gurobipy; gurobipy.Model()'"
+    version: "14.0.0 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "WLS and cloud licences contact Gurobi licence servers."
+    security_notes: "Keep gurobi.lic / WLS keys in the user's home with 600 permissions."
+    wall_e: false
+    source: https://www.gurobi.com/academia/academic-program-and-licenses/
+    verified: false
+
+  - id: mosek
+    name: MOSEK
+    what: Commercial conic (SOCP/SDP) and MIP optimisation solver; free personal academic licences.
+    category: math
+    fields: [math, engineering]
+    licence: proprietary
+    licence_flag: proprietary-paid
+    licence_notes: "Free personal academic licence via request form; commercial is paid. Licence file is personal."
+    install:
+      method: manual
+      spec: "uv pip install mosek==11.2.9; licence ~/mosek/mosek.lic supplied by the user"
+      sha256: null
+      user: workspace
+      notes: "Manual for the licence step (registration)."
+    check: "python3 -c 'import mosek'"
+    version: "11.2.9 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None for file licences."
+    security_notes: ""
+    wall_e: false
+    source: https://www.mosek.com/products/academic-licenses/
+    verified: false
+
+  # ---------------------------------------------------------------- stats / social science / psychology
+  - id: r-cran-r2u
+    name: R from CRAN apt + r2u binary packages (tidyverse, brms, lavaan, lme4)
+    what: Current R plus every CRAN package as a prebuilt Ubuntu .deb, so tidyverse/brms/lavaan install in seconds.
+    category: data
+    fields: [stats-social, biology, data]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: "R GPL; packages vary (tidyverse MIT, brms GPL-2, lavaan GPL-2+). Free for any use."
+    install:
+      method: apt-repo
+      spec: "CRAN: deb https://cloud.r-project.org/bin/linux/ubuntu noble-cran40/ ; r2u: deb https://r2u.stat.illinois.edu/ubuntu noble main ; packages r-base r-cran-tidyverse r-cran-brms r-cran-lavaan r-cran-lme4 r-cran-irkernel"
+      sha256: null
+      user: root
+      notes: "Noble's own r-base is 4.3.3. r2u integrates with install.packages() via bspm. Repo URLs/keys should be confirmed when scripting."
+    check: "Rscript -e 'library(tidyverse); library(brms); library(lavaan)'"
+    version: "R 4.6.2 (checked 2026-12-06, rocker/r-ver Docker tags; repo lines not re-verified)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://eddelbuettel.github.io/r2u/
+    verified: false
+
+  - id: rstudio-server
+    name: RStudio Server (open source)
+    what: Browser-based R IDE; can run inside JupyterHub via jupyter-rsession-proxy.
+    category: data
+    fields: [stats-social, biology, data]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "Open-source edition is AGPL-3.0: fine to use unmodified for a group; modifying and offering it to others triggers source obligations. Posit Workbench is the paid edition."
+    install:
+      method: docker
+      spec: "rocker/rstudio:4.6.2"
+      sha256: null
+      user: root
+      notes: "Alternative: Posit's rstudio-server .deb + pip jupyter-rsession-proxy so it appears as a JupyterHub launcher (shares hub auth)."
+    check: "docker image inspect rocker/rstudio:4.6.2 >/dev/null"
+    version: "R 4.6.2 image (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "RStudio checks for updates; Copilot integration off by default."
+    security_notes: "Never expose port 8787 directly; use hub auth or the reverse proxy."
+    wall_e: false
+    source: https://rocker-project.org/
+    verified: true
+
+  - id: stan-pymc
+    name: Stan (CmdStan/cmdstanpy) + PyMC + ArviZ + Bambi
+    what: Bayesian modelling engines and diagnostics for Python and R users.
+    category: data
+    fields: [stats-social, data]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "CmdStan/cmdstanpy BSD-3-Clause, PyMC/ArviZ Apache-2.0, Bambi MIT. Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::cmdstan conda-forge::cmdstanpy conda-forge::pymc conda-forge::arviz conda-forge::bambi conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: "conda-forge cmdstan ships the toolchain so models compile without extra setup."
+    check: "python3 -c 'import cmdstanpy, pymc, arviz, bambi; cmdstanpy.cmdstan_path()'"
+    version: "cmdstan 2.40.0, pymc 6.4.0, arviz 1.3.0, bambi 0.22.0 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: optional
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://mc-stan.org/
+    verified: true
+
+  - id: nlp-text
+    name: spaCy + NLTK + BERTopic
+    what: Text processing, tagging, entity recognition and topic modelling for social science and humanities corpora.
+    category: data
+    fields: [stats-social, humanities, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "spaCy MIT, NLTK Apache-2.0, BERTopic MIT. Some spaCy/NLTK data packages and pretrained models have their own licences (often CC BY-SA or research-only); check per model."
+    install:
+      method: pixi
+      spec: "conda-forge::spacy conda-forge::nltk conda-forge::bertopic conda-forge::sentence-transformers"
+      sha256: null
+      user: root
+      notes: "Language models (python -m spacy download en_core_web_sm) and NLTK data are separate downloads, per group choice."
+    check: "python3 -c 'import spacy, nltk, bertopic'"
+    version: "spacy 3.8.16-3.8.18, nltk 3.10.4, bertopic 0.17.4 (checked 2026-12-06, conda-forge channeldata + PyPI)"
+    gpu: optional
+    disk_gb: 4
+    gui: false
+    network_telemetry: "Model downloads from GitHub/Hugging Face when requested."
+    security_notes: "Interview transcripts and survey text are personal data: keep on the workspace, opt-in only."
+    wall_e: false
+    source: https://spacy.io/
+    verified: true
+
+  - id: jspsych-jatos
+    name: jsPsych + JATOS
+    what: Build browser-based behavioural experiments (jsPsych) and host them for participants with data collection (JATOS).
+    category: science
+    fields: [stats-social]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "jsPsych MIT, JATOS Apache-2.0. Free for any use."
+    install:
+      method: docker
+      spec: "jatos/jatos:3.11.3 (jsPsych 8.4.0 from npm or CDN inside each experiment)"
+      sha256: null
+      user: root
+      notes: "JATOS needs a public HTTPS URL for participants: route through Agora's reverse proxy; workspace-only mode is fine for piloting."
+    check: "docker image inspect jatos/jatos:3.11.3 >/dev/null"
+    version: "JATOS 3.11.3, jsPsych 8.4.0 (checked 2026-12-06, Docker Hub + npm registry)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Change the default admin/admin login on first start. Participant data needs ethics approval and a privacy notice."
+    wall_e: false
+    source: https://www.jatos.org/
+    verified: true
+
+  - id: psychopy
+    name: PsychoPy
+    what: Builder and Python library for precisely timed psychology experiments (desktop), exportable to PsychoJS for online use.
+    category: science
+    fields: [stats-social]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use. Pavlovia (hosted online runs) is a separate paid service.
+    install:
+      method: apt
+      spec: "psychopy"
+      sha256: null
+      user: root
+      notes: "Noble apt 2023.2.4; PyPI has 2026.2.5 but has heavy GUI deps. On a server it is only useful for building/exporting via the remote desktop; timing-critical lab runs belong on local machines."
+    check: "python3 -c 'import psychopy'"
+    version: "apt 2023.2.4 / PyPI 2026.2.5 (checked 2026-12-06)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "Checks for updates and can sync with Pavlovia when logged in."
+    security_notes: ""
+    wall_e: false
+    source: https://www.psychopy.org/
+    verified: true
+
+  - id: taguette
+    name: Taguette
+    what: Simple web app for qualitative coding of documents and interview transcripts, multi-user.
+    category: data
+    fields: [stats-social, humanities]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: uv-tool
+      spec: "taguette==1.5.2"
+      sha256: null
+      user: root
+      notes: "Run in server mode (taguette server config.py) behind the reverse proxy; uses SQLite or Postgres."
+    check: "taguette --version"
+    version: "1.5.2 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Holds interview data: enable registration only by invite."
+    wall_e: false
+    source: https://www.taguette.org/
+    verified: true
+
+  - id: qualcoder
+    name: QualCoder
+    what: Desktop qualitative data analysis (text, image, audio/video coding) with optional AI-assisted coding.
+    category: data
+    fields: [stats-social, humanities, ai]
+    licence: LGPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "Free for any use. Its AI features send text to whichever LLM provider the user configures."
+    install:
+      method: manual
+      spec: "git clone https://github.com/ccbogel/QualCoder && uv pip install . (inside the remote-desktop image)"
+      sha256: null
+      user: workspace
+      notes: "Not on PyPI; desktop Qt app, run through the remote desktop. Manual until a pinned release artefact is chosen."
+    check: "python3 -c 'import qualcoder'"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "AI coding calls external LLM APIs only if configured."
+    security_notes: "Warn users before enabling cloud AI on interview data (consent forms may forbid it)."
+    wall_e: false
+    source: https://github.com/ccbogel/QualCoder
+    verified: false
+
+  - id: limesurvey
+    name: LimeSurvey Community Edition
+    what: Self-hosted survey platform with complex logic, quotas and multilingual surveys.
+    category: data
+    fields: [stats-social, marketing]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: "Community Edition is GPL; free for any use. LimeSurvey Cloud and some premium themes/plugins are paid."
+    install:
+      method: docker
+      spec: "martialblog/limesurvey:7.13.0-261130-apache"
+      sha256: null
+      user: root
+      notes: "Community-maintained image (no official one); needs MySQL/MariaDB or Postgres container. Public HTTPS needed for respondents."
+    check: "docker image inspect martialblog/limesurvey:7.13.0-261130-apache >/dev/null"
+    version: "7.13.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Admin panel checks limesurvey.org for updates."
+    security_notes: "Patch promptly (history of CVEs); responses are personal data."
+    wall_e: false
+    source: https://www.limesurvey.org/
+    verified: true
+
+  - id: jasp
+    name: JASP
+    what: Point-and-click statistics (frequentist and Bayesian) built on R, an SPSS alternative.
+    category: data
+    fields: [stats-social]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "AGPL; free for any use unmodified."
+    install:
+      method: manual
+      spec: "flatpak install flathub org.jaspstats.JASP (inside the remote-desktop image)"
+      sha256: null
+      user: root
+      notes: "Desktop-only; Flatpak is the upstream Linux route. conda-forge 0.14.3 is ancient. Manual until flatpak is approved in the remote-desktop image."
+    check: "flatpak info org.jaspstats.JASP >/dev/null"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 3
+    gui: true
+    network_telemetry: "Module library downloads from GitHub."
+    security_notes: ""
+    wall_e: false
+    source: https://jasp-stats.org/
+    verified: false
+
+  # ---------------------------------------------------------------- humanities / digital humanities
+  - id: tesseract
+    name: Tesseract OCR
+    what: Open-source OCR engine with 100+ language models for printed text.
+    category: humanities
+    fields: [humanities, writing]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: apt
+      spec: "tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-deu (add tesseract-ocr-<lang> per group)"
+      sha256: null
+      user: root
+      notes: "conda-forge tesseract 5.5.5 is newer if needed."
+    check: "tesseract --version"
+    version: "5.3.4 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/tesseract-ocr/tesseract
+    verified: true
+
+  - id: ocrmypdf
+    name: OCRmyPDF
+    what: Adds a searchable text layer to scanned PDFs (wraps Tesseract), producing PDF/A.
+    category: humanities
+    fields: [humanities, writing, general]
+    licence: MPL-2.0
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: uv-tool
+      spec: "ocrmypdf==17.15.0 (needs apt tesseract-ocr ghostscript unpaper pngquant)"
+      sha256: null
+      user: root
+      notes: "apt noble has 15.2.0 if simpler. uv tool install puts the CLI on PATH for everyone (UV_TOOL_BIN_DIR=/usr/local/bin)."
+    check: "ocrmypdf --version"
+    version: "17.15.0 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Ghostscript processes untrusted PDFs; keep it patched via unattended-upgrades."
+    wall_e: false
+    source: https://ocrmypdf.readthedocs.io/
+    verified: true
+
+  - id: kraken-ocr
+    name: Kraken (HTR/OCR)
+    what: Trainable OCR and handwritten-text recognition engine for historical scripts and manuscripts.
+    category: humanities
+    fields: [humanities, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Code Apache-2.0; community models on Zenodo carry their own (mostly CC) licences. NAME CLASH: apt/bioconda 'kraken' is a metagenomics classifier; install the OCR one from PyPI only."
+    install:
+      method: uv-tool
+      spec: "kraken==7.3"
+      sha256: null
+      user: root
+      notes: "Never 'apt install kraken'."
+    check: "kraken --version"
+    version: "7.3 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 4
+    gui: false
+    network_telemetry: "kraken get downloads models from Zenodo when asked."
+    security_notes: ""
+    wall_e: false
+    source: https://kraken.re/
+    verified: true
+
+  - id: escriptorium
+    name: eScriptorium
+    what: Web platform for transcribing, annotating and training HTR models on manuscript images (uses Kraken).
+    category: humanities
+    fields: [humanities, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "Licence not re-verified (believed MIT). Free to self-host."
+    install:
+      method: manual
+      spec: "git clone https://gitlab.com/scripta/escriptorium && docker compose up -d (follow upstream variables.env)"
+      sha256: null
+      user: root
+      notes: "Upstream ships a docker-compose setup but no pinned public image tag verified here; manual until pinned."
+    check: "docker compose -p escriptorium ps --status running | grep -q web"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: optional
+    disk_gb: 10
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Set a strong Django SECRET_KEY; behind reverse-proxy auth."
+    wall_e: false
+    source: https://gitlab.com/scripta/escriptorium
+    verified: false
+
+  - id: transkribus
+    name: Transkribus (SaaS)
+    what: Hosted handwriting recognition and transcription platform (READ-COOP), widely used in archives.
+    category: humanities
+    fields: [humanities, ai]
+    licence: proprietary
+    licence_flag: proprietary-paid
+    licence_notes: "Cloud service with free credits and paid plans; not installable. Images are uploaded to READ-COOP servers in the EU. Catalogue entry is a pointer only."
+    install:
+      method: manual
+      spec: "https://www.transkribus.org/ (account per user)"
+      sha256: null
+      user: workspace
+      notes: "Nothing to install; listed so groups compare it with Kraken/eScriptorium."
+    check: "true"
+    version: "SaaS (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 0
+    gui: false
+    network_telemetry: "All data goes to the provider."
+    security_notes: "Check archive/rights-holder permission before uploading images."
+    wall_e: false
+    source: https://www.transkribus.org/
+    verified: false
+
+  - id: whisper-transcription
+    name: Whisper transcription (faster-whisper / WhisperX + pyannote)
+    what: Local speech-to-text for interviews and oral histories, with word timestamps and speaker diarisation.
+    category: humanities
+    fields: [humanities, stats-social, ai, design]
+    licence: MIT
+    licence_flag: model-terms
+    licence_notes: "openai-whisper and faster-whisper MIT, WhisperX BSD-2-Clause, Whisper weights MIT. pyannote diarisation models are gated on Hugging Face: each user must accept the model conditions with their own token."
+    install:
+      method: uv-pip
+      spec: "faster-whisper==1.2.1 whisperx==3.8.6 (apt ffmpeg)"
+      sha256: null
+      user: root
+      notes: "Runs fully on the workspace, which is the privacy point. whisper.cpp (conda-forge 1.9.3) is a CPU-friendly alternative."
+    check: "python3 -c 'import faster_whisper, whisperx'"
+    version: "faster-whisper 1.2.1, whisperx 3.8.6, pyannote.audio 4.2.0 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 8
+    gui: false
+    network_telemetry: "Downloads models from Hugging Face on first use; no audio leaves the server."
+    security_notes: "Interview audio is personal data; respect consent terms."
+    wall_e: false
+    source: https://github.com/SYSTRAN/faster-whisper
+    verified: true
+
+  - id: tei-tooling
+    name: TEI XML tooling (Saxon-HE, Jing, Trang)
+    what: XSLT 3 processing and RELAX NG validation for TEI-encoded editions.
+    category: humanities
+    fields: [humanities, writing]
+    licence: MPL-2.0
+    licence_flag: copyleft
+    licence_notes: "Saxon-HE MPL-2.0; Jing/Trang BSD-3-Clause. Saxon-PE/EE and oXygen XML Editor are paid."
+    install:
+      method: apt
+      spec: "libsaxonhe-java jing trang default-jre-headless"
+      sha256: null
+      user: root
+      notes: "Noble's Saxon-HE is 9.9; conda-forge saxon-he 13.0 for XSLT 3/4 features. TEI Garage/TEI Publisher are larger optional services."
+    check: "command -v jing && command -v trang && test -f /usr/share/java/Saxon-HE.jar"
+    version: "Saxon-HE 9.9.1.5 apt / 13.0 conda-forge; jing/trang 20220510 (checked 2026-12-06)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://tei-c.org/tools/
+    verified: false
+
+  - id: voyant-server
+    name: Voyant Server
+    what: Self-hosted Voyant Tools, a browser-based text analysis and visualisation environment.
+    category: humanities
+    fields: [humanities]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "Believed GPL-3.0 (not re-verified). Free for any use."
+    install:
+      method: manual
+      spec: "Download VoyantServer zip from https://github.com/voyanttools/VoyantServer/releases, run java -jar VoyantServer.jar headless=true"
+      sha256: null
+      user: root
+      notes: "Java app with its own embedded server; wrap in a systemd unit on localhost behind the proxy. Manual until a release is pinned."
+    check: "systemctl is-active voyant"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "No built-in auth: must sit behind reverse-proxy auth."
+    wall_e: false
+    source: https://github.com/voyanttools/VoyantServer
+    verified: false
+
+  - id: omeka-s
+    name: Omeka S
+    what: Web publishing platform for digital collections and exhibits with linked-data metadata.
+    category: humanities
+    fields: [humanities]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: manual
+      spec: "Release zip from https://omeka.org/s/download/ on PHP 8 + MariaDB (or a community Docker image)"
+      sha256: null
+      user: root
+      notes: "No maintained official Docker image found (dodeeric/omeka-s last updated 2019). Manual until Agora builds its own image."
+    check: "test -f /var/www/omeka-s/application/Module.php"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Admin checks omeka.org for module/version updates."
+    security_notes: "Public collection sites should have rights-cleared content only."
+    wall_e: false
+    source: https://omeka.org/s/
+    verified: false
+
+  - id: pandoc-quarto
+    name: Pandoc + Quarto
+    what: Convert between document formats and publish reproducible articles, books and sites from Markdown/notebooks.
+    category: writing
+    fields: [humanities, writing, general, stats-social]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: "Pandoc GPL-2.0-or-later, Quarto MIT. Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::pandoc conda-forge::quarto"
+      sha256: null
+      user: root
+      notes: "Probably also in the general/writing bundle; listed here for humanities/stats groups."
+    check: "pandoc --version && quarto --version"
+    version: "pandoc 3.14, quarto 1.11.9 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None (quarto publish contacts the chosen host when used)."
+    security_notes: ""
+    wall_e: false
+    source: https://quarto.org/
+    verified: true
+
+  # ---------------------------------------------------------------- medicine / health
+  - id: orthanc
+    name: Orthanc DICOM server
+    what: Lightweight PACS/DICOM store with REST API, DICOMweb and plugin system.
+    category: medicine
+    fields: [medicine]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft-network
+    licence_notes: "Core GPL-3.0; several plugins are AGPL-3.0 (network copyleft). Free for any use. Agora does not certify HIPAA/PHIPA/GDPR compliance; groups handling identifiable patient data need their own approvals and agreements."
+    install:
+      method: docker
+      spec: "orthancteam/orthanc:26.11.1"
+      sha256: null
+      user: root
+      notes: "Bundles DICOMweb, PostgreSQL index and OHIF plugins (configure via env)."
+    check: "docker image inspect orthancteam/orthanc:26.11.1 >/dev/null"
+    version: "26.11.1 image (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Enable authentication (ORTHANC__AUTHENTICATION_ENABLED / RegisteredUsers), never expose DICOM port 4242 publicly, de-identify before upload."
+    wall_e: false
+    source: https://www.orthanc-server.com/
+    verified: true
+
+  - id: ohif-viewer
+    name: OHIF Viewer
+    what: Zero-footprint web viewer for DICOM images that connects to DICOMweb servers like Orthanc.
+    category: medicine
+    fields: [medicine]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "MIT; free for any use. Not a cleared medical device; research use only unless a group handles certification."
+    install:
+      method: docker
+      spec: "ohif/app:<latest stable v3.x tag>"
+      sha256: null
+      user: root
+      notes: "Docker Hub currently shows v3.14.0 betas; pick the newest non-beta tag at install time. Orthanc's OHIF plugin is the simpler path."
+    check: "docker image ls ohif/app --format '{{.Tag}}' | grep -q ."
+    version: "3.13.x stable / 3.14.0 beta (checked 2026-12-06, Docker Hub; stable tag not confirmed)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None by default."
+    security_notes: "Serve only behind auth on the same origin as the DICOMweb server."
+    wall_e: false
+    source: https://ohif.org/
+    verified: false
+
+  - id: medimg-python
+    name: Medical imaging Python stack (pydicom, SimpleITK, nibabel, nilearn, dcm2niix, highdicom)
+    what: Read, convert and analyse DICOM/NIfTI images and neuroimaging data in Python.
+    category: medicine
+    fields: [medicine, data]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "pydicom/nibabel/dcm2niix/highdicom MIT, SimpleITK Apache-2.0, nilearn BSD-3-Clause. Free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::pydicom conda-forge::simpleitk conda-forge::nibabel conda-forge::nilearn conda-forge::dcm2niix conda-forge::highdicom conda-forge::dcmtk conda-forge::ipykernel"
+      sha256: null
+      user: root
+      notes: "apt dcm2niix is from 2022; conda-forge is current."
+    check: "dcm2niix -v; python3 -c 'import pydicom, SimpleITK, nibabel, nilearn, highdicom'"
+    version: "pydicom 3.0.2, SimpleITK 2.5.8, nibabel 5.5.0, nilearn 0.14.1, dcm2niix 1.0.20261029 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None."
+    security_notes: "dcm2niix writes patient names into BIDS sidecars unless -ba y (anonymise) is used (default anonymises in recent versions; verify)."
+    wall_e: false
+    source: https://pydicom.github.io/
+    verified: true
+
+  - id: monai
+    name: MONAI (+ nnU-Net)
+    what: PyTorch frameworks for training and running deep-learning models on medical images.
+    category: medicine
+    fields: [medicine, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "MONAI and nnU-Net v2 Apache-2.0. Pretrained bundles in the MONAI Model Zoo have individual licences (some non-commercial, some datasets restricted)."
+    install:
+      method: uv-pip
+      spec: "monai[all]==1.6.2 nnunetv2==2.8.1"
+      sha256: null
+      user: root
+      notes: "Install into the shared PyTorch venv (CUDA wheel when a GPU exists)."
+    check: "python3 -c 'import monai, nnunetv2'"
+    version: "monai 1.6.2, nnunetv2 2.8.1 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 8
+    gui: false
+    network_telemetry: "Model Zoo downloads from GitHub/NGC when requested."
+    security_notes: ""
+    wall_e: false
+    source: https://monai.io/
+    verified: true
+
+  - id: totalsegmentator
+    name: TotalSegmentator
+    what: One-command segmentation of 100+ anatomical structures in CT and MR.
+    category: medicine
+    fields: [medicine, ai]
+    licence: Apache-2.0
+    licence_flag: model-terms
+    licence_notes: "Code and open subtasks (total, total_mr, lung_vessels, body...) Apache-2.0. Several subtasks (heartchambers_highres, tissue_types, appendicular_bones, face, coronary_arteries, etc.) need a licence key (free non-commercial, paid commercial); brain_aneurysm is CC BY-NC with no commercial option. The script must not set licence keys (totalseg_set_license) for a group."
+    install:
+      method: uv-pip
+      spec: "TotalSegmentator==2.18.0"
+      sha256: null
+      user: root
+      notes: "Same PyTorch venv as MONAI."
+    check: "TotalSegmentator --version"
+    version: "2.18.0 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 6
+    gui: false
+    network_telemetry: "Downloads weights from GitHub/Zenodo on first use; sends anonymous usage statistics unless disabled (totalseg_set_license / config 'send_usage_stats': verify flag)."
+    security_notes: "Research only, not a medical device."
+    wall_e: false
+    source: https://github.com/wasserth/TotalSegmentator
+    verified: false
+
+  - id: 3d-slicer
+    name: 3D Slicer
+    what: Desktop platform for medical image visualisation, segmentation and image-guided research, with an extension store (incl. MONAI Label, TotalSegmentator).
+    category: medicine
+    fields: [medicine, engineering]
+    licence: LicenseRef-Slicer
+    licence_flag: none
+    licence_notes: "BSD-style Slicer licence; free for commercial use. Extensions have their own licences. Not FDA/Health Canada cleared."
+    install:
+      method: binary
+      spec: "Slicer-5.12.x-linux-amd64.tar.gz from https://download.slicer.org/ (unpack to /opt/slicer inside the remote-desktop image)"
+      sha256: null
+      user: root
+      notes: "download.slicer.org publishes checksums; script should record them. GUI app: run via webtop/Selkies with GPU if possible."
+    check: "test -x /opt/slicer/Slicer"
+    version: "5.12 (checked 2026-12-06, Kitware announcement)"
+    gpu: optional
+    disk_gb: 3
+    gui: true
+    network_telemetry: "Extension manager contacts extensions.slicer.org; Slicer may ask to send anonymous usage data (opt-in)."
+    security_notes: ""
+    wall_e: false
+    source: https://www.slicer.org/
+    verified: true
+
+  - id: itk-snap
+    name: ITK-SNAP
+    what: Desktop tool for semi-automatic segmentation of 3D medical images.
+    category: medicine
+    fields: [medicine]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: binary
+      spec: "itksnap-<version>-Linux-gcc64.tar.gz from http://www.itksnap.org/pmwiki/pmwiki.php?n=Downloads.SNAP4"
+      sha256: null
+      user: root
+      notes: "Download page may ask for optional registration (not verified). GUI via remote desktop."
+    check: "command -v itksnap"
+    version: "4.x (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: http://www.itksnap.org/
+    verified: false
+
+  - id: fsl
+    name: FSL (FMRIB Software Library)
+    what: Oxford's suite for MRI brain analysis (FEAT, BET, FAST, FLIRT, FSLeyes).
+    category: medicine
+    fields: [medicine]
+    licence: proprietary
+    licence_flag: noncommercial
+    licence_notes: "Free for non-commercial use only; any use with financial return is commercial and needs a licence from Oxford University Innovation. Redistribution needs permission, so Agora must not preinstall it on groups' behalf; the user runs the official installer and accepts the licence."
+    install:
+      method: manual
+      spec: "User downloads fslinstaller.py from https://fsl.fmrib.ox.ac.uk/fsl/docs/install/ and runs python3 fslinstaller.py -d /opt/fsl"
+      sha256: null
+      user: root
+      notes: "Manual because of the non-commercial licence and registration on the download page."
+    check: "test -x /opt/fsl/bin/fslversion && /opt/fsl/bin/fslversion"
+    version: "6.0.7.x (checked 2026-12-06, not verified)"
+    gpu: optional
+    disk_gb: 15
+    gui: false
+    network_telemetry: "Installer downloads from FSL's conda channel."
+    security_notes: "Regulated-data caveat applies."
+    wall_e: false
+    source: https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html
+    verified: true
+
+  - id: freesurfer
+    name: FreeSurfer
+    what: MGH's suite for cortical surface reconstruction and brain MRI morphometry.
+    category: medicine
+    fields: [medicine]
+    licence: proprietary
+    licence_flag: proprietary-free
+    licence_notes: "Free, but each user must register to obtain a license.txt key; the FreeSurfer licence forbids redistribution of the key. Agora cannot register or place the key for a group."
+    install:
+      method: manual
+      spec: "freesurfer_ubuntu22-8.1.0_amd64.deb (or tarball) from https://surfer.nmr.mgh.harvard.edu/fswiki/rel7downloads + user's license.txt in $FREESURFER_HOME"
+      sha256: null
+      user: root
+      notes: "Manual because of the registration key. Ubuntu 24 package name not confirmed; tarball works on noble."
+    check: "test -f \"$FREESURFER_HOME/license.txt\" && recon-all -version"
+    version: "8.1.0 (checked 2026-12-06, FreeSurfer download listing)"
+    gpu: optional
+    disk_gb: 15
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Regulated-data caveat applies."
+    wall_e: false
+    source: https://surfer.nmr.mgh.harvard.edu/registration.html
+    verified: false
+
+  # ---------------------------------------------------------------- engineering
+  - id: freecad
+    name: FreeCAD
+    what: Parametric 3D CAD modeller with FEM, CAM and BIM workbenches.
+    category: engineering
+    fields: [engineering, design]
+    licence: LGPL-2.1-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use; your designs are yours.
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/freecad:26.3.20261204"
+      sha256: null
+      user: root
+      notes: "Selkies single-app browser image (no host desktop needed). conda-forge freecad is the alternative for headless scripting (freecadcmd)."
+    check: "docker image inspect lscr.io/linuxserver/freecad:26.3.20261204 >/dev/null"
+    version: "26.3 build 20261204 (checked 2026-12-06, Docker Hub linuxserver/freecad; upstream version numbering not re-verified)"
+    gpu: optional
+    disk_gb: 3
+    gui: true
+    network_telemetry: "Addon manager contacts GitHub."
+    security_notes: "Image has passwordless sudo inside; put behind proxy auth."
+    wall_e: false
+    source: https://www.freecad.org/
+    verified: false
+
+  - id: kicad
+    name: KiCad
+    what: Electronics design suite for schematics and PCB layout.
+    category: engineering
+    fields: [engineering]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use; libraries have a permissive exception for designs.
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/kicad:10.0.3"
+      sha256: null
+      user: root
+      notes: "Browser image via Selkies. Alternative inside a webtop: apt-repo ppa:kicad/kicad-10.0-releases (noble universe has 7.0.11)."
+    check: "docker image inspect lscr.io/linuxserver/kicad:10.0.3 >/dev/null"
+    version: "10.0.3 image; upstream 10.0.5 released (checked 2026-12-06, Docker Hub + kicad.org)"
+    gpu: none
+    disk_gb: 6
+    gui: true
+    network_telemetry: "Plugin manager fetches repository index; crash reporting is opt-in."
+    security_notes: ""
+    wall_e: false
+    source: https://www.kicad.org/
+    verified: true
+
+  - id: openfoam
+    name: OpenFOAM (openfoam.org)
+    what: Finite-volume CFD toolbox for fluid flow, heat transfer and multiphysics.
+    category: engineering
+    fields: [engineering, physics, earth-climate]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "GPL; free for any use. Note two lineages: OpenFOAM Foundation (openfoam.org, v13) and ESI/OpenCFD (openfoam.com, v2512-style); pick one per group."
+    install:
+      method: apt-repo
+      spec: "deb http://dl.openfoam.org/ubuntu noble main (key https://dl.openfoam.org/gpg.key); package openfoam13"
+      sha256: null
+      user: root
+      notes: "conda-forge openfoam 2412 is the ESI flavour. Source with 'source /opt/openfoam13/etc/bashrc'."
+    check: "test -f /opt/openfoam13/etc/bashrc"
+    version: "13 (checked 2026-12-06, openfoam.org download page via search; not fetched)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://openfoam.org/version/ubuntu
+    verified: false
+
+  - id: paraview
+    name: ParaView
+    what: Large-data scientific visualisation (CFD, FEM, volumes), with headless pvserver and pvpython.
+    category: engineering
+    fields: [engineering, physics, earth-climate, medicine]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: pixi
+      spec: "conda-forge::paraview"
+      sha256: null
+      user: root
+      notes: "pvpython/pvbatch work headless; the GUI client runs via remote desktop or connects to pvserver."
+    check: "pvpython --version"
+    version: "6.2.1 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: optional
+    disk_gb: 3
+    gui: true
+    network_telemetry: "None."
+    security_notes: "pvserver has no auth; bind to localhost and tunnel."
+    wall_e: false
+    source: https://www.paraview.org/
+    verified: true
+
+  - id: fem-solvers
+    name: CalculiX + Elmer FEM + Gmsh
+    what: Open finite-element solvers (structural/thermal, multiphysics) and the Gmsh mesher.
+    category: engineering
+    fields: [engineering, physics]
+    licence: "GPL-2.0-or-later AND LGPL-2.1-or-later"
+    licence_flag: copyleft
+    licence_notes: "CalculiX GPL-2.0+, Elmer GPL-2.0 (ElmerSolver library LGPL), Gmsh GPL-2.0+. Free for any use."
+    install:
+      method: apt
+      spec: "calculix-ccx gmsh (Elmer: apt-repo ppa:elmer-csc-ubuntu/elmer-csc-ppa, package elmerfem-csc)"
+      sha256: null
+      user: root
+      notes: "conda-forge calculix 2.24 / gmsh 4.15.2 are newer. Elmer PPA name not re-verified."
+    check: "command -v ccx && gmsh --version"
+    version: "ccx 2.21, gmsh 4.12.1 (checked 2026-12-06, Ubuntu noble archive); Elmer not verified"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.dhondt.de/
+    verified: false
+
+  - id: code-aster
+    name: code_aster
+    what: EDF's structural and thermomechanical finite-element solver (used via salome_meca or standalone).
+    category: engineering
+    fields: [engineering]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "GPL-3.0 with bundled components under CeCILL-C/Apache/LGPL; free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::code-aster"
+      sha256: null
+      user: root
+      notes: "salome_meca GUI is a large separate download (Singularity/Apptainer image)."
+    check: "command -v run_aster"
+    version: "18.1.17 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://code-aster.org/
+    verified: true
+
+  - id: ngspice
+    name: ngspice
+    what: Mixed-signal circuit simulator (SPICE), also the simulator inside KiCad.
+    category: engineering
+    fields: [engineering]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "Mostly BSD-3-Clause; free for any use."
+    install:
+      method: apt
+      spec: "ngspice"
+      sha256: null
+      user: root
+      notes: ""
+    check: "ngspice --version"
+    version: "42 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.2
+    gui: false
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://ngspice.sourceforge.io/
+    verified: true
+
+  - id: openmodelica
+    name: OpenModelica
+    what: Modelica-based modelling and simulation of dynamic systems (mechanical, electrical, thermal, control).
+    category: engineering
+    fields: [engineering]
+    licence: LicenseRef-OSMC-PL
+    licence_flag: copyleft
+    licence_notes: "OSMC Public License (GPL-3 compatible modes); free for any use."
+    install:
+      method: pixi
+      spec: "conda-forge::openmodelica"
+      sha256: null
+      user: root
+      notes: "Upstream also runs an apt repo (build.openmodelica.org/apt noble stable) which includes the OMEdit GUI."
+    check: "omc --version"
+    version: "1.27.2 (checked 2026-12-06, conda-forge channeldata)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Package manager downloads libraries from OSMC index."
+    security_notes: ""
+    wall_e: false
+    source: https://openmodelica.org/
+    verified: true
+
+  - id: ros2-jazzy
+    name: ROS 2 Jazzy + Gazebo Harmonic
+    what: Robot Operating System 2 (LTS release for Ubuntu 24.04) with the Gazebo simulator via ros_gz.
+    category: engineering
+    fields: [engineering, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "ROS 2 core and Gazebo Apache-2.0; individual packages vary (BSD/Apache mostly)."
+    install:
+      method: apt-repo
+      spec: "ros2-apt-source .deb from https://github.com/ros-infrastructure/ros-apt-source/releases, then apt install ros-jazzy-ros-base ros-jazzy-ros-gz"
+      sha256: null
+      user: root
+      notes: "Use ros-jazzy-desktop only inside the remote-desktop image (RViz/Gazebo GUI). Official docker image ros:jazzy is an alternative."
+    check: "test -f /opt/ros/jazzy/setup.bash"
+    version: "Jazzy Jalisco (LTS to 2029) + Gazebo Harmonic (checked 2026-12-06, docs.ros.org via search)"
+    gpu: optional
+    disk_gb: 4
+    gui: false
+    network_telemetry: "None; DDS discovery multicasts on the local network (set ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST)."
+    security_notes: "DDS traffic is unauthenticated by default; keep it off the tailnet unless SROS2 is configured."
+    wall_e: false
+    source: https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html
+    verified: true
+
+  - id: physicsnemo
+    name: NVIDIA PhysicsNeMo
+    what: Framework for physics-informed and neural-operator surrogate models (CFD, structures, climate).
+    category: engineering
+    fields: [engineering, physics, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Apache-2.0; pretrained checkpoints on NGC may have their own terms."
+    install:
+      method: uv-pip
+      spec: "nvidia-physicsnemo==2.3.0"
+      sha256: null
+      user: root
+      notes: "Official container nvcr.io/nvidia/physicsnemo is the alternative."
+    check: "python3 -c 'import physicsnemo'"
+    version: "2.3.0 (checked 2026-12-06, PyPI)"
+    gpu: required
+    disk_gb: 10
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/NVIDIA/physicsnemo
+    verified: true
+
+  # ---------------------------------------------------------------- marketing / growth
+  - id: matomo
+    name: Matomo
+    what: Full web analytics suite (Google Analytics alternative) with heatmap/funnel plugins.
+    category: marketing
+    fields: [marketing]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "Core GPL-3; some premium plugins are paid. Free to self-host for any use."
+    install:
+      method: docker
+      spec: "matomo:5.14.3-apache (+ mariadb container)"
+      sha256: null
+      user: root
+      notes: "Needs a public HTTPS endpoint for the tracking script."
+    check: "docker image inspect matomo:5.14.3-apache >/dev/null"
+    version: "5.14.3 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Checks matomo.org for updates and marketplace; can be disabled in config (enable_internet_features = 0)."
+    security_notes: "Configure IP anonymisation and consent for GDPR/PIPEDA."
+    wall_e: false
+    source: https://matomo.org/
+    verified: true
+
+  - id: plausible-ce
+    name: Plausible Community Edition
+    what: Lightweight, cookie-free web analytics with a single dashboard.
+    category: marketing
+    fields: [marketing]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "AGPL-3.0; fine to self-host for your own sites. Some cloud features are not in CE."
+    install:
+      method: docker
+      spec: "git clone -b v3.2.1 --single-branch https://github.com/plausible/community-edition (compose pulls ghcr.io/plausible/community-edition + ClickHouse + Postgres)"
+      sha256: null
+      user: root
+      notes: "Needs BASE_URL and a 64-byte SECRET_KEY_BASE; CPU must support SSE4.2 (ClickHouse); 2 GB RAM minimum."
+    check: "docker compose -p plausible-ce ps --status running | grep -q plausible"
+    version: "v3.2.1 (checked 2026-12-06, community-edition README)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/plausible/community-edition
+    verified: true
+
+  - id: umami
+    name: Umami
+    what: Simple privacy-focused web analytics.
+    category: marketing
+    fields: [marketing]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "umamisoftware/umami:3.5.1 (+ postgres container)"
+      sha256: null
+      user: root
+      notes: ""
+    check: "docker image inspect umamisoftware/umami:3.5.1 >/dev/null"
+    version: "3.5.1 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "Anonymous telemetry on by default; disable with DISABLE_TELEMETRY=1 (variable name not re-verified)."
+    security_notes: "Change default admin/umami password at first login."
+    wall_e: false
+    source: https://umami.is/
+    verified: true
+
+  - id: posthog-hobby
+    name: PostHog (self-hosted hobby)
+    what: Product analytics, session replay, feature flags and experiments in one app.
+    category: marketing
+    fields: [marketing, data]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "Self-host deployment is MIT (ee/ directory excluded). Officially unsupported, no paid support; all paid-plan features are cloud-only. PostHog suggests cloud beyond ~300k events/month."
+    install:
+      method: script
+      spec: "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/posthog/posthog/HEAD/bin/deploy-hobby)\""
+      sha256: null
+      user: root
+      notes: "Needs 4 vCPU / 16 GB RAM / 30 GB+ and a domain. Script is interactive (asks for domain); agora-install should download, log hash and run with answers pre-filled."
+    check: "docker ps --format '{{.Names}}' | grep -q posthog"
+    version: "rolling (checked 2026-12-06, posthog.com/docs/self-host)"
+    gpu: none
+    disk_gb: 40
+    gui: false
+    network_telemetry: "Sends anonymous usage reports to PostHog unless disabled (verify setting)."
+    security_notes: "Heavy stack (ClickHouse, Kafka); only for groups with a large VPS."
+    wall_e: false
+    source: https://posthog.com/docs/self-host
+    verified: true
+
+  - id: mautic
+    name: Mautic
+    what: Marketing automation (email campaigns, segments, landing pages, lead scoring).
+    category: marketing
+    fields: [marketing]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "mautic/mautic:7.2.3-apache (+ mariadb container)"
+      sha256: null
+      user: root
+      notes: "Sending email needs an SMTP/transactional provider account (group's own)."
+    check: "docker image inspect mautic/mautic:7.2.3-apache >/dev/null"
+    version: "7.2.3 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Stats sharing opt-in prompt in admin."
+    security_notes: "Anti-spam law (CASL in Canada) applies: consent and unsubscribe required."
+    wall_e: false
+    source: https://mautic.org/
+    verified: true
+
+  - id: listmonk
+    name: listmonk
+    what: Fast self-hosted newsletter and mailing-list manager.
+    category: marketing
+    fields: [marketing, writing]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: AGPL; fine to self-host unmodified.
+    install:
+      method: docker
+      spec: "listmonk/listmonk:v6.2.0 (+ postgres container)"
+      sha256: null
+      user: root
+      notes: "v7 is in beta (v7.0.0-beta.3); stay on v6.2.0 stable."
+    check: "docker image inspect listmonk/listmonk:v6.2.0 >/dev/null"
+    version: "v6.2.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 1
+    gui: false
+    network_telemetry: "None known."
+    security_notes: "Needs SMTP credentials; CASL consent rules apply."
+    wall_e: false
+    source: https://listmonk.app/
+    verified: true
+
+  - id: n8n
+    name: n8n
+    what: Visual workflow automation with 400+ integrations and AI agent nodes.
+    category: marketing
+    fields: [marketing, data, ai, general]
+    licence: SUL-1.0
+    licence_flag: source-available
+    licence_notes: "Sustainable Use License: free for internal business, personal and non-commercial use; offering n8n to others (e.g. letting customers connect their own accounts) needs a commercial agreement. .ee files are under the n8n Enterprise License. Agora must not resell or host n8n for groups as a service without a deal; a group running it for itself is fine."
+    install:
+      method: docker
+      spec: "n8nio/n8n:2.50.7"
+      sha256: null
+      user: root
+      notes: "Activepieces (MIT) is the fully open alternative."
+    check: "docker image inspect n8nio/n8n:2.50.7 >/dev/null"
+    version: "2.50.7 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Diagnostics and version notifications on by default; set N8N_DIAGNOSTICS_ENABLED=false and N8N_VERSION_NOTIFICATIONS_ENABLED=false."
+    security_notes: "Code nodes run arbitrary JS/Python; webhooks are internet-facing. Restrict who can edit workflows."
+    wall_e: false
+    source: https://docs.n8n.io/sustainable-use-license/
+    verified: true
+
+  - id: activepieces
+    name: Activepieces
+    what: Open-source no-code automation (Zapier-like) with AI pieces and MCP support.
+    category: marketing
+    fields: [marketing, data, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "Community edition MIT; packages/ee is under a commercial licence."
+    install:
+      method: docker
+      spec: "activepieces/activepieces:0.94.0"
+      sha256: null
+      user: root
+      notes: ""
+    check: "docker image inspect activepieces/activepieces:0.94.0 >/dev/null"
+    version: "0.94.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Telemetry on by default; AP_TELEMETRY_ENABLED=false (verify)."
+    security_notes: "Code pieces execute user code; sandboxing mode should be enabled."
+    wall_e: false
+    source: https://www.activepieces.com/
+    verified: true
+
+  - id: metabase
+    name: Metabase
+    what: Self-service BI dashboards and SQL questions over the group's databases.
+    category: data
+    fields: [marketing, data, stats-social]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "OSS edition AGPL (enterprise/ directory commercial). Fine to self-host unmodified; embedding in a commercial product without the paid licence has AGPL implications."
+    install:
+      method: docker
+      spec: "metabase/metabase:v0.65.8"
+      sha256: null
+      user: root
+      notes: "v0.66 is in beta. Use Postgres as the app DB, not the default H2."
+    check: "docker image inspect metabase/metabase:v0.65.8 >/dev/null"
+    version: "v0.65.8 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Anonymous usage tracking on by default; MB_ANON_TRACKING_ENABLED=false."
+    security_notes: "Read-only DB users for connected sources."
+    wall_e: false
+    source: https://www.metabase.com/
+    verified: true
+
+  - id: ghost
+    name: Ghost
+    what: Publishing platform for blogs and paid newsletters.
+    category: writing
+    fields: [marketing, writing]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "ghost:6.81.2 (+ mysql 8 container)"
+      sha256: null
+      user: root
+      notes: "Official Docker library image; tag inferred from 6.81.2-* variants, confirm plain tag exists."
+    check: "docker image inspect ghost:6.81.2 >/dev/null"
+    version: "6.81.2 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Update check and optional ActivityPub/network features contact Ghost services."
+    security_notes: "Stripe and Mailgun keys are the group's own."
+    wall_e: false
+    source: https://ghost.org/
+    verified: true
+
+  - id: growthbook
+    name: GrowthBook
+    what: Feature flags and A/B-test analysis on top of your own data warehouse.
+    category: marketing
+    fields: [marketing, data, stats-social]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "MIT outside the enterprise directories (GrowthBook Enterprise License)."
+    install:
+      method: docker
+      spec: "growthbook/growthbook:4.4.0 (+ mongo container)"
+      sha256: null
+      user: root
+      notes: ""
+    check: "docker image inspect growthbook/growthbook:4.4.0 >/dev/null"
+    version: "4.4.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "Sends anonymous telemetry by default (opt-out env var, name not verified)."
+    security_notes: ""
+    wall_e: false
+    source: https://www.growthbook.io/
+    verified: true
+
+  - id: twenty-crm
+    name: Twenty CRM
+    what: Modern open-source CRM (Salesforce/HubSpot alternative) with API and workflows.
+    category: marketing
+    fields: [marketing]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "Mostly AGPL-3.0 with an application exception; files marked '@license Enterprise' are commercial; SDK packages MIT."
+    install:
+      method: docker
+      spec: "twentycrm/twenty:v2.68.1 (+ postgres, redis)"
+      sha256: null
+      user: root
+      notes: "Ships very frequently; pin a tag and upgrade deliberately."
+    check: "docker image inspect twentycrm/twenty:v2.68.1 >/dev/null"
+    version: "v2.68.1 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "Telemetry on by default (TELEMETRY_ENABLED=false; verify)."
+    security_notes: "Contact data is personal data (PIPEDA)."
+    wall_e: false
+    source: https://twenty.com/
+    verified: true
+
+  - id: postiz
+    name: Postiz
+    what: Social media scheduler for 30+ platforms with AI post writing (bring your own key).
+    category: marketing
+    fields: [marketing, ai]
+    licence: AGPL-3.0-only
+    licence_flag: copyleft-network
+    licence_notes: "AGPL; no features gated. Each social platform needs the group's own developer app and review (Meta/TikTok/YouTube can take weeks)."
+    install:
+      method: docker
+      spec: "ghcr.io/gitroomhq/postiz-app:<pinned tag> (+ postgres, redis, temporal per upstream compose)"
+      sha256: null
+      user: root
+      notes: "Tag not verified (GHCR not queried)."
+    check: "docker ps --format '{{.Image}}' | grep -q postiz-app"
+    version: "unknown (checked 2026-12-06, README only)"
+    gpu: none
+    disk_gb: 3
+    gui: false
+    network_telemetry: "AI features call the configured LLM provider."
+    security_notes: "Holds OAuth tokens to social accounts; restrict admin access."
+    wall_e: false
+    source: https://github.com/gitroomhq/postiz-app
+    verified: false
+
+  - id: mixpost
+    name: Mixpost (Lite)
+    what: Self-hosted social media scheduling and team collaboration.
+    category: marketing
+    fields: [marketing]
+    licence: MIT
+    licence_flag: none
+    licence_notes: "Lite edition MIT; Pro/Enterprise editions are paid licences."
+    install:
+      method: docker
+      spec: "inovector/mixpost:v2.6.0 (+ mysql, redis)"
+      sha256: null
+      user: root
+      notes: ""
+    check: "docker image inspect inovector/mixpost:v2.6.0 >/dev/null"
+    version: "v2.6.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 2
+    gui: false
+    network_telemetry: "None known."
+    security_notes: ""
+    wall_e: false
+    source: https://mixpost.app/
+    verified: true
+
+  - id: screaming-frog
+    name: Screaming Frog SEO Spider
+    what: Desktop website crawler for technical SEO audits.
+    category: marketing
+    fields: [marketing]
+    licence: proprietary
+    licence_flag: proprietary-paid
+    licence_notes: "Free version limited to 500 URLs per crawl; paid annual licence per user removes limits. Licence is per user, not per server."
+    install:
+      method: manual
+      spec: "Ubuntu .deb from https://www.screamingfrog.co.uk/seo-spider/ (inside the remote-desktop image)"
+      sha256: null
+      user: root
+      notes: "Manual: EULA acceptance at first launch and per-user licence key."
+    check: "command -v screamingfrogseospider"
+    version: "unknown (checked 2026-12-06, not verified)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "Licence validation and update checks."
+    security_notes: "Crawl only sites you are allowed to; respect robots.txt."
+    wall_e: false
+    source: https://www.screamingfrog.co.uk/seo-spider/
+    verified: false
+
+  # ---------------------------------------------------------------- design / media
+  - id: penpot
+    name: Penpot
+    what: Open-source, browser-based design and prototyping tool (Figma alternative) built on SVG.
+    category: design
+    fields: [design, marketing]
+    licence: MPL-2.0
+    licence_flag: copyleft
+    licence_notes: Free for any use, including commercial.
+    install:
+      method: docker
+      spec: "docker-compose.yaml from https://raw.githubusercontent.com/penpot/penpot/main/docker/images/docker-compose.yaml with PENPOT_VERSION=2.19.5"
+      sha256: null
+      user: root
+      notes: "Listens on 9001; put behind proxy. Since 2.20 the backend refuses to start without a stable PENPOT_SECRET_KEY (docs mention 2.20; Docker Hub's newest tag is 2.19.5, so check at install). Admin console enabled by default since 2.19."
+    check: "docker compose -p penpot ps --status running | grep -q penpot-frontend"
+    version: "2.19.5 (checked 2026-12-06, Docker Hub penpotapp/frontend)"
+    gpu: none
+    disk_gb: 4
+    gui: false
+    network_telemetry: "Telemetry flag on by default in the stock compose (disable via PENPOT_FLAGS / PENPOT_TELEMETRY_ENABLED=false; verify)."
+    security_notes: "Replace the public placeholder PENPOT_SECRET_KEY before first start; disable open registration."
+    wall_e: false
+    source: https://help.penpot.app/technical-guide/getting-started/docker/
+    verified: true
+
+  - id: excalidraw
+    name: Excalidraw
+    what: Hand-drawn style collaborative whiteboard for diagrams and sketches.
+    category: design
+    fields: [design, general, writing]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free for any use. Real-time collaboration needs the separate excalidraw-room server.
+    install:
+      method: docker
+      spec: "excalidraw/excalidraw:latest (digest-pin at install; no versioned tags published)"
+      sha256: null
+      user: root
+      notes: "Image only rebuilt occasionally (latest 2026-05); npm @excalidraw/excalidraw 0.18.1 is the library."
+    check: "docker image inspect excalidraw/excalidraw:latest >/dev/null"
+    version: "latest 2026-05-06 / library 0.18.1 (checked 2026-12-06, Docker Hub + npm)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Self-hosted build may still load fonts/libraries from excalidraw.com CDNs (verify)."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/excalidraw/excalidraw
+    verified: true
+
+  - id: tldraw
+    name: tldraw SDK
+    what: Infinite-canvas whiteboard SDK; listed so groups know its licence limits.
+    category: design
+    fields: [design]
+    licence: proprietary
+    licence_flag: source-available
+    licence_notes: "Source-available, not open source. Free in development only; production use needs a licence key (100-day trial, commercial licence, or discretionary hobby licence that requires the 'made with tldraw' watermark). Agora should NOT ship it in default bundles; use Excalidraw instead."
+    install:
+      method: manual
+      spec: "npm install tldraw@5.7.0 + licence key from tldraw.dev"
+      sha256: null
+      user: workspace
+      notes: "Manual because a licence key must be obtained by the group."
+    check: "npm ls tldraw >/dev/null"
+    version: "5.7.0 (checked 2026-12-06, npm registry)"
+    gpu: none
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "Trial licences send analytics pings."
+    security_notes: ""
+    wall_e: false
+    source: https://tldraw.dev/community/license
+    verified: true
+
+  - id: inkscape
+    name: Inkscape
+    what: Vector graphics editor (SVG), with a headless CLI for batch export.
+    category: design
+    fields: [design, humanities, writing]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "GPL (exact version not re-verified); free for any use, your artwork is yours."
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/inkscape:1.4.2"
+      sha256: null
+      user: root
+      notes: "Browser GUI via Selkies. For headless conversion install apt 'inkscape' (1.2.2) on the host and use inkscape --export-type=png."
+    check: "docker image inspect lscr.io/linuxserver/inkscape:1.4.2 >/dev/null"
+    version: "1.4.2 (checked 2026-12-06, Docker Hub linuxserver/inkscape)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "None (update check off on Linux builds)."
+    security_notes: ""
+    wall_e: false
+    source: https://inkscape.org/
+    verified: true
+
+  - id: gimp
+    name: GIMP
+    what: Raster image editor for photo retouching and compositing.
+    category: design
+    fields: [design]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/gimp:latest (digest-pin; tags are commit hashes)"
+      sha256: null
+      user: root
+      notes: "Noble apt has 2.10.36; the linuxserver image tracks GIMP 3.x (version not shown in tag)."
+    check: "docker image inspect lscr.io/linuxserver/gimp:latest >/dev/null"
+    version: "3.x (checked 2026-12-06, Docker Hub; exact version not verified)"
+    gpu: none
+    disk_gb: 2
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.gimp.org/
+    verified: false
+
+  - id: krita
+    name: Krita
+    what: Digital painting and illustration application.
+    category: design
+    fields: [design]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/krita:5.3.5"
+      sha256: null
+      user: root
+      notes: "Pen tablets over a browser stream work but with limited pressure support."
+    check: "docker image inspect lscr.io/linuxserver/krita:5.3.5 >/dev/null"
+    version: "5.3.5 (checked 2026-12-06, Docker Hub linuxserver/krita)"
+    gpu: optional
+    disk_gb: 2
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://krita.org/
+    verified: true
+
+  - id: blender
+    name: Blender
+    what: 3D modelling, animation and rendering suite; renders headless with blender -b.
+    category: design
+    fields: [design, engineering, humanities]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "GPL; your renders and .blend content are yours. Free for any use."
+    install:
+      method: binary
+      spec: "blender-5.2.x-linux-x64.tar.xz (LTS) from https://download.blender.org/release/Blender5.2/ unpacked to /opt/blender; GUI via lscr.io/linuxserver/blender:5.3.0"
+      sha256: null
+      user: root
+      notes: "Upstream publishes .sha256 files next to each tarball: record them. Noble apt has 4.0.2 (old). Headless GPU rendering (Cycles CUDA/OptiX) needs the NVIDIA driver on the host."
+    check: "/opt/blender/blender -b --version"
+    version: "5.2 LTS / 5.3 latest (checked 2026-12-06, blender.org release pages via search + Docker Hub)"
+    gpu: optional
+    disk_gb: 2
+    gui: true
+    network_telemetry: "Online access (extensions) is off by default and asked on first run."
+    security_notes: ".blend files can embed Python: keep 'Auto Run Python Scripts' off for untrusted files (use -b --disable-autoexec when rendering others' files)."
+    wall_e: false
+    source: https://www.blender.org/
+    verified: true
+
+  - id: darktable
+    name: darktable
+    what: Raw photo workflow and non-destructive photo editing.
+    category: design
+    fields: [design]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/darktable:25.6.2"
+      sha256: null
+      user: root
+      notes: "darktable-cli works headless for batch exports."
+    check: "docker image inspect lscr.io/linuxserver/darktable:25.6.2 >/dev/null"
+    version: "25.6.2 image tag (checked 2026-12-06, Docker Hub linuxserver/darktable)"
+    gpu: optional
+    disk_gb: 2
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.darktable.org/
+    verified: true
+
+  - id: scribus
+    name: Scribus
+    what: Desktop publishing for posters, brochures and print-ready PDFs.
+    category: design
+    fields: [design, writing, marketing]
+    licence: GPL-2.0-or-later
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: apt
+      spec: "scribus (install inside the webtop remote-desktop image)"
+      sha256: null
+      user: root
+      notes: "No linuxserver single-app image found."
+    check: "command -v scribus"
+    version: "1.6.1 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: none
+    disk_gb: 0.5
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://www.scribus.net/
+    verified: true
+
+  - id: media-cli
+    name: FFmpeg + ImageMagick
+    what: Command-line audio/video transcoding and image conversion, the backbone of most media scripts.
+    category: media
+    fields: [design, humanities, general]
+    licence: "LGPL-2.1-or-later AND ImageMagick"
+    licence_flag: copyleft
+    licence_notes: "FFmpeg LGPL/GPL depending on build (Ubuntu's is GPL with patented codecs; commercial distribution of encoders can need patent licences). ImageMagick uses its own Apache-like ImageMagick licence."
+    install:
+      method: apt
+      spec: "ffmpeg imagemagick"
+      sha256: null
+      user: root
+      notes: "conda-forge ffmpeg 9.1 / imagemagick 7.1.2 are newer if needed."
+    check: "ffmpeg -version && convert -version"
+    version: "ffmpeg 6.1.1, ImageMagick 6.9.12 (checked 2026-12-06, Ubuntu noble archive)"
+    gpu: optional
+    disk_gb: 0.5
+    gui: false
+    network_telemetry: "None."
+    security_notes: "Both parse untrusted files: keep patched; Ubuntu's ImageMagick policy.xml blocks risky coders (PS/PDF) by default."
+    wall_e: false
+    source: https://ffmpeg.org/
+    verified: true
+
+  - id: kdenlive-audacity
+    name: Kdenlive + Audacity
+    what: Non-linear video editor and multi-track audio editor.
+    category: media
+    fields: [design, humanities, marketing]
+    licence: GPL-3.0-or-later
+    licence_flag: copyleft
+    licence_notes: "Kdenlive GPL-2.0+/3.0, Audacity GPL-3.0 (some parts GPL-2.0). Free for any use."
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/kdenlive:26.08.3 and lscr.io/linuxserver/audacity:4.0.2"
+      sha256: null
+      user: root
+      notes: "Video editing over a browser stream is usable for rough cuts; heavy editing is better local. Kdenlive renders headless with melt."
+    check: "docker image inspect lscr.io/linuxserver/kdenlive:26.08.3 >/dev/null && docker image inspect lscr.io/linuxserver/audacity:4.0.2 >/dev/null"
+    version: "Kdenlive 26.08.3, Audacity 4.0.2 (checked 2026-12-06, Docker Hub linuxserver)"
+    gpu: optional
+    disk_gb: 4
+    gui: true
+    network_telemetry: "Audacity has update checks and opt-in error reporting; audio.com upload integration is optional."
+    security_notes: ""
+    wall_e: false
+    source: https://kdenlive.org/
+    verified: true
+
+  - id: comfyui
+    name: ComfyUI
+    what: Node-graph interface for running image, video and audio generation models locally.
+    category: design
+    fields: [design, ai]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "ComfyUI is GPL-3.0. Models are separate and each has its own terms (see flux-models)."
+    install:
+      method: uv-tool
+      spec: "comfy-cli==1.29.0 then comfy --skip-prompt install --nvidia (into /opt/agora/comfyui)"
+      sha256: null
+      user: root
+      notes: "comfy-cli is the official installer. CPU mode exists but is impractically slow."
+    check: "test -f /opt/agora/comfyui/main.py"
+    version: "comfy-cli 1.29.0 (checked 2026-12-06, PyPI); ComfyUI version not pinned"
+    gpu: optional
+    disk_gb: 40
+    gui: false
+    network_telemetry: "comfy-cli asks to enable usage tracking (answer no via --skip-prompt / comfy tracking disable). ComfyUI-Manager fetches node lists from GitHub."
+    security_notes: "No built-in auth: bind to localhost and reach through the authenticated proxy. Custom nodes run arbitrary Python; prefer .safetensors over pickle .ckpt files."
+    wall_e: false
+    source: https://github.com/comfyanonymous/ComfyUI
+    verified: true
+
+  - id: invokeai
+    name: InvokeAI
+    what: Polished web UI for image generation with canvas, inpainting and model manager.
+    category: design
+    fields: [design, ai]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: "Apache-2.0; models carry their own licences."
+    install:
+      method: uv-pip
+      spec: "invokeai==6.14.4"
+      sha256: null
+      user: root
+      notes: "Separate venv; upstream also ships an official container (ghcr.io/invoke-ai/invokeai)."
+    check: "invokeai-web --help >/dev/null"
+    version: "6.14.4 (checked 2026-12-06, PyPI)"
+    gpu: optional
+    disk_gb: 30
+    gui: false
+    network_telemetry: "Downloads models from Hugging Face; no telemetry known."
+    security_notes: "Multi-user mode is limited: one instance per group behind proxy auth."
+    wall_e: false
+    source: https://github.com/invoke-ai/InvokeAI
+    verified: true
+
+  - id: flux-models
+    name: FLUX.2 image models (klein 4B open; dev/9B non-commercial)
+    what: Black Forest Labs text-to-image and editing weights used by ComfyUI/InvokeAI.
+    category: design
+    fields: [design, ai]
+    licence: Apache-2.0
+    licence_flag: model-terms
+    licence_notes: "FLUX.2 [klein] 4B and 4B Base plus the FLUX.2 autoencoder are Apache-2.0 (commercial OK). FLUX.2 [dev] and all [klein] 9B variants are under the FLUX Non-Commercial License. FLUX.1 [dev] is also non-commercial. Stable Diffusion 3.x uses the Stability Community License (free under a revenue threshold). Agora may preinstall only the Apache-2.0 weights; non-commercial weights are user-downloaded after reading the terms."
+    install:
+      method: manual
+      spec: "huggingface-cli download black-forest-labs/FLUX.2-klein-4B (others gated, per user)"
+      sha256: null
+      user: workspace
+      notes: "Manual because several variants are gated and non-commercial."
+    check: "ls /opt/agora/comfyui/models/diffusion_models | grep -qi flux"
+    version: "FLUX.2 (checked 2026-12-06, black-forest-labs/flux2 README)"
+    gpu: required
+    disk_gb: 25
+    gui: false
+    network_telemetry: "Download from Hugging Face only."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/black-forest-labs/flux2
+    verified: true
+
+  # ---------------------------------------------------------------- remote desktop (browser access to GUI apps)
+  - id: linuxserver-webtop
+    name: linuxserver.io Webtop (Selkies)
+    what: Full Linux desktop (Ubuntu KDE/XFCE etc.) in a container, streamed to the browser.
+    category: remote-desktop
+    fields: [general, design, engineering, medicine, earth-climate]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "linuxserver.io images are GPL-3.0; apps inside keep their own licences. Free for any use."
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/webtop:ubuntu-kde (pin the -ls build tag, e.g. ubuntu-kde-f783cf76-ls196) with --shm-size=1gb"
+      sha256: null
+      user: root
+      notes: "Latest is now Selkies-based (Selkies 2.3+). Ports 3000 (HTTP, must be proxied) / 3001 (HTTPS). Optional GPU via /dev/dri or NVIDIA (driver 580+). Install GUI apps (QGIS, Scribus, PsychoPy, 3D Slicer) into a derived image."
+    check: "docker image inspect lscr.io/linuxserver/webtop:ubuntu-kde >/dev/null"
+    version: "ubuntu-kde ls196 (checked 2026-12-06, Docker Hub)"
+    gpu: optional
+    disk_gb: 4
+    gui: true
+    network_telemetry: "None."
+    security_notes: "No auth by default; built-in terminal has passwordless sudo. Never expose directly: only behind Agora's authenticated reverse proxy or tailnet, HTTPS required for WebCodecs."
+    wall_e: false
+    source: https://docs.linuxserver.io/images/docker-webtop
+    verified: true
+
+  - id: linuxserver-selkies-apps
+    name: linuxserver.io single-app Selkies images
+    what: One container per GUI app (Blender, Krita, Inkscape, KiCad, FreeCAD, darktable, Kdenlive, Audacity...) streamed to a browser tab.
+    category: remote-desktop
+    fields: [general, design, engineering]
+    licence: GPL-3.0-only
+    licence_flag: copyleft
+    licence_notes: "Image packaging GPL-3.0; each app keeps its own licence."
+    install:
+      method: docker
+      spec: "lscr.io/linuxserver/<app>:<version> on base lscr.io/linuxserver/baseimage-selkies"
+      sha256: null
+      user: root
+      notes: "Preferred over a full desktop for single-purpose use: smaller, isolated, per-app volumes. Same ports/auth model as webtop."
+    check: "docker image ls 'lscr.io/linuxserver/*' --format '{{.Repository}}' | grep -q linuxserver"
+    version: "per app (checked 2026-12-06, Docker Hub)"
+    gpu: optional
+    disk_gb: 2
+    gui: true
+    network_telemetry: "None."
+    security_notes: "Same as webtop: passwordless sudo inside, no auth by default."
+    wall_e: false
+    source: https://docs.linuxserver.io/images/docker-baseimage-selkies/
+    verified: true
+
+  - id: jupyter-remote-desktop-proxy
+    name: Jupyter Remote Desktop Proxy
+    what: Adds a 'Desktop' launcher to JupyterHub that opens an XFCE desktop over noVNC, reusing hub login.
+    category: remote-desktop
+    fields: [general]
+    licence: BSD-3-Clause
+    licence_flag: none
+    licence_notes: "BSD-3-Clause; TigerVNC GPL-2.0. Free for any use."
+    install:
+      method: uv-pip
+      spec: "jupyter-remote-desktop-proxy==3.0.1 (into the single-user env) + apt tigervnc-standalone-server tigervnc-tools xfce4 dbus-x11"
+      sha256: null
+      user: root
+      notes: "Best integration with the workspace's existing JupyterHub (no extra auth surface). VNC is less smooth than Selkies for 3D/video."
+    check: "python3 -c 'import jupyter_remote_desktop_proxy' && command -v vncserver"
+    version: "3.0.1 (checked 2026-12-06, PyPI); TigerVNC 1.13.1 (Ubuntu noble)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "None."
+    security_notes: "Runs as the hub user; inherits JupyterHub auth."
+    wall_e: false
+    source: https://github.com/jupyterhub/jupyter-remote-desktop-proxy
+    verified: true
+
+  - id: selkies
+    name: Selkies (GStreamer/WebRTC streaming)
+    what: Low-latency WebRTC desktop streaming engine with GPU encoding; the engine inside linuxserver webtop.
+    category: remote-desktop
+    fields: [general]
+    licence: MPL-2.0
+    licence_flag: copyleft
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "Use via lscr.io/linuxserver/baseimage-selkies (direct install is advanced)"
+      sha256: null
+      user: root
+      notes: "WebRTC may need a TURN server when users are behind strict NAT; over HTTPS websockets mode avoids it."
+    check: "docker image inspect lscr.io/linuxserver/webtop:ubuntu-kde >/dev/null"
+    version: "2.3+ in linuxserver images (checked 2026-12-06, linuxserver docs)"
+    gpu: optional
+    disk_gb: 1
+    gui: true
+    network_telemetry: "None."
+    security_notes: ""
+    wall_e: false
+    source: https://github.com/selkies-project/selkies
+    verified: true
+
+  - id: guacamole
+    name: Apache Guacamole
+    what: Clientless HTML5 gateway to VNC/RDP/SSH sessions with its own users, MFA and session recording.
+    category: remote-desktop
+    fields: [general]
+    licence: Apache-2.0
+    licence_flag: none
+    licence_notes: Free for any use.
+    install:
+      method: docker
+      spec: "guacamole/guacamole:1.6.0 + guacamole/guacd:1.6.0 (+ postgres for auth)"
+      sha256: null
+      user: root
+      notes: "Good when a group's own server already runs xrdp/VNC desktops, or for SSO via OIDC (Keycloak) extension."
+    check: "docker image inspect guacamole/guacamole:1.6.0 >/dev/null"
+    version: "1.6.0 (checked 2026-12-06, Docker Hub)"
+    gpu: none
+    disk_gb: 1
+    gui: true
+    network_telemetry: "None."
+    security_notes: "Default guacadmin/guacadmin must be changed immediately; enable TOTP or OIDC."
+    wall_e: false
+    source: https://guacamole.apache.org/
+    verified: true
+
+  - id: kasm-workspaces
+    name: Kasm Workspaces
+    what: Container-streaming platform that serves desktops and apps to the browser with an admin console.
+    category: remote-desktop
+    fields: [general]
+    licence: proprietary
+    licence_flag: noncommercial
+    licence_notes: "Community Edition is free for testing, nonprofit and eligible non-commercial use, up to 5 concurrent sessions; commercial use needs paid licences. Agora should not preinstall it by default since many groups are commercial."
+    install:
+      method: manual
+      spec: "kasm_release_1.19.0 tarball install.sh from kasm.com (interactive EULA)"
+      sha256: null
+      user: root
+      notes: "Manual because the installer requires EULA acceptance and licence terms depend on group type."
+    check: "docker ps --format '{{.Names}}' | grep -q kasm_api"
+    version: "1.19.0 (checked 2026-12-06, Docker Hub kasmweb/workspaces + docs.kasm.com)"
+    gpu: optional
+    disk_gb: 50
+    gui: true
+    network_telemetry: "Licence/usage checks with Kasm (not verified)."
+    security_notes: "Heavy (needs its own ports/DB); overlaps with Agora's proxy."
+    wall_e: false
+    source: https://docs.kasm.com/docs/reference/license
+    verified: true

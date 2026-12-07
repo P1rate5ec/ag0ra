@@ -1,0 +1,20 @@
+# Loki single-binary config for app/proxy log retention of 14 days (OPSEC P1-2). Telemetry host only. Not run.
+auth_enabled: false
+server: {http_listen_address: 127.0.0.1, http_listen_port: 3100}
+common:
+  path_prefix: /var/lib/loki
+  replication_factor: 1
+  ring: {instance_addr: 127.0.0.1, kvstore: {store: inmemory}}
+  storage: {filesystem: {chunks_directory: /var/lib/loki/chunks, rules_directory: /var/lib/loki/rules}}
+schema_config:
+  configs:
+    - {from: "2026-01-01", store: tsdb, object_store: filesystem, schema: v13, index: {prefix: index_, period: 24h}}
+limits_config:
+  retention_period: 336h          # 14 days
+  allow_structured_metadata: false
+compactor:
+  working_directory: /var/lib/loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+  retention_delete_delay: 2h
+analytics: {reporting_enabled: false}   # no phone-home

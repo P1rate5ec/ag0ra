@@ -1,0 +1,2756 @@
+[
+ {
+  "name": "GET seals / My seals",
+  "method": "GET",
+  "path": "/seal/mine",
+  "single": false
+ },
+ {
+  "name": "GET ip-registry / My records",
+  "method": "GET",
+  "path": "/ipregistry/records",
+  "single": false
+ },
+ {
+  "name": "GET ip-registry / Public registry",
+  "method": "GET",
+  "path": "/ipregistry/public",
+  "single": false
+ },
+ {
+  "name": "GET missing-piece / My requests",
+  "method": "GET",
+  "path": "/missingpiece/requests/mine",
+  "single": false
+ },
+ {
+  "name": "GET missing-piece / Inbox",
+  "method": "GET",
+  "path": "/missingpiece/inbox",
+  "single": false
+ },
+ {
+  "name": "GET missing-piece / Open board",
+  "method": "GET",
+  "path": "/missingpiece/board",
+  "single": false
+ },
+ {
+  "name": "GET opportunities / Opportunities",
+  "method": "GET",
+  "path": "/missingpiece/opportunities",
+  "single": false
+ },
+ {
+  "name": "GET opportunities / Team invites",
+  "method": "GET",
+  "path": "/missingpiece/team-invites",
+  "single": false
+ },
+ {
+  "name": "GET replicate / Replication challenges",
+  "method": "GET",
+  "path": "/missingpiece/replications",
+  "single": false
+ },
+ {
+  "name": "GET ledger / Contributions",
+  "method": "GET",
+  "path": "/ledger/groups/$group/contributions",
+  "single": false
+ },
+ {
+  "name": "GET ledger / CRediT summary (export)",
+  "method": "GET",
+  "path": "/ledger/groups/$group/summary",
+  "single": true
+ },
+ {
+  "name": "GET ledger / Collaboration agreements",
+  "method": "GET",
+  "path": "/ledger/groups/$group/agreements",
+  "single": false
+ },
+ {
+  "name": "GET governance / Charter",
+  "method": "GET",
+  "path": "/governance/groups/$group/charter",
+  "single": true
+ },
+ {
+  "name": "GET governance / Proposals",
+  "method": "GET",
+  "path": "/governance/groups/$group/proposals",
+  "single": false
+ },
+ {
+  "name": "GET governance / My disputes",
+  "method": "GET",
+  "path": "/governance/disputes",
+  "single": false
+ },
+ {
+  "name": "GET dead-ends / My dead ends",
+  "method": "GET",
+  "path": "/feed/dead-ends",
+  "single": false
+ },
+ {
+  "name": "GET paper-rooms / Paper rooms",
+  "method": "GET",
+  "path": "/paperrooms",
+  "single": false
+ },
+ {
+  "name": "GET agents / Personal agent",
+  "method": "GET",
+  "path": "/agents/personal",
+  "single": true
+ },
+ {
+  "name": "GET agents / Approvals queue",
+  "method": "GET",
+  "path": "/agents/approvals",
+  "single": false
+ },
+ {
+  "name": "GET agents / Usage",
+  "method": "GET",
+  "path": "/agents/usage",
+  "single": true
+ },
+ {
+  "name": "GET bots / Installed in this group",
+  "method": "GET",
+  "path": "/bots/groups/$group",
+  "single": false
+ },
+ {
+  "name": "GET bots / Directory",
+  "method": "GET",
+  "path": "/bots/directory",
+  "single": false
+ },
+ {
+  "name": "GET payments / My wallet",
+  "method": "GET",
+  "path": "/payments/me/wallet",
+  "single": true
+ },
+ {
+  "name": "GET payments / Group wallet",
+  "method": "GET",
+  "path": "/payments/groups/$group/wallet",
+  "single": true
+ },
+ {
+  "name": "GET payments / Split plans",
+  "method": "GET",
+  "path": "/payments/groups/$group/plans",
+  "single": false
+ },
+ {
+  "name": "GET payments / Contributions due",
+  "method": "GET",
+  "path": "/payments/groups/$group/contributions",
+  "single": false
+ },
+ {
+  "name": "GET workspaces / Catalog",
+  "method": "GET",
+  "path": "/workspaces/catalog",
+  "single": true
+ },
+ {
+  "name": "GET workspaces / This group's workspaces",
+  "method": "GET",
+  "path": "/workspaces/groups/$group",
+  "single": false
+ },
+ {
+  "name": "GET assists / Received",
+  "method": "GET",
+  "path": "/assists/received",
+  "single": false
+ },
+ {
+  "name": "GET assists / Given",
+  "method": "GET",
+  "path": "/assists/given",
+  "single": false
+ },
+ {
+  "name": "GET rosetta / Your report",
+  "method": "GET",
+  "path": "/rosetta/report",
+  "single": true
+ },
+ {
+  "name": "GET neutral-ground / Sessions",
+  "method": "GET",
+  "path": "/neutralground/sessions",
+  "single": false
+ },
+ {
+  "name": "GET signed-skills / Skills",
+  "method": "GET",
+  "path": "/signedskills/skills",
+  "single": false
+ },
+ {
+  "name": "GET signed-skills / My skills",
+  "method": "GET",
+  "path": "/signedskills/skills/mine",
+  "single": false
+ },
+ {
+  "name": "GET signed-skills / Installed in this group",
+  "method": "GET",
+  "path": "/signedskills/installs?target_kind=group&target_id=$group",
+  "single": false
+ },
+ {
+  "name": "GET has-anyone-tried / My questions",
+  "method": "GET",
+  "path": "/tally/questions",
+  "single": false
+ },
+ {
+  "name": "GET front-desk / My desks",
+  "method": "GET",
+  "path": "/frontdesk/desks/mine",
+  "single": false
+ },
+ {
+  "name": "GET second-opinion / My escalations",
+  "method": "GET",
+  "path": "/secondopinion/escalations/mine",
+  "single": false
+ },
+ {
+  "name": "GET second-opinion / Expert inbox",
+  "method": "GET",
+  "path": "/secondopinion/inbox",
+  "single": false
+ },
+ {
+  "name": "GET second-opinion / My expert profile",
+  "method": "GET",
+  "path": "/secondopinion/expert",
+  "single": true
+ },
+ {
+  "name": "GET favor-loops / My offers and asks",
+  "method": "GET",
+  "path": "/favorloops/items/mine",
+  "single": false
+ },
+ {
+  "name": "GET favor-loops / My loops",
+  "method": "GET",
+  "path": "/favorloops/loops/mine",
+  "single": false
+ },
+ {
+  "name": "GET anomaly-drawer / My anomalies",
+  "method": "GET",
+  "path": "/anomaly/entries",
+  "single": false
+ },
+ {
+  "name": "GET grant-shelf / Search the shelf",
+  "method": "GET",
+  "path": "/grantshelf/search",
+  "single": false
+ },
+ {
+  "name": "GET grant-shelf / My applications",
+  "method": "GET",
+  "path": "/grantshelf/applications/mine",
+  "single": false
+ },
+ {
+  "name": "GET grant-shelf / Loan requests to me",
+  "method": "GET",
+  "path": "/grantshelf/loans/incoming",
+  "single": false
+ },
+ {
+  "name": "GET many-hands / Open studies",
+  "method": "GET",
+  "path": "/manyhands/studies",
+  "single": false
+ },
+ {
+  "name": "GET many-hands / Mine",
+  "method": "GET",
+  "path": "/manyhands/mine",
+  "single": false
+ },
+ {
+  "name": "GET settle-it / My disagreements",
+  "method": "GET",
+  "path": "/settleit/disputes",
+  "single": false
+ },
+ {
+  "name": "GET pro-am / Open requests",
+  "method": "GET",
+  "path": "/proam/requests",
+  "single": false
+ },
+ {
+  "name": "GET pro-am / My requests",
+  "method": "GET",
+  "path": "/proam/requests/mine",
+  "single": false
+ },
+ {
+  "name": "GET pro-am / My amateur profile",
+  "method": "GET",
+  "path": "/proam/profile",
+  "single": true
+ },
+ {
+  "name": "GET over-my-shoulder / My help requests",
+  "method": "GET",
+  "path": "/overmyshoulder/requests/mine",
+  "single": false
+ },
+ {
+  "name": "GET over-my-shoulder / Pings for me",
+  "method": "GET",
+  "path": "/overmyshoulder/pings",
+  "single": false
+ },
+ {
+  "name": "GET outside-ear / Resources",
+  "method": "GET",
+  "path": "/outsideear/resources",
+  "single": false
+ },
+ {
+  "name": "GET outside-ear / Your pen name",
+  "method": "GET",
+  "path": "/profile/persona",
+  "single": true
+ },
+ {
+  "name": "GET outside-ear / My requests",
+  "method": "GET",
+  "path": "/outsideear/requests",
+  "single": false
+ },
+ {
+  "name": "GET outside-ear / Offers",
+  "method": "GET",
+  "path": "/outsideear/offers",
+  "single": false
+ },
+ {
+  "name": "GET references / Labs",
+  "method": "GET",
+  "path": "/labrefs/labs",
+  "single": false
+ },
+ {
+  "name": "GET references / My inquiries",
+  "method": "GET",
+  "path": "/labrefs/inquiries",
+  "single": false
+ },
+ {
+  "name": "GET references / Inbox",
+  "method": "GET",
+  "path": "/labrefs/inbox",
+  "single": false
+ },
+ {
+  "name": "GET folklore / Entries",
+  "method": "GET",
+  "path": "/folklore/entries",
+  "single": false
+ },
+ {
+  "name": "GET folklore / My statements",
+  "method": "GET",
+  "path": "/folklore/statements/mine",
+  "single": false
+ },
+ {
+  "name": "GET race-radar / Alerts",
+  "method": "GET",
+  "path": "/raceradar/groups/$group/alerts",
+  "single": false
+ },
+ {
+  "name": "GET race-radar / Fingerprints",
+  "method": "GET",
+  "path": "/raceradar/groups/$group/fingerprints",
+  "single": false
+ },
+ {
+  "name": "GET unfinished-business / Exit interviews",
+  "method": "GET",
+  "path": "/handover/interviews",
+  "single": false
+ },
+ {
+  "name": "GET unfinished-business / Projects on offer",
+  "method": "GET",
+  "path": "/handover/offers",
+  "single": false
+ },
+ {
+  "name": "GET who-has-this-data / My requests",
+  "method": "GET",
+  "path": "/datafinder/requests",
+  "single": false
+ },
+ {
+  "name": "GET forgetful-referee / Sessions",
+  "method": "GET",
+  "path": "/referee/sessions",
+  "single": false
+ },
+ {
+  "name": "GET traveling-analysis / Packages",
+  "method": "GET",
+  "path": "/travelinganalysis/packages",
+  "single": false
+ },
+ {
+  "name": "GET score / Proposals",
+  "method": "GET",
+  "path": "/score/proposals",
+  "single": false
+ },
+ {
+  "name": "GET field-verdict / My standing",
+  "method": "GET",
+  "path": "/fieldverdict/me",
+  "single": true
+ },
+ {
+  "name": "GET field-verdict / My questions",
+  "method": "GET",
+  "path": "/fieldverdict/questions/mine",
+  "single": false
+ },
+ {
+  "name": "GET fine-tuning-labs / Labs",
+  "method": "GET",
+  "path": "/ftlabs/labs",
+  "single": false
+ },
+ {
+  "name": "GET fine-tuning-labs / My engagements",
+  "method": "GET",
+  "path": "/ftlabs/engagements",
+  "single": false
+ },
+ {
+  "name": "GET agent-passport / Signing keys",
+  "method": "GET",
+  "path": "/passport/keys",
+  "single": true
+ },
+ {
+  "name": "GET own-agent / My agents",
+  "method": "GET",
+  "path": "/byoagent/agents",
+  "single": false
+ },
+ {
+  "name": "GET own-agent / Approvals",
+  "method": "GET",
+  "path": "/byoagent/approvals",
+  "single": false
+ },
+ {
+  "name": "GET pilot-match / My pilots",
+  "method": "GET",
+  "path": "/pilotmatch/pilots/mine",
+  "single": false
+ },
+ {
+  "name": "GET pilot-match / Inbox",
+  "method": "GET",
+  "path": "/pilotmatch/inbox",
+  "single": false
+ },
+ {
+  "name": "GET co-op-model / My co-ops",
+  "method": "GET",
+  "path": "/coopmodel/coops/mine",
+  "single": false
+ },
+ {
+  "name": "GET near-miss / My reports",
+  "method": "GET",
+  "path": "/nearmiss/reports/mine?group_id=$group",
+  "single": false
+ },
+ {
+  "name": "GET near-miss / Circles",
+  "method": "GET",
+  "path": "/nearmiss/circles?group_id=$group",
+  "single": false
+ },
+ {
+  "name": "GET publishing / This group's manuscripts",
+  "method": "GET",
+  "path": "/publishing/manuscripts?group_id=$group",
+  "single": false
+ },
+ {
+  "name": "GET publishing / Review invitations",
+  "method": "GET",
+  "path": "/publishing/invitations/mine",
+  "single": false
+ },
+ {
+  "name": "GET making-of / Stories",
+  "method": "GET",
+  "path": "/makingof/stories?group_id=$group",
+  "single": false
+ },
+ {
+  "name": "GET making-of / My opt-ins",
+  "method": "GET",
+  "path": "/makingof/optins",
+  "single": false
+ },
+ {
+  "name": "GET human-hand / Categories",
+  "method": "GET",
+  "path": "/humanhand/categories",
+  "single": false
+ },
+ {
+  "name": "GET human-hand / My records",
+  "method": "GET",
+  "path": "/humanhand/records",
+  "single": false
+ },
+ {
+  "name": "GET rulebooks / Templates",
+  "method": "GET",
+  "path": "/rulebooks/templates",
+  "single": false
+ },
+ {
+  "name": "GET rulebooks / This group's rulebook",
+  "method": "GET",
+  "path": "/rulebooks/groups/$group",
+  "single": true
+ },
+ {
+  "name": "POST ip-registry / My records",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "private"
+  }
+ },
+ {
+  "name": "POST ip-registry / My records (all fields)",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "private"
+  }
+ },
+ {
+  "name": "POST missing-piece / My requests",
+  "method": "POST",
+  "path": "/missingpiece/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "visibility": "targeted"
+  }
+ },
+ {
+  "name": "POST missing-piece / My requests (all fields)",
+  "method": "POST",
+  "path": "/missingpiece/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "skills": [
+    "example"
+   ],
+   "field": "example text for the contract check",
+   "visibility": "targeted"
+  }
+ },
+ {
+  "name": "POST opportunities / Opportunities",
+  "method": "POST",
+  "path": "/missingpiece/opportunities",
+  "body": {
+   "kind": "grant",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST opportunities / Opportunities (all fields)",
+  "method": "POST",
+  "path": "/missingpiece/opportunities",
+  "body": {
+   "kind": "grant",
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "fields": [
+    "example"
+   ],
+   "deadline": "2027-01-31",
+   "url": "https://example.org/call"
+  }
+ },
+ {
+  "name": "POST replicate / Replication challenges",
+  "method": "POST",
+  "path": "/missingpiece/replications",
+  "body": {
+   "subject_kind": "paper",
+   "subject_id": "example text for the contract check",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST replicate / Replication challenges (all fields)",
+  "method": "POST",
+  "path": "/missingpiece/replications",
+  "body": {
+   "subject_kind": "paper",
+   "subject_id": "example text for the contract check",
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "code_url": "https://example.org/code",
+   "data_url": "https://example.org/data"
+  }
+ },
+ {
+  "name": "POST ledger / Contributions",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "code"
+  }
+ },
+ {
+  "name": "POST ledger / Contributions (all fields)",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "code",
+   "description": "example text for the contract check",
+   "credit_roles": [
+    "Software",
+    "Formal analysis"
+   ],
+   "links": [
+    "https://example.org/commit/1"
+   ]
+  }
+ },
+ {
+  "name": "POST ledger / Collaboration agreements",
+  "method": "POST",
+  "path": "/ledger/agreements",
+  "body": {
+   "group_id": "$group"
+  }
+ },
+ {
+  "name": "POST ledger / Collaboration agreements (all fields)",
+  "method": "POST",
+  "path": "/ledger/agreements",
+  "body": {
+   "group_id": "$group",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST governance / Charter",
+  "method": "POST",
+  "path": "/governance/groups/$group/charter",
+  "body": {
+   "template": "standard"
+  }
+ },
+ {
+  "name": "POST governance / Charter (all fields)",
+  "method": "POST",
+  "path": "/governance/groups/$group/charter",
+  "body": {
+   "template": "standard"
+  }
+ },
+ {
+  "name": "POST governance / Proposals",
+  "method": "POST",
+  "path": "/governance/groups/$group/proposals",
+  "body": {
+   "title": "example text for the contract check",
+   "action": "custom"
+  }
+ },
+ {
+  "name": "POST governance / Proposals (all fields)",
+  "method": "POST",
+  "path": "/governance/groups/$group/proposals",
+  "body": {
+   "title": "example text for the contract check",
+   "action": "custom",
+   "payload": {}
+  }
+ },
+ {
+  "name": "POST governance / My disputes",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "contribution",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST governance / My disputes (all fields)",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "contribution",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST dead-ends / My dead ends",
+  "method": "POST",
+  "path": "/feed/dead-ends",
+  "body": {
+   "title": "example text for the contract check",
+   "visibility": "private"
+  }
+ },
+ {
+  "name": "POST dead-ends / My dead ends (all fields)",
+  "method": "POST",
+  "path": "/feed/dead-ends",
+  "body": {
+   "title": "example text for the contract check",
+   "body": "example text for the contract check",
+   "methods": [
+    "example"
+   ],
+   "visibility": "private"
+  }
+ },
+ {
+  "name": "POST paper-rooms / Paper rooms",
+  "method": "POST",
+  "path": "/paperrooms",
+  "body": {
+   "identifier": "10.1234/agora.contract",
+   "audience": "mine"
+  }
+ },
+ {
+  "name": "POST paper-rooms / Paper rooms (all fields)",
+  "method": "POST",
+  "path": "/paperrooms",
+  "body": {
+   "identifier": "10.1234/agora.contract",
+   "audience": "mine"
+  }
+ },
+ {
+  "name": "POST paper-rooms / Start a journal club",
+  "method": "POST",
+  "path": "/paperrooms/clubs",
+  "body": {
+   "group_id": "$group",
+   "name": "example text for the contract check",
+   "cadence": "weekly"
+  }
+ },
+ {
+  "name": "POST paper-rooms / Start a journal club (all fields)",
+  "method": "POST",
+  "path": "/paperrooms/clubs",
+  "body": {
+   "group_id": "$group",
+   "name": "example text for the contract check",
+   "cadence": "weekly"
+  }
+ },
+ {
+  "name": "POST agents / Personal agent",
+  "method": "POST",
+  "path": "/agents/personal",
+  "body": {}
+ },
+ {
+  "name": "POST agents / Personal agent (all fields)",
+  "method": "POST",
+  "path": "/agents/personal",
+  "body": {
+   "name": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST agents / Ask for a draft",
+  "method": "POST",
+  "path": "/agents/personal/drafts",
+  "body": {
+   "kind": "post"
+  }
+ },
+ {
+  "name": "POST agents / Ask for a draft (all fields)",
+  "method": "POST",
+  "path": "/agents/personal/drafts",
+  "body": {
+   "kind": "post",
+   "instructions": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST group-assistant / Enable for this group",
+  "method": "POST",
+  "path": "/agents/groups/$group/assistant",
+  "body": {
+   "enabled": true
+  }
+ },
+ {
+  "name": "POST group-assistant / Enable for this group (all fields)",
+  "method": "POST",
+  "path": "/agents/groups/$group/assistant",
+  "body": {
+   "enabled": true
+  }
+ },
+ {
+  "name": "POST group-assistant / Ask",
+  "method": "POST",
+  "path": "/agents/groups/$group/ask",
+  "body": {
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST group-assistant / Ask (all fields)",
+  "method": "POST",
+  "path": "/agents/groups/$group/ask",
+  "body": {
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST payments / Split plans",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "mode": "equal",
+   "monthly_amount_minor": 1,
+   "currency": "USD"
+  }
+ },
+ {
+  "name": "POST payments / Split plans (all fields)",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "name": "example text for the contract check",
+   "mode": "equal",
+   "payer_user_id": "$me",
+   "monthly_amount_minor": 1,
+   "currency": "USD"
+  }
+ },
+ {
+  "name": "POST workspaces / This group's workspaces",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "notebooks",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  }
+ },
+ {
+  "name": "POST workspaces / This group's workspaces (all fields)",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "notebooks",
+   "upload_rules": [
+    "malware_scan"
+   ],
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ],
+   "fields": [
+    "biology"
+   ],
+   "bundles": [
+    "essentials",
+    "biology"
+   ],
+   "tools": [
+    "salmon"
+   ],
+   "with_optional": false,
+   "tiers": [
+    "open"
+   ]
+  }
+ },
+ {
+  "name": "POST assists / Given",
+  "method": "POST",
+  "path": "/assists",
+  "body": {
+   "receiver_id": "$user",
+   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
+  }
+ },
+ {
+  "name": "POST assists / Given (all fields)",
+  "method": "POST",
+  "path": "/assists",
+  "body": {
+   "receiver_id": "$user",
+   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission.",
+   "link": "https://example.org/notes"
+  }
+ },
+ {
+  "name": "POST rosetta / Your report",
+  "method": "POST",
+  "path": "/rosetta/report/regenerate",
+  "body": {}
+ },
+ {
+  "name": "POST rosetta / Your report (all fields)",
+  "method": "POST",
+  "path": "/rosetta/report/regenerate",
+  "body": {}
+ },
+ {
+  "name": "POST neutral-ground / Sessions",
+  "method": "POST",
+  "path": "/neutralground/sessions",
+  "body": {
+   "group_a_id": "$group",
+   "group_b_id": "$othergroup"
+  }
+ },
+ {
+  "name": "POST neutral-ground / Sessions (all fields)",
+  "method": "POST",
+  "path": "/neutralground/sessions",
+  "body": {
+   "group_a_id": "$group",
+   "group_b_id": "$othergroup",
+   "purpose": "example text for the contract check",
+   "ttl_days": 1
+  }
+ },
+ {
+  "name": "POST has-anyone-tried / My questions",
+  "method": "POST",
+  "path": "/tally/questions",
+  "body": {
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST has-anyone-tried / My questions (all fields)",
+  "method": "POST",
+  "path": "/tally/questions",
+  "body": {
+   "text": "example text for the contract check",
+   "tags": [
+    "example"
+   ]
+  }
+ },
+ {
+  "name": "POST front-desk / My desks",
+  "method": "POST",
+  "path": "/frontdesk/desks",
+  "body": {
+   "identifier": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST front-desk / My desks (all fields)",
+  "method": "POST",
+  "path": "/frontdesk/desks",
+  "body": {
+   "identifier": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST second-opinion / My escalations",
+  "method": "POST",
+  "path": "/secondopinion/escalations",
+  "body": {
+   "question": "example text for the contract check",
+   "context_kind": "other",
+   "confidential": true
+  }
+ },
+ {
+  "name": "POST second-opinion / My escalations (all fields)",
+  "method": "POST",
+  "path": "/secondopinion/escalations",
+  "body": {
+   "question": "example text for the contract check",
+   "context_kind": "other",
+   "confidential": true
+  }
+ },
+ {
+  "name": "POST cold-read / Submit an abstract",
+  "method": "POST",
+  "path": "/coldread/submissions",
+  "body": {
+   "title": "example text for the contract check",
+   "abstract": "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests that diversity alone does not guarantee resilience in dry years.",
+   "target": "anyone"
+  }
+ },
+ {
+  "name": "POST cold-read / Submit an abstract (all fields)",
+  "method": "POST",
+  "path": "/coldread/submissions",
+  "body": {
+   "title": "example text for the contract check",
+   "abstract": "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests that diversity alone does not guarantee resilience in dry years.",
+   "target": "anyone",
+   "target_field": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST cold-read / Volunteer",
+  "method": "POST",
+  "path": "/coldread/volunteer",
+  "body": {
+   "active": true
+  }
+ },
+ {
+  "name": "POST cold-read / Volunteer (all fields)",
+  "method": "POST",
+  "path": "/coldread/volunteer",
+  "body": {
+   "active": true
+  }
+ },
+ {
+  "name": "POST favor-loops / My offers and asks",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "skill",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  }
+ },
+ {
+  "name": "POST favor-loops / My offers and asks (all fields)",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "skill",
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "hours": 1,
+   "remote_ok": true
+  }
+ },
+ {
+  "name": "POST anomaly-drawer / My anomalies",
+  "method": "POST",
+  "path": "/anomaly/entries",
+  "body": {
+   "system": "example text for the contract check",
+   "method": "example text for the contract check",
+   "conditions": "example text for the contract check",
+   "expected": "example text for the contract check",
+   "observed": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST anomaly-drawer / My anomalies (all fields)",
+  "method": "POST",
+  "path": "/anomaly/entries",
+  "body": {
+   "system": "example text for the contract check",
+   "method": "example text for the contract check",
+   "conditions": "example text for the contract check",
+   "expected": "example text for the contract check",
+   "observed": "example text for the contract check",
+   "magnitude": "example text for the contract check",
+   "direction": "example text for the contract check",
+   "tags": [
+    "example"
+   ]
+  }
+ },
+ {
+  "name": "POST many-hands / Mine",
+  "method": "POST",
+  "path": "/manyhands/studies",
+  "body": {
+   "title": "example text for the contract check",
+   "summary": "example text for the contract check",
+   "protocol": "example text for the contract check",
+   "data_schema": {
+    "fields": {
+     "effect_size": {
+      "type": "number",
+      "required": true
+     },
+     "n": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "POST many-hands / Mine (all fields)",
+  "method": "POST",
+  "path": "/manyhands/studies",
+  "body": {
+   "title": "example text for the contract check",
+   "summary": "example text for the contract check",
+   "protocol": "example text for the contract check",
+   "required_methods": [
+    "example"
+   ],
+   "target_labs": 20,
+   "data_schema": {
+    "fields": {
+     "effect_size": {
+      "type": "number",
+      "required": true
+     },
+     "n": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "POST settle-it / My disagreements",
+  "method": "POST",
+  "path": "/settleit/disputes",
+  "body": {
+   "other_user_id": "$user",
+   "topic": "example text for the contract check",
+   "source_kind": "none"
+  }
+ },
+ {
+  "name": "POST settle-it / My disagreements (all fields)",
+  "method": "POST",
+  "path": "/settleit/disputes",
+  "body": {
+   "other_user_id": "$user",
+   "topic": "example text for the contract check",
+   "source_kind": "none",
+   "source_ref": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST pro-am / My requests",
+  "method": "POST",
+  "path": "/proam/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "kind": "observation",
+   "specs": "example text for the contract check",
+   "data_format": {
+    "fields": {
+     "region": {
+      "type": "string"
+     },
+     "observed_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "POST pro-am / My requests (all fields)",
+  "method": "POST",
+  "path": "/proam/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "kind": "observation",
+   "specs": "example text for the contract check",
+   "data_format": {
+    "fields": {
+     "region": {
+      "type": "string"
+     },
+     "observed_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    }
+   },
+   "region": "CA-ON"
+  }
+ },
+ {
+  "name": "POST over-my-shoulder / My help requests",
+  "method": "POST",
+  "path": "/overmyshoulder/requests",
+  "body": {
+   "instrument": "example text for the contract check",
+   "problem": "example text for the contract check",
+   "urgency": "normal"
+  }
+ },
+ {
+  "name": "POST over-my-shoulder / My help requests (all fields)",
+  "method": "POST",
+  "path": "/overmyshoulder/requests",
+  "body": {
+   "instrument": "example text for the contract check",
+   "problem": "example text for the contract check",
+   "urgency": "normal"
+  }
+ },
+ {
+  "name": "PUT over-my-shoulder / Be a helper",
+  "method": "PUT",
+  "path": "/overmyshoulder/helper",
+  "body": {}
+ },
+ {
+  "name": "PUT over-my-shoulder / Be a helper (all fields)",
+  "method": "PUT",
+  "path": "/overmyshoulder/helper",
+  "body": {
+   "skills_text": "example text for the contract check",
+   "instruments": [
+    "example"
+   ],
+   "languages": [
+    "example"
+   ]
+  }
+ },
+ {
+  "name": "POST over-my-shoulder / Go on call",
+  "method": "POST",
+  "path": "/overmyshoulder/helper/on-call",
+  "body": {
+   "minutes": 1
+  }
+ },
+ {
+  "name": "POST over-my-shoulder / Go on call (all fields)",
+  "method": "POST",
+  "path": "/overmyshoulder/helper/on-call",
+  "body": {
+   "minutes": 1
+  }
+ },
+ {
+  "name": "PUT outside-ear / Your pen name",
+  "method": "PUT",
+  "path": "/profile/persona",
+  "body": {
+   "pen_name": "Quiet Heron"
+  }
+ },
+ {
+  "name": "PUT outside-ear / Your pen name (all fields)",
+  "method": "PUT",
+  "path": "/profile/persona",
+  "body": {
+   "pen_name": "Quiet Heron"
+  }
+ },
+ {
+  "name": "POST outside-ear / My requests",
+  "method": "POST",
+  "path": "/outsideear/requests",
+  "body": {
+   "situation": "example text for the contract check",
+   "topics": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST outside-ear / My requests (all fields)",
+  "method": "POST",
+  "path": "/outsideear/requests",
+  "body": {
+   "situation": "example text for the contract check",
+   "topics": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST folklore / My statements",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "field",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST folklore / My statements (all fields)",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "field",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST who-has-this-data / Search",
+  "method": "POST",
+  "path": "/datafinder/search",
+  "body": {
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST who-has-this-data / Search (all fields)",
+  "method": "POST",
+  "path": "/datafinder/search",
+  "body": {
+   "text": "example text for the contract check",
+   "modality": "example text for the contract check",
+   "organism": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST traveling-analysis / Packages",
+  "method": "POST",
+  "path": "/travelinganalysis/packages",
+  "body": {
+   "owner_group_id": "$othergroup",
+   "title": "example text for the contract check",
+   "data_ref": "example text for the contract check",
+   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "manifest": {
+    "language": "python",
+    "entrypoint": "main.py",
+    "output_schema": {
+     "columns": [
+      {
+       "name": "group",
+       "type": "category"
+      },
+      {
+       "name": "n",
+       "type": "count"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "POST traveling-analysis / Packages (all fields)",
+  "method": "POST",
+  "path": "/travelinganalysis/packages",
+  "body": {
+   "owner_group_id": "$othergroup",
+   "title": "example text for the contract check",
+   "description": "example text for the contract check",
+   "data_ref": "example text for the contract check",
+   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "manifest": {
+    "language": "python",
+    "entrypoint": "main.py",
+    "output_schema": {
+     "columns": [
+      {
+       "name": "group",
+       "type": "category"
+      },
+      {
+       "name": "n",
+       "type": "count"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "POST house-exam / Create an exam",
+  "method": "POST",
+  "path": "/houseexam/exams",
+  "body": {
+   "group_id": "$group",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST house-exam / Create an exam (all fields)",
+  "method": "POST",
+  "path": "/houseexam/exams",
+  "body": {
+   "group_id": "$group",
+   "title": "example text for the contract check",
+   "approved_providers": [
+    "example"
+   ]
+  }
+ },
+ {
+  "name": "POST score / Proposals",
+  "method": "POST",
+  "path": "/score/proposals",
+  "body": {
+   "model_group_id": "$group",
+   "data_group_id": "$othergroup",
+   "title": "example text for the contract check",
+   "metrics": [
+    "accuracy"
+   ],
+   "sheet_schema": {
+    "fields": [
+     {
+      "name": "accuracy",
+      "min": 0,
+      "max": 1,
+      "decimals": 3
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "POST score / Proposals (all fields)",
+  "method": "POST",
+  "path": "/score/proposals",
+  "body": {
+   "model_group_id": "$group",
+   "data_group_id": "$othergroup",
+   "title": "example text for the contract check",
+   "metrics": [
+    "accuracy"
+   ],
+   "sheet_schema": {
+    "fields": [
+     {
+      "name": "accuracy",
+      "min": 0,
+      "max": 1,
+      "decimals": 3
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "POST field-verdict / My questions",
+  "method": "POST",
+  "path": "/fieldverdict/questions",
+  "body": {
+   "field": "example text for the contract check",
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST field-verdict / My questions (all fields)",
+  "method": "POST",
+  "path": "/fieldverdict/questions",
+  "body": {
+   "field": "example text for the contract check",
+   "text": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST own-agent / My agents",
+  "method": "POST",
+  "path": "/byoagent/agents",
+  "body": {
+   "name": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST own-agent / My agents (all fields)",
+  "method": "POST",
+  "path": "/byoagent/agents",
+  "body": {
+   "name": "example text for the contract check",
+   "description": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST pilot-match / My pilots",
+  "method": "POST",
+  "path": "/pilotmatch/pilots",
+  "body": {
+   "title": "example text for the contract check",
+   "tool_description": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST pilot-match / My pilots (all fields)",
+  "method": "POST",
+  "path": "/pilotmatch/pilots",
+  "body": {
+   "title": "example text for the contract check",
+   "tool_description": "example text for the contract check",
+   "field": "example text for the contract check",
+   "time_needed": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST outside-testers / New programme",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "factual_correctness",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  }
+ },
+ {
+  "name": "POST outside-testers / New programme (all fields)",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "factual_correctness",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  }
+ },
+ {
+  "name": "POST look-then-pay / List a dataset",
+  "method": "POST",
+  "path": "/lookthenpay/listings",
+  "body": {
+   "title": "example text for the contract check",
+   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "assertions": [
+    {
+     "kind": "row_count_at_least",
+     "params": {
+      "min": 1000
+     }
+    },
+    {
+     "kind": "columns_include",
+     "params": {
+      "columns": [
+       "id",
+       "value"
+      ]
+     }
+    }
+   ],
+   "price_minor": 1,
+   "currency": "USD"
+  }
+ },
+ {
+  "name": "POST look-then-pay / List a dataset (all fields)",
+  "method": "POST",
+  "path": "/lookthenpay/listings",
+  "body": {
+   "title": "example text for the contract check",
+   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "assertions": [
+    {
+     "kind": "row_count_at_least",
+     "params": {
+      "min": 1000
+     }
+    },
+    {
+     "kind": "columns_include",
+     "params": {
+      "columns": [
+       "id",
+       "value"
+      ]
+     }
+    }
+   ],
+   "price_minor": 1,
+   "currency": "USD"
+  }
+ },
+ {
+  "name": "POST blind-validation / Commission a validation",
+  "method": "POST",
+  "path": "/blindvalidation/studies",
+  "body": {
+   "title": "example text for the contract check",
+   "field": "example text for the contract check",
+   "price_minor": 1,
+   "currency": "CAD"
+  }
+ },
+ {
+  "name": "POST blind-validation / Commission a validation (all fields)",
+  "method": "POST",
+  "path": "/blindvalidation/studies",
+  "body": {
+   "title": "example text for the contract check",
+   "field": "example text for the contract check",
+   "price_minor": 1,
+   "currency": "CAD"
+  }
+ },
+ {
+  "name": "POST if-we-vanish / New deposit",
+  "method": "POST",
+  "path": "/ifwevanish/deposits",
+  "body": {
+   "title": "example text for the contract check",
+   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+   "ciphertext_location": {
+    "uri": "https://example.org/deposit.enc"
+   },
+   "heartbeat_days": 30,
+   "k": 2,
+   "release_agents": [
+    "$user",
+    "$user2"
+   ]
+  }
+ },
+ {
+  "name": "POST if-we-vanish / New deposit (all fields)",
+  "method": "POST",
+  "path": "/ifwevanish/deposits",
+  "body": {
+   "title": "example text for the contract check",
+   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+   "ciphertext_location": {
+    "uri": "https://example.org/deposit.enc"
+   },
+   "heartbeat_days": 30,
+   "k": 2,
+   "release_agents": [
+    "$user",
+    "$user2"
+   ]
+  }
+ },
+ {
+  "name": "POST clean-title / Run a check",
+  "method": "POST",
+  "path": "/cleantitle/check",
+  "body": {
+   "item_id": "example text for the contract check",
+   "purpose": "research",
+   "derivative": true
+  }
+ },
+ {
+  "name": "POST clean-title / Run a check (all fields)",
+  "method": "POST",
+  "path": "/cleantitle/check",
+  "body": {
+   "item_id": "example text for the contract check",
+   "purpose": "research",
+   "derivative": true
+  }
+ },
+ {
+  "name": "POST human-hand / My records",
+  "method": "POST",
+  "path": "/humanhand/records",
+  "body": {
+   "item_id": "example text for the contract check",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST human-hand / My records (all fields)",
+  "method": "POST",
+  "path": "/humanhand/records",
+  "body": {
+   "item_id": "example text for the contract check",
+   "title": "example text for the contract check"
+  }
+ },
+ {
+  "name": "POST ip-registry / My records [kind=dataset]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "dataset",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "private"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ip-registry / My records [kind=code]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "code",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "private"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ip-registry / My records [kind=result]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "result",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "private"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ip-registry / My records [license=CC0-1.0]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC0-1.0",
+   "visibility": "private"
+  },
+  "option": "license"
+ },
+ {
+  "name": "POST ip-registry / My records [license=MIT]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "MIT",
+   "visibility": "private"
+  },
+  "option": "license"
+ },
+ {
+  "name": "POST ip-registry / My records [license=Apache-2.0]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "Apache-2.0",
+   "visibility": "private"
+  },
+  "option": "license"
+ },
+ {
+  "name": "POST ip-registry / My records [visibility=public]",
+  "method": "POST",
+  "path": "/ipregistry/records",
+  "body": {
+   "kind": "idea",
+   "title": "example text for the contract check",
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "license": "CC-BY-4.0",
+   "visibility": "public"
+  },
+  "option": "visibility"
+ },
+ {
+  "name": "POST missing-piece / My requests [visibility=board]",
+  "method": "POST",
+  "path": "/missingpiece/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "visibility": "board"
+  },
+  "option": "visibility"
+ },
+ {
+  "name": "POST opportunities / Opportunities [kind=conference]",
+  "method": "POST",
+  "path": "/missingpiece/opportunities",
+  "body": {
+   "kind": "conference",
+   "title": "example text for the contract check"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST opportunities / Opportunities [kind=postdoc]",
+  "method": "POST",
+  "path": "/missingpiece/opportunities",
+  "body": {
+   "kind": "postdoc",
+   "title": "example text for the contract check"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST opportunities / Opportunities [kind=job]",
+  "method": "POST",
+  "path": "/missingpiece/opportunities",
+  "body": {
+   "kind": "job",
+   "title": "example text for the contract check"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST replicate / Replication challenges [subject_kind=post]",
+  "method": "POST",
+  "path": "/missingpiece/replications",
+  "body": {
+   "subject_kind": "post",
+   "subject_id": "example text for the contract check",
+   "title": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST replicate / Replication challenges [subject_kind=registry]",
+  "method": "POST",
+  "path": "/missingpiece/replications",
+  "body": {
+   "subject_kind": "registry",
+   "subject_id": "example text for the contract check",
+   "title": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=data]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "data"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=writing]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "writing"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=analysis]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "analysis"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=review]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "review"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=idea]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "idea"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST ledger / Contributions [kind=other]",
+  "method": "POST",
+  "path": "/ledger/contributions",
+  "body": {
+   "group_id": "$group",
+   "subject_id": "example text for the contract check",
+   "kind": "other"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST governance / Charter [template=small_team]",
+  "method": "POST",
+  "path": "/governance/groups/$group/charter",
+  "body": {
+   "template": "small_team"
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST governance / Charter [template=open_community]",
+  "method": "POST",
+  "path": "/governance/groups/$group/charter",
+  "body": {
+   "template": "open_community"
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST governance / Proposals [action=change_charter]",
+  "method": "POST",
+  "path": "/governance/groups/$group/proposals",
+  "body": {
+   "title": "example text for the contract check",
+   "action": "change_charter"
+  },
+  "option": "action"
+ },
+ {
+  "name": "POST governance / Proposals [action=admit_member]",
+  "method": "POST",
+  "path": "/governance/groups/$group/proposals",
+  "body": {
+   "title": "example text for the contract check",
+   "action": "admit_member"
+  },
+  "option": "action"
+ },
+ {
+  "name": "POST governance / My disputes [subject_kind=authorship]",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "authorship",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST governance / My disputes [subject_kind=agreement]",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "agreement",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST governance / My disputes [subject_kind=conduct]",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "conduct",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST governance / My disputes [subject_kind=other]",
+  "method": "POST",
+  "path": "/governance/disputes",
+  "body": {
+   "group_id": "$group",
+   "subject_kind": "other",
+   "subject_id": "example text for the contract check",
+   "parties": [
+    "$user"
+   ],
+   "statement": "example text for the contract check"
+  },
+  "option": "subject_kind"
+ },
+ {
+  "name": "POST dead-ends / My dead ends [visibility=public]",
+  "method": "POST",
+  "path": "/feed/dead-ends",
+  "body": {
+   "title": "example text for the contract check",
+   "visibility": "public"
+  },
+  "option": "visibility"
+ },
+ {
+  "name": "POST paper-rooms / Paper rooms [audience=network]",
+  "method": "POST",
+  "path": "/paperrooms",
+  "body": {
+   "identifier": "10.1234/agora.contract",
+   "audience": "network"
+  },
+  "option": "audience"
+ },
+ {
+  "name": "POST paper-rooms / Start a journal club [cadence=biweekly]",
+  "method": "POST",
+  "path": "/paperrooms/clubs",
+  "body": {
+   "group_id": "$group",
+   "name": "example text for the contract check",
+   "cadence": "biweekly"
+  },
+  "option": "cadence"
+ },
+ {
+  "name": "POST paper-rooms / Start a journal club [cadence=monthly]",
+  "method": "POST",
+  "path": "/paperrooms/clubs",
+  "body": {
+   "group_id": "$group",
+   "name": "example text for the contract check",
+   "cadence": "monthly"
+  },
+  "option": "cadence"
+ },
+ {
+  "name": "POST agents / Ask for a draft [kind=intro_note]",
+  "method": "POST",
+  "path": "/agents/personal/drafts",
+  "body": {
+   "kind": "intro_note"
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST payments / Split plans [mode=single]",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "mode": "single",
+   "monthly_amount_minor": 1,
+   "currency": "USD"
+  },
+  "option": "mode"
+ },
+ {
+  "name": "POST payments / Split plans [currency=CAD]",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "mode": "equal",
+   "monthly_amount_minor": 1,
+   "currency": "CAD"
+  },
+  "option": "currency"
+ },
+ {
+  "name": "POST payments / Split plans [currency=EUR]",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "mode": "equal",
+   "monthly_amount_minor": 1,
+   "currency": "EUR"
+  },
+  "option": "currency"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=files]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "files",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=code]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "code",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=mix]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "mix",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=lab-datascience]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "lab-datascience",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=lab-latex]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "lab-latex",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=lab-git]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "lab-git",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=lab-bioinformatics]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "lab-bioinformatics",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST workspaces / This group's workspaces [template=lab-gpu-ml]",
+  "method": "POST",
+  "path": "/workspaces/groups/$group",
+  "body": {
+   "provider": "fake",
+   "region": "ams",
+   "plan": "small-1c-2g",
+   "template": "lab-gpu-ml",
+   "admin_keys": [
+    {
+     "user_id": "$me",
+     "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+    }
+   ]
+  },
+  "option": "template"
+ },
+ {
+  "name": "POST cold-read / Submit an abstract [target=outside_field]",
+  "method": "POST",
+  "path": "/coldread/submissions",
+  "body": {
+   "title": "example text for the contract check",
+   "abstract": "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests that diversity alone does not guarantee resilience in dry years.",
+   "target": "outside_field"
+  },
+  "option": "target"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [kind=need]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "need",
+   "category": "skill",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=instrument_time]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "instrument_time",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=reagent]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "reagent",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=code_review]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "code_review",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=proofreading]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "proofreading",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=compute]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "compute",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST favor-loops / My offers and asks [category=other]",
+  "method": "POST",
+  "path": "/favorloops/items",
+  "body": {
+   "kind": "offer",
+   "category": "other",
+   "title": "example text for the contract check",
+   "remote_ok": true
+  },
+  "option": "category"
+ },
+ {
+  "name": "POST settle-it / My disagreements [source_kind=feed_thread]",
+  "method": "POST",
+  "path": "/settleit/disputes",
+  "body": {
+   "other_user_id": "$user",
+   "topic": "example text for the contract check",
+   "source_kind": "feed_thread"
+  },
+  "option": "source_kind"
+ },
+ {
+  "name": "POST settle-it / My disagreements [source_kind=group]",
+  "method": "POST",
+  "path": "/settleit/disputes",
+  "body": {
+   "other_user_id": "$user",
+   "topic": "example text for the contract check",
+   "source_kind": "group"
+  },
+  "option": "source_kind"
+ },
+ {
+  "name": "POST pro-am / My requests [kind=build]",
+  "method": "POST",
+  "path": "/proam/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "kind": "build",
+   "specs": "example text for the contract check",
+   "data_format": {
+    "fields": {
+     "region": {
+      "type": "string"
+     },
+     "observed_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST pro-am / My requests [kind=data_collection]",
+  "method": "POST",
+  "path": "/proam/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "kind": "data_collection",
+   "specs": "example text for the contract check",
+   "data_format": {
+    "fields": {
+     "region": {
+      "type": "string"
+     },
+     "observed_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST pro-am / My requests [kind=field_recording]",
+  "method": "POST",
+  "path": "/proam/requests",
+  "body": {
+   "title": "example text for the contract check",
+   "kind": "field_recording",
+   "specs": "example text for the contract check",
+   "data_format": {
+    "fields": {
+     "region": {
+      "type": "string"
+     },
+     "observed_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "option": "kind"
+ },
+ {
+  "name": "POST over-my-shoulder / My help requests [urgency=high]",
+  "method": "POST",
+  "path": "/overmyshoulder/requests",
+  "body": {
+   "instrument": "example text for the contract check",
+   "problem": "example text for the contract check",
+   "urgency": "high"
+  },
+  "option": "urgency"
+ },
+ {
+  "name": "POST over-my-shoulder / My help requests [urgency=low]",
+  "method": "POST",
+  "path": "/overmyshoulder/requests",
+  "body": {
+   "instrument": "example text for the contract check",
+   "problem": "example text for the contract check",
+   "urgency": "low"
+  },
+  "option": "urgency"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=method]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "method",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=instrument]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "instrument",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=process]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "process",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=venue]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "venue",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=funder]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "funder",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST folklore / My statements [scope_kind=organisation]",
+  "method": "POST",
+  "path": "/folklore/statements",
+  "body": {
+   "scope_kind": "organisation",
+   "scope_name": "example text for the contract check",
+   "text": "example text for the contract check"
+  },
+  "option": "scope_kind"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=reasoning]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "reasoning",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=calculation]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "calculation",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=citation_accuracy]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "citation_accuracy",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=instruction_following]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "instruction_following",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=bias_fairness]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "bias_fairness",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=privacy_leakage]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "privacy_leakage",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST outside-testers / New programme [domain=robustness]",
+  "method": "POST",
+  "path": "/outsidetesters/programmes",
+  "body": {
+   "owner_group_id": "$group",
+   "title": "example text for the contract check",
+   "model_label": "example text for the contract check",
+   "domain": "robustness",
+   "field": "example text for the contract check",
+   "finding_definition": "example text for the contract check",
+   "scope": "example text for the contract check",
+   "rules": "example text for the contract check",
+   "arbiter_id": "$outsider"
+  },
+  "option": "domain"
+ },
+ {
+  "name": "POST look-then-pay / List a dataset [currency=CAD]",
+  "method": "POST",
+  "path": "/lookthenpay/listings",
+  "body": {
+   "title": "example text for the contract check",
+   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "assertions": [
+    {
+     "kind": "row_count_at_least",
+     "params": {
+      "min": 1000
+     }
+    },
+    {
+     "kind": "columns_include",
+     "params": {
+      "columns": [
+       "id",
+       "value"
+      ]
+     }
+    }
+   ],
+   "price_minor": 1,
+   "currency": "CAD"
+  },
+  "option": "currency"
+ },
+ {
+  "name": "POST blind-validation / Commission a validation [currency=USD]",
+  "method": "POST",
+  "path": "/blindvalidation/studies",
+  "body": {
+   "title": "example text for the contract check",
+   "field": "example text for the contract check",
+   "price_minor": 1,
+   "currency": "USD"
+  },
+  "option": "currency"
+ },
+ {
+  "name": "POST clean-title / Run a check [purpose=commercial]",
+  "method": "POST",
+  "path": "/cleantitle/check",
+  "body": {
+   "item_id": "example text for the contract check",
+   "purpose": "commercial",
+   "derivative": true
+  },
+  "option": "purpose"
+ },
+ {
+  "name": "POST clean-title / Run a check [purpose=redistribution]",
+  "method": "POST",
+  "path": "/cleantitle/check",
+  "body": {
+   "item_id": "example text for the contract check",
+   "purpose": "redistribution",
+   "derivative": true
+  },
+  "option": "purpose"
+ }
+]

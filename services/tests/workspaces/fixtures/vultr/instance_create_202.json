@@ -1,0 +1,8 @@
+{"_fixture": "Hand-recorded from the Vultr API v2 reference shapes (docs.vultr.com/api, cross-checked with govultr field names); NOT captured from the live API. UNVERIFIED LIVE.",
+ "instance": {"id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60", "os": "Ubuntu 24.04 LTS x64", "ram": 1024, "disk": 0,
+  "main_ip": "0.0.0.0", "vcpu_count": 1, "region": "ams", "plan": "vc2-1c-1gb", "date_created": "2026-12-06T00:00:00+00:00",
+  "status": "pending", "allowed_bandwidth": 1000, "netmask_v4": "", "gateway_v4": "0.0.0.0", "power_status": "running",
+  "server_status": "none", "v6_network": "", "v6_main_ip": "", "v6_network_size": 0, "label": "agora-ws-abc",
+  "internal_ip": "", "kvm": "", "hostname": "agora-ws-abc", "os_id": 2284, "app_id": 0, "image_id": "",
+  "firewall_group_id": "", "features": ["ipv6"], "default_password": "v5{RECORDED-FIXTURE-NOT-A-REAL-PASSWORD",
+  "tags": ["agora-workspace"], "user_scheme": "root"}}

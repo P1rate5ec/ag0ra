@@ -1,0 +1,5 @@
+{% if account_found %}
+    {{ _("Your Agora accounts") }}
+{% else %}
+    {{ _("No Agora accounts found") }}
+{% endif %}

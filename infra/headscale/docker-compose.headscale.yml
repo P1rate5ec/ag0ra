@@ -1,0 +1,25 @@
+# Self-hosted Headscale control server for Agora group meshes. A SNIPPET: merge into infra/docker-compose or run alone:
+#   docker compose -f docker-compose.headscale.yml up -d
+# Version pinned to v0.29.7: its release notes were read on 2026-12-05 (a security release; v0.29.8 was already listed,
+# so a human must check for the newest patch before launch). The same version ran in the throwaway harness
+# (infra/live-local/workspaces.yml, scripts/live_workspaces.sh) on 2026-12-06 from Docker Hub's copy.
+services:
+  headscale:
+    image: ghcr.io/juanfont/headscale:v0.29.7      # ghcr unreachable from the build box; docker.io/headscale/headscale:0.29.7 pulled and ran
+    container_name: agora-headscale
+    restart: unless-stopped
+    command: serve
+    # Put TLS in front (Caddy/Traefik) and expose only 443 (HTTPS + the control protocol). 3478/udp is only
+    # needed if you also run the embedded DERP relay (see config.yaml and README).
+    ports:
+      - "127.0.0.1:8080:8080"       # behind your reverse proxy at ${AGORA_HEADSCALE_PUBLIC_URL}
+      - "3478:3478/udp"             # embedded DERP/STUN (optional)
+    volumes:
+      - ./config.yaml:/etc/headscale/config.yaml:ro
+      - headscale-data:/var/lib/headscale     # sqlite db + noise key + DERP key: BACK THIS UP, encrypted
+      - ./acl.example.json:/etc/headscale/acl.json:ro   # Agora overwrites the live policy through the API
+    healthcheck:
+      test: ["CMD", "headscale", "health"]    # subcommand exists on v0.29.7 (checked); HTTP GET /health also answers 200
+      interval: 30s
+volumes:
+  headscale-data:

@@ -1,0 +1,180 @@
+# Reverse proxy. One domain, one subdomain per backend. Caddy obtains certificates automatically
+# (internal CA for *.localhost). Docs: https://caddyserver.com/docs/caddyfile
+{
+	email {$ACME_EMAIL}
+	# Everything Caddy writes to stderr (error log http.log.error, reverse-proxy warnings, and the access lines of the
+	# automatic http->https redirect server, which no site block covers) goes through the same filter as the access
+	# log: no client IP, port, headers or TLS details, and ids in the URI become ":id" (OPSEC, pen test 2026-12-06:
+	# the redirect server and error log were recording client IPs). Site access logs (log0..) are not affected.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+				user_id delete
+				request>uri regexp `[?].*$|([A-Za-z]{1,16}_)?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}` ":id"
+			}
+		}
+	}
+}
+
+# Security headers shared by every site. HSTS without preload (test domains change); nosniff; no referrer leaking
+# ids across sites; Server/X-Powered-By removed. "?" = only when the backend sent none (a stricter upstream value wins). Sites that are framed or need their own CSP set it themselves.
+(sec_headers) {
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+}
+
+# Access logs (OPSEC P1-2, docs/security/STAFF_ACCESS.md): logs must not record who looked at whom. Client IP,
+# port and all headers are dropped; ids in the URI and the query string are replaced by ":id". The file rolls at 50 MiB
+# and rolled files older than 14 days (336h) are deleted; the live file can be older on a quiet server, so the host
+# also runs the daily cleanup in STAFF_ACCESS.md. Without this block Caddy writes no access log at all (its default).
+# [UNVERIFIED] not yet run through `caddy validate` (no caddy binary in the build sandbox).
+(access_log) {
+	log {
+		output file /data/logs/access.log {
+			roll_size 50MiB
+			roll_keep 14
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+				user_id delete
+				request>uri regexp `[?].*$|([A-Za-z]{1,16}_)?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}` ":id"
+			}
+		}
+	}
+}
+
+app.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+api.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	encode zstd gzip
+	# "Connect your AI": members paste https://api.<domain>/mcp into Claude, ChatGPT or any MCP client.
+	# Set AGORA_MCP_PUBLIC_URL=https://api.{$DOMAIN}/mcp and AGORA_OAUTH_ISSUER=https://api.{$DOMAIN} on the api service.
+	handle /mcp {
+		rewrite * /v1/byoagent/mcp
+		reverse_proxy api:8000
+	}
+	handle /.well-known/oauth-protected-resource* {
+		rewrite * /v1/byoagent/oauth/protected-resource
+		reverse_proxy api:8000
+	}
+	handle /.well-known/oauth-authorization-server* {
+		rewrite * /v1/byoagent/oauth/metadata
+		reverse_proxy api:8000
+	}
+	handle /authorize {
+		rewrite * /v1/byoagent/oauth/authorize?{query}
+		reverse_proxy api:8000
+	}
+	handle /token {
+		rewrite * /v1/byoagent/oauth/token
+		reverse_proxy api:8000
+	}
+	handle /register {
+		rewrite * /v1/byoagent/oauth/register
+		reverse_proxy api:8000
+	}
+	handle /revoke {
+		rewrite * /v1/byoagent/oauth/revoke
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy api:8000
+	}
+}
+
+id.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	# The Keycloak admin console and REST API (/admin) and the master realm (where the admin signs in) are for
+	# operators only: allowed from the Docker networks (172.16.0.0/12; containers reach Caddy through its network
+	# aliases), loopback, and the VM's own public IP (scripts on the VM such as deploy/test-server/test-accounts.sh and
+	# e2e.sh resolve id.<domain> to the public IP, and GCP hairpins that traffic back with the VM's public IP as source;
+	# measured 2026-12-06). The public IP comes from AGORA_OPS_ALLOW_IP (set by the test-server compose overlay); with
+	# none set only the private ranges are allowed. Remote operators use an SSH/IAP tunnel. Everyone else gets 404.
+	# remote_ip, not client_ip: no trusted_proxies, so X-Forwarded-For cannot widen this.
+	@kc_ops_only {
+		path /admin /admin/* /realms/master /realms/master/*
+		not remote_ip 172.16.0.0/12 127.0.0.0/8 ::1 {$AGORA_OPS_ALLOW_IP:127.0.0.1}
+	}
+	respond @kc_ops_only 404
+	# Keycloak's own "/" redirects to the admin console; members have no business there, so send them to the app.
+	redir / https://app.{$DOMAIN}/ 302
+	# Keycloak behind a proxy needs the forwarded headers (KC_PROXY_HEADERS=xforwarded).
+	reverse_proxy keycloak:8080
+}
+
+chat.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	request_body {
+		max_size 100MB
+	}
+	# docker-zulip serves plain HTTP when DISABLE_HTTPS=true. It is reached through the engine edge (nginx, see
+	# infra/engine-brand/edge/production.conf), which applies the "members only see Agora" rewrites Caddy cannot do.
+	reverse_proxy engine-edge:8081
+}
+
+social.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	encode zstd gzip
+	@streaming path /api/v1/streaming /api/v1/streaming/*
+	reverse_proxy @streaming mastodon-streaming:4000
+	# Web pages and API through the engine edge (infra/engine-brand/edge/production.conf), then mastodon-web:3000.
+	reverse_proxy engine-edge:8082
+}
+
+meet.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	# Current docker-jitsi-meet web images listen on 8000 (unprivileged), not 80 (found on first bring-up 2026-12-06).
+	# The meeting page is opened directly, never framed by another site (clickjacking on camera/mic prompts).
+	header ?X-Frame-Options "SAMEORIGIN"
+	reverse_proxy jitsi-web:8000
+}
+
+media.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	# Public read of MinIO objects (Mastodon media, Zulip avatars). Buckets must allow anonymous download only where intended.
+	# Unsigned requests may read objects (/<bucket>/<key>) but never list or inspect a bucket (/, /<bucket>,
+	# /<bucket>/?list-type=2, ?location, ...): listing a public bucket hands out every unguessable media URL, including
+	# attachments of private posts (pen test 2026-12-06: mastodon-media was listable). Signed S3 calls (Authorization
+	# header or presigned X-Amz-Signature) pass; MinIO checks them. The bucket policy is also download-only
+	# (deploy/test-server/bootstrap.sh); this is the second layer.
+	@anon_bucket_level {
+		path_regexp ^/[^/]*/?$
+		not header Authorization *
+		not query X-Amz-Signature=*
+	}
+	respond @anon_bucket_level 403
+	reverse_proxy minio:9000
+}

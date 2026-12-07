@@ -1,0 +1,307 @@
+# Hand-reviewed install recipes for agora-install.
+#
+# The research files (catalog/research/*.yaml) describe ~430 tools in prose. build_catalog.py turns the safe,
+# unambiguous ones into machine recipes automatically (apt package lists, pinned pip/npm packages, pinned docker
+# tags, pinned binary URLs). Anything that needs judgement (systemd units, extra flags, checksums, keys) is
+# written here by a person and reviewed in a pull request. A recipe here REPLACES the automatic one.
+#
+# Recipe fields:
+#   method: apt | apt-repo | binary | uv-tool | uv-pip | pixi | npm | docker | script | guided
+#   packages: [...]            apt, apt-repo, uv-*, pixi, npm (exact versions where possible)
+#   env: name                  uv-pip / pixi: shared environment under /opt/agora/envs/<env>
+#   python: "3.12"             uv-tool / uv-pip interpreter
+#   image: repo:tag            docker (never :latest)
+#   url / sha256 / format      binary or script download (format: tar | deb | bin | script)
+#   links: {name: path}        binary: symlinks created in /usr/local/bin (path inside the unpacked folder)
+#   repo: {key_url, fingerprint, line, fingerprint_source}
+#   npm_scripts: true          allow npm install scripts (default false: --ignore-scripts)
+#   needs: [tool ids]          installed first
+#   post: [shell lines]        run as root after install; reviewed here, logged verbatim
+#   privacy_env: {K: V}        written to /etc/profile.d/agora-privacy.sh (telemetry off by default)
+#   check: shell               overrides the generated check
+#   guide: text                what a person does by hand (guided recipes)
+
+privacy_env:          # applied by every run unless --no-privacy-defaults
+  DO_NOT_TRACK: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  GRADIO_ANALYTICS_ENABLED: "False"
+  ANONYMIZED_TELEMETRY: "False"            # Chroma
+  SCARF_NO_ANALYTICS: "true"
+  DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+  GX_ANALYTICS_ENABLED: "false"
+  NEXT_TELEMETRY_DISABLED: "1"
+  VLLM_NO_USAGE_STATS: "1"
+  CREWAI_DISABLE_TELEMETRY: "true"
+  HAYSTACK_TELEMETRY_ENABLED: "False"
+  PROMPTFOO_DISABLE_TELEMETRY: "1"
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+  DISABLE_AUTOUPDATER: "1"                 # updates come through agora-install, not self-updaters
+  OBSERVABLE_TELEMETRY_DISABLE: "true"
+
+# Printed in the plan before a tool installs: what it can send out, and what to switch off. Nothing here is sent
+# anywhere by agora-install itself.
+privacy_warnings:
+  astropy-stack: "astroquery sends the sky positions and object names you query to the archive you ask (ESA, MAST, SIMBAD...). Unpublished targets can reveal your project."
+  topcat: "Virtual Observatory queries send your target positions to the archive you pick. SAMP hub stays on localhost."
+  aladin: "Sky queries go to CDS Strasbourg and other archives; your target list reveals what you are studying."
+  ads-client: "Uses each member's own NASA ADS token; searches go to ADS."
+  ase-pymatgen: "Materials Project and PubChem lookups send your structure or compound queries to those services and need a per-member API key."
+  cdsapi: "Copernicus CDS requests run under each member's own CDS account and key; the request (area, variables, dates) is visible to ECMWF."
+  globus-connect-personal: "Globus sees transfer metadata (file names, sizes, endpoints). Use only for data your agreements allow off-site."
+  fiji: "The ImageJ updater contacts update sites on start. Leave automatic updates off and update through agora-install."
+  napari: "The plugin manager contacts the napari hub and PyPI when opened. Install plugins deliberately."
+  cellprofiler: "Checks for updates online on start; switch it off in Preferences."
+  qupath: "Checks for updates online on start; switch it off in Preferences."
+  julia: "Julia's package manager sends anonymous usage headers to the package server; switch off with Pkg's telemetry setting (telemetry.toml)."
+  juliaup: "Julia's package manager sends anonymous usage headers to the package server; switch off with Pkg's telemetry setting (telemetry.toml)."
+  fmriprep: "Run with --notrack: by default it reports anonymous usage to its developers."
+  mriqc: "Run with --notrack --no-sub: by default MRIQC reports usage and uploads image quality metrics to its public web API."
+  omero: "OMERO server holds image data and must stay behind the workspace login; never publish its ports."
+  orthanc: "Medical images: keep Orthanc behind Agora's proxy and login, never on a public port, and switch off its built-in remote access."
+  selkies: "Streams the desktop; reach it only through Agora's proxy or the mesh, never a public port."
+  carta: "Serves a web viewer; keep it behind the workspace login."
+  mestrenova: "Licence check-ins reach MLicServer, which must reach the internet every 90 days."
+  matlab: "Licence check-ins and MathWorks sign-in contact MathWorks; network licences contact your licence server."
+
+# Tools that are not in the research files.
+extra_tools:
+  - id: base-cli
+    name: Everyday command-line tools
+    what: git, curl, jq, tmux, htop, ripgrep, fd, unzip, zstd, build tools, Python venv support and SQLite.
+    category: runtime
+    fields: [general]
+    licence: mixed (GPL, MIT, Apache-2.0)
+    licence_flag: copyleft
+    licence_notes: Ubuntu archive packages; free to use.
+    version: "Ubuntu 24.04 archive (rolling security updates)"
+    gpu: none
+    disk_gb: 0.6
+    source: https://packages.ubuntu.com/noble/
+    verified: true
+  - id: nodejs-lts
+    name: Node.js 24 LTS
+    what: JavaScript runtime that most agent CLIs and MCP servers need (Ubuntu's own Node 18 is too old).
+    category: env-manager
+    fields: [general, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Free and open source.
+    version: "24.23.0 (checked 2026-12-06, nodejs.org SHASUMS256.txt)"
+    gpu: none
+    disk_gb: 0.2
+    source: https://nodejs.org/
+    verified: true
+  - id: wall-e
+    name: wall-e capability firewall
+    what: Agora's firewall for agent tool calls; decides which files, commands and hosts an agent may touch.
+    category: agent-sandbox
+    fields: [general, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: the founder's own project. On by default on workspaces rented through Agora (admins may switch it off, logged); offered but off on a group's own servers.
+    version: "not yet packaged (UNVERIFIED)"
+    gpu: none
+    disk_gb: 0.1
+    wall_e: false
+    source: https://github.com/DreadpiratePickles/wall-e
+    verified: false
+
+  - id: mcp-research-pack
+    name: MCP research pack
+    what: Model Context Protocol servers that let agents fetch web pages, read git history and search arXiv.
+    category: mcp
+    fields: [general, ai]
+    licence: MIT
+    licence_flag: none
+    licence_notes: Open source. Fetched pages and papers are untrusted text (prompt injection); keep wall-e egress rules on.
+    version: "fetch 2026.12.5, git 2026.12.5, arxiv 0.8.2 (checked 2026-12-06, PyPI)"
+    gpu: none
+    disk_gb: 0.3
+    wall_e: true
+    source: https://github.com/modelcontextprotocol/servers
+    verified: true
+  - id: bubblewrap-socat
+    name: bubblewrap + socat
+    what: The small Linux sandbox pieces that Codex, Claude Code and Anthropic's sandbox runtime use.
+    category: agent-sandbox
+    fields: [general, ai]
+    licence: LGPL-2.0-or-later / GPL-2.0
+    licence_flag: copyleft
+    licence_notes: Ubuntu archive packages.
+    version: "Ubuntu 24.04 archive"
+    gpu: none
+    disk_gb: 0.05
+    source: https://github.com/containers/bubblewrap
+    verified: true
+
+recipes:
+  base-cli:
+    method: apt
+    packages: [git, curl, ca-certificates, gnupg, jq, tmux, htop, ripgrep, fd-find, unzip, zstd, xz-utils,
+               build-essential, python3-venv, sqlite3, rsync, tree]
+
+  uv:
+    method: binary
+    url: https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz
+    sha256: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9   # from the release's .sha256 file
+    format: tar
+    links: {uv: uv-x86_64-unknown-linux-gnu/uv, uvx: uv-x86_64-unknown-linux-gnu/uvx}
+    check: "uv --version | grep -q '0.13.13'"
+
+  pixi:
+    method: binary
+    url: https://github.com/prefix-dev/pixi/releases/download/v0.86.0/pixi-x86_64-unknown-linux-musl.tar.gz
+    sha256: 2cc953162d7e5d2023d2063743c7c7a1a1f3230d603e25203943246309803479   # from the release's .sha256 file
+    format: tar
+    links: {pixi: pixi}
+    check: "pixi --version | grep -q '0.86.0'"
+
+  nodejs-lts:
+    method: binary
+    url: https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz
+    sha256: 2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369   # from nodejs.org SHASUMS256.txt
+    format: tar
+    links: {node: node-v24.23.0-linux-x64/bin/node, npm: node-v24.23.0-linux-x64/bin/npm, npx: node-v24.23.0-linux-x64/bin/npx}
+    check: "node --version | grep -q '^v24.23.0'"
+
+  ollama:
+    method: binary
+    url: https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst
+    sha256: cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b   # from the release's sha256sum.txt
+    format: tar
+    links: {ollama: bin/ollama}
+    needs: [base-cli]
+    post:
+      - id -u ollama >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ollama --create-home --shell /usr/sbin/nologin ollama
+      - |
+        cat > /etc/systemd/system/ollama.service <<'UNIT'
+        [Unit]
+        Description=Ollama local models (Agora workspace; listens on localhost only)
+        After=network-online.target
+        [Service]
+        User=ollama
+        Group=ollama
+        Environment=OLLAMA_HOST=127.0.0.1:11434
+        Environment=OLLAMA_NO_CLOUD=1
+        Environment=HOME=/var/lib/ollama
+        ExecStart=/usr/local/bin/ollama serve
+        Restart=always
+        NoNewPrivileges=true
+        ProtectSystem=strict
+        ReadWritePaths=/var/lib/ollama
+        [Install]
+        WantedBy=multi-user.target
+        UNIT
+      - "if [ -d /run/systemd/system ]; then systemctl daemon-reload && systemctl enable --now ollama; else echo 'no systemd here: start with  sudo -u ollama OLLAMA_HOST=127.0.0.1:11434 ollama serve' >&2; fi"
+    check: "ollama --version 2>/dev/null | grep -q '0.40.21'"
+
+  claude-code:
+    method: apt-repo
+    packages: [claude-code]
+    repo:
+      key_url: https://downloads.claude.ai/keys/claude-code.asc
+      fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+      fingerprint_source: Anthropic setup docs, read 2026-12-06
+      line: deb [signed-by=/etc/apt/keyrings/agora-claude-code.gpg] https://downloads.claude.ai/claude-code/apt/stable stable main
+
+  docker-ce:
+    method: apt-repo
+    packages: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+    repo:
+      key_url: https://download.docker.com/linux/ubuntu/gpg
+      fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+      fingerprint_source: downloaded and checked by Agora 2026-12-06
+      line: deb [arch=amd64 signed-by=/etc/apt/keyrings/agora-docker-ce.gpg] https://download.docker.com/linux/ubuntu noble stable
+
+  gvisor:
+    method: apt-repo
+    packages: [runsc]
+    repo:
+      key_url: https://gvisor.dev/archive.key
+      fingerprint: null            # not published by gVisor: trust on first use with --allow-unpinned
+      line: deb [arch=amd64 signed-by=/etc/apt/keyrings/agora-gvisor.gpg] https://storage.googleapis.com/gvisor/releases release main
+    post:
+      - "if command -v docker >/dev/null; then runsc install; [ -d /run/systemd/system ] && systemctl restart docker || true; fi"
+    check: "command -v runsc >/dev/null"
+
+  nvidia-container-toolkit:
+    method: apt-repo
+    packages: [nvidia-container-toolkit=1.20.2-1, nvidia-container-toolkit-base=1.20.2-1,
+               libnvidia-container-tools=1.20.2-1, libnvidia-container1=1.20.2-1]
+    repo:
+      key_url: https://nvidia.github.io/libnvidia-container/gpgkey
+      fingerprint: C95B321B61E88C1809C4F759DDCAE044F796ECB0
+      fingerprint_source: NVIDIA docs show short id F796ECB0; full value from research, confirm
+      line: deb [signed-by=/etc/apt/keyrings/agora-nvidia-container-toolkit.gpg] https://nvidia.github.io/libnvidia-container/stable/deb/amd64 /
+    post:
+      - nvidia-ctk runtime configure --runtime=docker
+      - "if [ -d /run/systemd/system ]; then systemctl restart docker; fi"
+    check: "nvidia-ctk --version >/dev/null 2>&1"
+
+  nvidia-driver-ubuntu:
+    method: apt
+    packages: [ubuntu-drivers-common, pciutils]
+    post:
+      - ubuntu-drivers install --gpgpu
+      - echo "agora-install: reboot needed before nvidia-smi works" >&2
+    check: "nvidia-smi -L >/dev/null 2>&1"
+
+  sandbox-runtime:
+    method: npm
+    packages: ["@anthropic-ai/sandbox-runtime@0.0.83"]
+    needs: [nodejs-lts, bubblewrap-socat]
+
+  opencode:
+    method: npm
+    packages: ["opencode-ai@1.19.6"]
+    npm_scripts: true              # the package selects its platform binary in a postinstall step
+    needs: [nodejs-lts]
+
+  aider:
+    method: uv-tool
+    packages: ["aider-chat==0.86.2"]
+    python: "3.12"
+    needs: [uv]
+
+  herdr:
+    method: script
+    url: https://herdr.dev/install.sh
+    sha256: null                   # no published checksum yet; Agora should pin a release binary
+    check: "command -v herdr >/dev/null"
+
+  mcp-research-pack:
+    method: uv-tool
+    packages: ["mcp-server-fetch==2026.12.5", "mcp-server-git==2026.12.5", "arxiv-mcp-server==0.8.2"]
+    needs: [uv]
+
+  wall-e:
+    method: guided
+    guide: >-
+      wall-e is not packaged yet. Until it is, agora-install records the group's wall-e choice in
+      /etc/agora/agent-policy.json and prints a warning before installing agent tools. When the package exists,
+      replace this recipe with a pinned uv-tool recipe and a wrapper that starts agent CLIs behind it.
+
+  bubblewrap-socat:
+    method: apt
+    packages: [bubblewrap, socat, ripgrep]
+
+  grype:
+    method: binary
+    url: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.deb
+    sha256: a065c9ed2209689817f91a62e386d2f8694afaefc23b2d342ba4e531267d48b5   # from the release checksums.txt
+    format: deb
+    check: "grype version 2>/dev/null | grep -q '0.122.1'"
+
+  syft:
+    method: binary
+    url: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.deb
+    sha256: 6506f83726ac716122d2a78cb1b8ed525fb366c145ad94a25ceb9ded2470cb9e   # from the release checksums.txt
+    format: deb
+    check: "syft version 2>/dev/null | grep -q '1.57.2'"
+
+  hugo:
+    method: binary
+    url: https://github.com/gohugoio/hugo/releases/download/v0.171.1/hugo_extended_0.171.1_linux-amd64.deb
+    sha256: 29af89084f863e7cd4c1476a222bf733e74bdb53a31c7de7401be0fcfd1023c9   # from the release checksums.txt
+    format: deb
+    check: "hugo version 2>/dev/null | grep -q '0.171.1'"

@@ -1,0 +1,1 @@
+{% trans %}Agora digest for {{ realm_name }}{% endtrans %}

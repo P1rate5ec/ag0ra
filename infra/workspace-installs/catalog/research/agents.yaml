@@ -1,0 +1,1674 @@
+# Agora workspace install catalogue: AI agent CLIs, harnesses, sandboxes, MCP tooling.
+# Researched 2026-12-06. Sources: official GitHub READMEs (raw.githubusercontent.com), npm/PyPI registry
+# metadata (fetched live), Docker Hub tags, and official docs pages via web fetch. Nothing was installed.
+# verified: true means the install command was read on an official page/README today.
+# Every install below is the vendor's own command; Agora's agent-install should still pin versions.
+tools:
+
+# --------------------------------------------------------------------------- agent-cli
+- id: claude-code
+  name: Claude Code
+  what: Anthropic's terminal coding agent that reads, edits and runs code in a repository.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "Anthropic commercial terms (npm says SEE LICENSE IN README). Needs a paid Claude plan (Pro/Max/Team/Enterprise) or Console API key, or Bedrock/Vertex/Foundry. Agora can run the vendor installer; each group brings its own account. Do not redistribute the binary."
+  install:
+    method: apt-repo
+    spec: "deb [signed-by=/etc/apt/keyrings/claude-code.asc] https://downloads.claude.ai/claude-code/apt/stable stable main (key https://downloads.claude.ai/keys/claude-code.asc, fingerprint 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE); package claude-code"
+    sha256: null
+    user: root
+    notes: "Signed apt repo is best for an auditable installer (stable or latest channel). Alternatives: curl -fsSL https://claude.ai/install.sh | bash (per user, auto-updates), or npm install -g @anthropic-ai/claude-code. Signed per-release manifest.json with SHA256s is published."
+  check: "command -v claude"
+  version: "2.1.337 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: false
+  network_telemetry: "Metrics to Anthropic plus third-party logging, error reports (Pro/Max), /feedback uploads, surveys. Turn off with CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 (or DISABLE_TELEMETRY=1, DISABLE_ERROR_REPORTING=1, DISABLE_FEEDBACK_COMMAND=1). Set DISABLE_AUTOUPDATER=1 for pinned installs."
+  security_notes: "Runs shell commands and edits files with permission prompts. Optional OS sandbox on Linux uses bubblewrap + socat (/sandbox). Can be pointed at a gateway via ANTHROPIC_BASE_URL but officially Claude models only."
+  wall_e: true
+  source: https://code.claude.com/docs/en/setup
+  verified: true
+
+- id: codex-cli
+  name: OpenAI Codex CLI
+  what: OpenAI's open-source terminal coding agent written in Rust.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source; Agora may preinstall. Using OpenAI models needs a ChatGPT plan sign-in or an OpenAI API key."
+  install:
+    method: npm
+    spec: "@openai/codex"
+    sha256: null
+    user: workspace
+    notes: "Alternatives: curl -fsSL https://chatgpt.com/codex/install.sh | sh, or static musl binaries codex-x86_64-unknown-linux-musl.tar.gz from GitHub releases."
+  check: "command -v codex"
+  version: "0.174.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: true
+  network_telemetry: "Sends usage/feedback data to OpenAI when signed in; OpenTelemetry export is opt-in. Exact opt-out key (believed [analytics] enabled=false in ~/.codex/config.toml) NOT verified today."
+  security_notes: "Linux sandbox uses bubblewrap (bwrap); sandbox_mode read-only | workspace-write | danger-full-access. On Ubuntu 24.04 unprivileged user namespaces are restricted by AppArmor: may need the bwrap-userns-restrict profile. Local models via its OSS provider option (Ollama/LM Studio) per earlier docs, not re-verified."
+  wall_e: true
+  source: https://github.com/openai/codex
+  verified: true
+
+- id: gemini-cli
+  name: Gemini CLI
+  what: Google's open-source terminal agent for Gemini models.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source, but since 2026-06-18 consumer/free Google sign-in no longer works; needs a paid Gemini API key, Vertex AI, or a Gemini Code Assist Standard/Enterprise licence. Google steers individuals to Antigravity CLI."
+  install:
+    method: npm
+    spec: "@google/gemini-cli"
+    sha256: null
+    user: workspace
+    notes: "Still released weekly."
+  check: "command -v gemini"
+  version: "0.72.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: false
+  network_telemetry: "Usage statistics to Google on by default: set privacy.usageStatisticsEnabled=false in ~/.gemini/settings.json. OTel telemetry is off by default (GEMINI_TELEMETRY_ENABLED)."
+  security_notes: "Runs shell/file tools with confirmation; optional container sandbox (docker/podman) per docs."
+  wall_e: true
+  source: https://github.com/google-gemini/gemini-cli
+  verified: true
+
+- id: antigravity-cli
+  name: Google Antigravity CLI (agy)
+  what: Google's successor terminal coding agent to Gemini CLI.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: "Proprietary Google product (licence not stated on pages read). Needs a Google account, Google Cloud project, or Gemini API key. Free individual access per Google's 2026-05-19 announcement."
+  install:
+    method: script
+    spec: "https://antigravity.google/cli/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Installs agy into ~/.local/bin. Install URL taken from a third-party guide (computingforgeeks); Google's own page only links antigravity.google/download."
+  check: "command -v agy"
+  version: "1.5.16 (checked 2026-12-06, computingforgeeks guide)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: false
+  network_telemetry: "Not documented on pages read; assume Google usage telemetry."
+  security_notes: "Terminal sandbox unavailable on some cloud VMs (auto mode disabled); headless print mode denies unapproved tools."
+  wall_e: true
+  source: https://developers.googleblog.com/en/an-important-update-transitioning-gemini-cli-to-antigravity-cli/
+  verified: false
+
+- id: qwen-code
+  name: Qwen Code
+  what: Alibaba Qwen's terminal coding agent (fork of Gemini CLI) supporting many providers.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source. Use with a Qwen account subscription or any provider API key; local models need no account."
+  install:
+    method: npm
+    spec: "@qwen-code/qwen-code"
+    sha256: null
+    user: workspace
+    notes: "Needs Node.js 22+. Alternative standalone script hosted on Alibaba OSS (qwen-code-assets.oss-cn-hangzhou.aliyuncs.com) - prefer npm."
+  check: "command -v qwen"
+  version: "0.29.4 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: true
+  network_telemetry: "Usage statistics on by default: set privacy.usageStatisticsEnabled=false in settings (also stops models.dev catalogue refresh)."
+  security_notes: "Runs shell commands with approval modes; supports Ollama and vLLM."
+  wall_e: true
+  source: https://github.com/QwenLM/qwen-code
+  verified: true
+
+- id: aider
+  name: aider
+  what: Open-source AI pair programmer in the terminal that edits code in a git repo.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source; Agora may preinstall. Bring any provider key or a local model. Last PyPI release 2026-02-12, so maintenance pace has slowed."
+  install:
+    method: uv-tool
+    spec: "aider-chat (uv tool install --force --python python3.12 --with pip aider-chat@latest)"
+    sha256: null
+    user: workspace
+    notes: "Python 3.10-3.12 per PyPI (requires_python <3.13)."
+  check: "command -v aider"
+  version: "0.86.2 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: true
+  network_telemetry: "Opt-in analytics (random users are asked). Disable forever with: aider --analytics-disable; per session --no-analytics."
+  security_notes: "Can run shell commands it suggests after confirmation; auto-commits to git."
+  wall_e: true
+  source: https://aider.chat/docs/install.html
+  verified: true
+
+- id: opencode
+  name: OpenCode
+  what: Open-source terminal coding agent (sst/anomalyco) that works with 75+ model providers.
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source; Agora may preinstall. Optional paid OpenCode Console/Go plans; otherwise bring a provider key or local model."
+  install:
+    method: script
+    spec: "https://opencode.ai/v2/install"
+    sha256: null
+    user: workspace
+    notes: "v2 installer. npm package opencode-ai latest tag is still 1.19.6 (v1 line). Docker image ghcr.io/anomalyco/opencode:<version> also exists."
+  check: "command -v opencode"
+  version: "2.x via installer; npm opencode-ai 1.19.6 (checked 2026-12-06, opencode docs + npm)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: true
+  network_telemetry: "No telemetry setting found on the install page; session sharing to opencode.ai is a feature to disable in config. Not verified."
+  security_notes: "Runs shell commands; has permission and policy config (allow/ask/deny)."
+  wall_e: true
+  source: https://opencode.ai/docs/
+  verified: true
+
+- id: crush
+  name: Crush
+  what: Charm's terminal coding agent with LSP integration and many providers.
+  category: agent-cli
+  fields: [general, ai]
+  licence: FSL-1.1-MIT
+  licence_flag: source-available
+  licence_notes: "Functional Source License 1.1, converts to MIT after two years. Fine for internal use; forbids offering a competing product. Agora installing it from Charm's repo should be fine; check with legal before bundling."
+  install:
+    method: apt-repo
+    spec: "deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * * (key https://repo.charm.sh/apt/gpg.key); package crush"
+    sha256: null
+    user: root
+    notes: "Alternatives: npm install -g @charmland/crush; go install github.com/charmbracelet/crush@latest."
+  check: "command -v crush"
+  version: "0.105.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: true
+  network_telemetry: "Pseudonymous usage metrics (no prompts). Disable with CRUSH_DISABLE_METRICS=1 or DO_NOT_TRACK=1."
+  security_notes: "Prompts before tool calls; --yolo skips all prompts. Plugins run as bash with user permissions, unsandboxed."
+  wall_e: true
+  source: https://github.com/charmbracelet/crush
+  verified: true
+
+- id: goose
+  name: goose
+  what: General-purpose open-source agent (CLI and desktop), now under the Linux Foundation's Agentic AI Foundation.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source (repo moved from block/goose to aaif-goose/goose). Agora may preinstall."
+  install:
+    method: script
+    spec: "https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh"
+    sha256: null
+    user: workspace
+    notes: "Installer pulls the 'stable' release tag; pin a version tag for reproducibility."
+  check: "command -v goose"
+  version: "1.62.0 (checked 2026-12-06, Cargo.toml on main)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: true
+  network_telemetry: "Opt-in telemetry prompt in recent versions; exact setting not verified today."
+  security_notes: "Executes shell and MCP extensions; has permission modes. Ollama supported."
+  wall_e: true
+  source: https://github.com/aaif-goose/goose
+  verified: true
+
+- id: amp
+  name: Amp
+  what: Sourcegraph/Amp's hosted coding agent with a terminal CLI.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "Proprietary; requires an Amp account (usage-based billing). Threads are stored on Amp's servers. Agora can run the vendor installer but not bundle the binary."
+  install:
+    method: script
+    spec: "https://ampcode.com/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Script downloads from static.ampcode.com and checks a SHA-256 from the same server; installs to ~/.amp/bin and symlinks amp. AMP_VERSION pins a version. npm @ampcode/cli (alias @sourcegraph/amp) also exists."
+  check: "command -v amp"
+  version: "0.0.1796500835-g20916d (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: false
+  network_telemetry: "All prompts and threads go to Amp's service; no local-only mode. Telemetry settings not verified."
+  security_notes: "Runs shell commands; hosted service sees code context."
+  wall_e: true
+  source: https://ampcode.com/manual
+  verified: true
+
+- id: grok-build
+  name: Grok Build CLI (formerly Cursor CLI)
+  what: SpaceX/xAI's terminal coding agent 'grok', which replaced the Cursor CLI after the Cursor acquisition.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "Proprietary. Needs a SpaceXSI/X account or XAI_API_KEY. cursor.com CLI docs now redirect to docs.grok.com (rename announced 2026-12-01). OpenAI model availability uncertain."
+  install:
+    method: script
+    spec: "https://x.ai/cli/unified/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Old Cursor CLI installer (cursor.com/install, binary cursor-agent) is likely superseded; do not rely on it."
+  check: "command -v grok"
+  version: "unknown (checked 2026-12-06, docs.grok.com)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: false
+  network_telemetry: "Not documented on the page read; assume vendor telemetry."
+  security_notes: "Runs shell commands; docs mention a Sandbox section (not read). Supports ACP for use from other apps."
+  wall_e: true
+  source: https://docs.grok.com/build/overview
+  verified: true
+
+- id: copilot-cli
+  name: GitHub Copilot CLI
+  what: GitHub's terminal coding agent backed by a Copilot subscription.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "Proprietary GitHub licence; needs an active Copilot subscription (each prompt uses premium requests). Organisations can disable it."
+  install:
+    method: npm
+    spec: "@github/copilot"
+    sha256: null
+    user: workspace
+    notes: "Alternative: curl -fsSL https://gh.io/copilot-install | bash."
+  check: "command -v copilot"
+  version: "1.0.121 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: false
+  network_telemetry: "GitHub usage telemetry; opt-out not verified today."
+  security_notes: "Asks approval before each action; no sandbox described."
+  wall_e: true
+  source: https://github.com/github/copilot-cli
+  verified: true
+
+- id: cline-cli
+  name: Cline CLI
+  what: Terminal version of the Cline coding agent.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source. Use the Cline provider/ClinePass or your own provider key."
+  install:
+    method: npm
+    spec: "cline"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v cline"
+  version: "3.0.76 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: true
+  network_telemetry: "Telemetry exists in Cline; opt-out not verified for the CLI."
+  security_notes: "--auto-approve defaults to TRUE in the CLI and it has no command allow/deny list; only PreToolUse hooks can block commands. High risk without wall-e."
+  wall_e: true
+  source: https://docs.cline.bot/cline-cli/overview
+  verified: true
+
+- id: kilo-cli
+  name: Kilo Code CLI
+  what: Kilo Code's terminal agent, a fork of OpenCode.
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source (MIT per npm/LICENSE). Kilo Gateway account only for remote mode/teams."
+  install:
+    method: npm
+    spec: "@kilocode/cli"
+    sha256: null
+    user: workspace
+    notes: "Use the kilo-linux-x64-baseline build on CPUs without AVX."
+  check: "command -v kilo"
+  version: "7.8.40 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: true
+  network_telemetry: "Disable with KILO_TELEMETRY_LEVEL=off (env wins over config)."
+  security_notes: "allow/ask/deny permission rules; remote mode lets anyone with the Kilo account send prompts to the machine: keep off."
+  wall_e: true
+  source: https://kilo.ai/docs/cli
+  verified: true
+
+- id: openhands-cli
+  name: OpenHands CLI (legacy)
+  what: Terminal UI for the OpenHands agent, now marked no longer maintained.
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source, but docs say the CLI is no longer actively maintained and will be removed; use OpenHands Agent Canvas instead."
+  install:
+    method: uv-tool
+    spec: "openhands (uv tool install openhands --python 3.12)"
+    sha256: null
+    user: workspace
+    notes: "Do not include in default bundles."
+  check: "command -v openhands"
+  version: "1.16.0 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Runs commands directly on host unless used with the Docker sandbox."
+  wall_e: true
+  source: https://docs.openhands.dev/openhands/usage/cli/installation
+  verified: true
+
+- id: continue-cli
+  name: Continue CLI (cn)
+  what: Continue's terminal agent; the project is now read-only and unmaintained.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Repository archived/read-only after final 2.0.0 release; last npm publish 2026-06-18. Not recommended."
+  install:
+    method: npm
+    spec: "@continuedev/cli"
+    sha256: null
+    user: workspace
+    notes: "Listed for completeness only."
+  check: "command -v cn"
+  version: "1.5.47 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: true
+  network_telemetry: "Anonymous telemetry removed in final release (per README)."
+  security_notes: "Unmaintained: no security fixes."
+  wall_e: true
+  source: https://github.com/continuedev/continue
+  verified: false
+
+- id: plandex
+  name: Plandex
+  what: Terminal agent for large multi-file tasks with a self-hostable server.
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source; Plandex Cloud wound down 2025-10-03, so it only works self-hosted (Docker) with your own keys. Maintenance status unclear."
+  install:
+    method: script
+    spec: "https://plandex.ai/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Also needs the Plandex server running locally (Docker)."
+  check: "command -v plandex"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 1.0
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Executes commands in a sandboxed plan/apply flow; low maintenance risk."
+  wall_e: true
+  source: https://github.com/plandex-ai/plandex
+  verified: true
+
+- id: kiro-cli
+  name: Kiro CLI
+  what: AWS Kiro's terminal agent (successor to Amazon Q Developer CLI).
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: "Proprietary AWS product; sign-in with Google, GitHub, AWS Builder ID or org identity. Free tier existence not verified."
+  install:
+    method: script
+    spec: "https://cli.kiro.dev/install"
+    sha256: null
+    user: workspace
+    notes: "Kiro docs list this curl script under macOS; Linux also has kiro-cli.deb / zip / AppImage. Linux script support not confirmed."
+  check: "command -v kiro-cli"
+  version: "unknown (checked 2026-12-06, kiro.dev)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: false
+  network_telemetry: "Believed: kiro-cli settings telemetry.enabled false (inherited from Amazon Q CLI). Not verified."
+  security_notes: "Runs shell commands with trust/approval settings."
+  wall_e: true
+  source: https://kiro.dev/docs/getting-started/installation/
+  verified: false
+
+- id: factory-droid
+  name: Factory Droid CLI
+  what: Factory's proprietary terminal coding agent 'droid'.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "npm licence UNLICENSED (proprietary). Needs a Factory account; BYOK reported but not verified."
+  install:
+    method: npm
+    spec: "@factory/cli"
+    sha256: null
+    user: workspace
+    notes: "Vendor curl installer (app.factory.ai/cli) not verified today; docs moved to docs.factory.com."
+  check: "command -v droid"
+  version: "1.28.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Has autonomy levels for command execution (not verified)."
+  wall_e: true
+  source: https://docs.factory.com/droid-cli/quickstart
+  verified: false
+
+- id: mistral-vibe
+  name: Mistral Vibe
+  what: Mistral's minimal open-source terminal coding agent.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source. Needs a Mistral API key or another configured provider."
+  install:
+    method: uv-tool
+    spec: "mistral-vibe (uv tool install --python 3.14 mistral-vibe)"
+    sha256: null
+    user: workspace
+    notes: "Vendor script alternative: curl -LsSf https://mistral.ai/vibe/install.sh | bash."
+  check: "command -v vibe"
+  version: "3.2.1 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: true
+  local_models: true
+  network_telemetry: "Telemetry and crash reporting on by default: set enable_telemetry = false in config.toml."
+  security_notes: "Runs shell tools with approvals. Local model support assumed from OpenAI-compatible provider config, not verified."
+  wall_e: true
+  source: https://github.com/mistralai/mistral-vibe
+  verified: true
+
+- id: pi-coding-agent
+  name: Pi
+  what: Small, extensible open-source terminal coding agent (pi.dev, Earendil).
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source. Package moved from @mariozechner/pi-coding-agent (deprecated) to @earendil-works/pi-coding-agent."
+  install:
+    method: npm
+    spec: "@earendil-works/pi-coding-agent (npm install -g --ignore-scripts)"
+    sha256: null
+    user: workspace
+    notes: "Needs Node.js 22.19+. Vendor script: curl -fsSL https://pi.dev/install.sh | sh. Releases publish SHA256SUMS."
+  check: "command -v pi"
+  version: "1.8.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: true
+  network_telemetry: "Refreshes model catalogue from pi.dev at runtime; product telemetry not verified."
+  security_notes: "README: no built-in permission system; runs with full user permissions. Must run behind wall-e or a sandbox (README suggests containers or OpenShell)."
+  wall_e: true
+  source: https://github.com/earendil-works/pi
+  verified: true
+
+- id: hermes-agent
+  name: Hermes Agent
+  what: Nous Research's self-improving general agent that runs on a server and learns skills.
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source; bring any provider key or local model."
+  install:
+    method: script
+    spec: "https://hermes-agent.nousresearch.com/install.sh"
+    sha256: null
+    user: workspace
+    notes: "PyPI package hermes-agent 0.19.0 (2026-07-20) also exists; installer is the documented path."
+  check: "command -v hermes"
+  version: "0.19.0 on PyPI (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "General agent with terminal, browser and messaging tools; long-running. Treat as high privilege."
+  wall_e: true
+  source: https://github.com/NousResearch/hermes-agent
+  verified: true
+
+- id: kimi-code
+  name: Kimi Code CLI
+  what: Moonshot AI's terminal coding agent (replaces the archived Python kimi-cli).
+  category: agent-cli
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source. Needs a Kimi/Moonshot account or API key. Do NOT install PyPI kimi-cli or kimi-code (archived legacy)."
+  install:
+    method: npm
+    spec: "@moonshot-ai/kimi-code"
+    sha256: null
+    user: workspace
+    notes: "Vendor script: curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash."
+  check: "command -v kimi"
+  version: "2.9.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Runs shell commands; supports MCP."
+  wall_e: true
+  source: https://github.com/MoonshotAI/kimi-code
+  verified: true
+
+- id: letta-code
+  name: Letta Code
+  what: Memory-first coding agent CLI from Letta.
+  category: agent-cli
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source per npm/LICENSE; uses Letta Cloud or a self-hosted Letta server."
+  install:
+    method: npm
+    spec: "@letta-ai/letta-code"
+    sha256: null
+    user: workspace
+    notes: "Install page not read today."
+  check: "command -v letta"
+  version: "0.34.91 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Runs shell commands."
+  wall_e: true
+  source: https://github.com/letta-ai/letta-code
+  verified: false
+
+- id: auggie
+  name: Augment Auggie CLI
+  what: Augment Code's proprietary terminal agent with codebase context engine.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-paid
+  licence_notes: "Proprietary; needs an Augment account/subscription."
+  install:
+    method: npm
+    spec: "@augmentcode/auggie"
+    sha256: null
+    user: workspace
+    notes: "Install page not read today."
+  check: "command -v auggie"
+  version: "1.2.3 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: false
+  network_telemetry: "Indexes code on Augment servers; not verified."
+  security_notes: "Uploads code context to vendor."
+  wall_e: true
+  source: https://www.npmjs.com/package/@augmentcode/auggie
+  verified: false
+
+- id: warp
+  name: Warp
+  what: Proprietary agentic terminal app (desktop) with built-in agent and cloud agents.
+  category: agent-cli
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: "Closed source desktop app with account; GUI only, not useful on a headless workspace. Listed so the catalogue can say no."
+  install:
+    method: manual
+    spec: "https://www.warp.dev/download"
+    sha256: null
+    user: workspace
+    notes: "Desktop (macOS/Linux/Windows GUI). Do not install on workspaces."
+  check: "command -v warp-terminal"
+  version: "unknown (checked 2026-12-06, GitHub issues repo)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: true
+  local_models: false
+  network_telemetry: "Vendor telemetry; not verified."
+  security_notes: "N/A for servers."
+  wall_e: false
+  source: https://github.com/warpdotdev/warp
+  verified: false
+
+# --------------------------------------------------------------------------- agent-harness
+- id: herdr
+  name: herdr
+  what: Terminal multiplexer/runtime that keeps many coding-agent sessions alive and shows which are working, blocked or idle.
+  category: agent-harness
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source (Apache-2.0 in Cargo.toml and LICENSE; some old forks show AGPL-3.0, so pin a version after the licence change). YC F26 company herdr; Agora may preinstall."
+  install:
+    method: script
+    spec: "https://herdr.dev/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Single Rust binary. Prebuilt binaries on GitHub releases (herdrdev/herdr); also mise use -g herdr. Headless runtime only: herdr-core (hc) via https://releases.herdr.dev/core/install.sh (static Linux x86_64/aarch64)."
+  check: "command -v herdr"
+  version: "0.9.5 (checked 2026-12-06, Cargo.toml on main and GitHub releases)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented in README; not verified."
+  security_notes: "Does not run tools itself but agents can drive it via CLI/socket API (spawn panes, prompt other agents), so an agent can launch other agents: wall-e should cover socket API calls. Plugins marketplace runs third-party code."
+  wall_e: true
+  source: https://github.com/herdrdev/herdr
+  verified: true
+
+- id: orca
+  name: Orca (stablyai)
+  what: Desktop 'AI orchestrator' running many coding agents in parallel git worktrees, with a headless 'orca serve' runtime for servers.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source (MIT, Lovecast Inc./Stably). Not to be confused with the ORCA quantum chemistry package or the Plotly 'orca' Homebrew cask."
+  install:
+    method: binary
+    spec: "https://github.com/stablyai/orca/releases/download/v<VERSION>/orca-ide_<VERSION>_amd64.deb (or orca-linux.AppImage)"
+    sha256: null
+    user: root
+    notes: "Electron app; on a headless server it needs libasound2t64 and other GUI libs, then run 'orca serve --pairing-address <tailscale-ip>' (systemd user unit via 'orca serve service install'; needs loginctl enable-linger). Pair from the desktop app over Tailscale; never expose the port publicly."
+  check: "command -v orca"
+  version: "1.4.239 (checked 2026-12-06, computingforgeeks guide dated 2026-10-24; GitHub page showed 1.4.219)"
+  gpu: none
+  disk_gb: 0.6
+  needs_account: false
+  local_models: false
+  network_telemetry: "Collects anonymous usage data; opt-out documented at orca.dev/docs/telemetry (page not readable today)."
+  security_notes: "Pairing link is an access credential; each client gets a revocable token. Agent CLIs must be installed and logged in on the server. Installs a relay on SSH hosts."
+  wall_e: true
+  source: https://github.com/stablyai/orca
+  verified: false
+
+- id: claude-squad
+  name: Claude Squad
+  what: tmux + git-worktree TUI for running several Claude Code/Codex/aider sessions in parallel.
+  category: agent-harness
+  fields: [general, ai]
+  licence: AGPL-3.0
+  licence_flag: copyleft-network
+  licence_notes: "AGPL-3.0: fine to install and use unmodified; modifications offered over a network must be published."
+  install:
+    method: script
+    spec: "https://raw.githubusercontent.com/smtg-ai/claude-squad/main/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Script may try to install tmux and gh (adds the GitHub CLI apt repo with sudo). Better: install tmux/gh via apt first and fetch the release binary directly."
+  check: "command -v cs"
+  version: "1.0.20 (checked 2026-12-06, main.go on main)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "Has an auto-accept/yolo mode that auto-approves agent prompts."
+  wall_e: true
+  source: https://github.com/smtg-ai/claude-squad
+  verified: true
+
+- id: agent-of-empires
+  name: Agent of Empires (aoe)
+  what: Rust TUI session manager for many coding agents using tmux and git worktrees, with optional Docker sandboxing.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "MIT; includes some herdr code under Apache-2.0. Repo moved to agent-of-empires/agent-of-empires."
+  install:
+    method: script
+    spec: "https://raw.githubusercontent.com/agent-of-empires/agent-of-empires/main/scripts/install.sh"
+    sha256: null
+    user: workspace
+    notes: "Also brew install aoe."
+  check: "command -v aoe"
+  version: "1.27.0 (checked 2026-12-06, Cargo.toml on main)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "Can run agents inside Docker containers."
+  wall_e: true
+  source: https://github.com/agent-of-empires/agent-of-empires
+  verified: true
+
+- id: ccmanager
+  name: CCManager
+  what: CLI session manager for multiple coding-agent sessions across git worktrees, with devcontainer support.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source; no tmux needed."
+  install:
+    method: npm
+    spec: "ccmanager"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v ccmanager"
+  version: "4.4.11 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "Wraps agents; devcontainer mode adds isolation."
+  wall_e: true
+  source: https://github.com/kbwo/ccmanager
+  verified: true
+
+- id: vibe-kanban
+  name: Vibe Kanban
+  what: Web kanban board that dispatches tasks to coding agents in worktrees; the project is sunsetting.
+  category: agent-harness
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Apache-2.0 but README says Vibe Kanban is sunsetting. Do not add to defaults."
+  install:
+    method: npm
+    spec: "vibe-kanban (run via npx vibe-kanban)"
+    sha256: null
+    user: workspace
+    notes: "Web UI on localhost; reach via Tailscale only."
+  check: "command -v vibe-kanban"
+  version: "0.1.48 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: false
+  network_telemetry: "PostHog analytics compiled in at build time in official builds."
+  security_notes: "Launches agents unattended in worktrees; sunsetting means no security fixes."
+  wall_e: true
+  source: https://github.com/BloopAI/vibe-kanban
+  verified: true
+
+- id: ruflo
+  name: Ruflo (formerly Claude Flow)
+  what: Multi-agent swarm framework and MCP server that adds agents, hooks and memory to Claude Code/Codex.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "MIT. npm packages claude-flow and ruflo are the same (3.82.1)."
+  install:
+    method: npm
+    spec: "ruflo"
+    sha256: null
+    user: workspace
+    notes: "README also offers curl https://cdn.jsdelivr.net/gh/ruvnet/ruflo@main/scripts/install.sh | bash (unpinned CDN) - avoid."
+  check: "command -v ruflo"
+  version: "3.82.1 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Very large surface (hooks, many MCP tools, auto-spawned agents); writes into project .claude config. Opt-in only."
+  wall_e: true
+  source: https://github.com/ruvnet/ruflo
+  verified: true
+
+- id: uzi
+  name: uzi
+  what: CLI that runs several coding agents in parallel git worktrees with per-agent dev servers.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "MIT (Devflow). Small project; activity unclear."
+  install:
+    method: manual
+    spec: "go install github.com/devflowinc/uzi@latest"
+    sha256: null
+    user: workspace
+    notes: "Needs Go toolchain and tmux."
+  check: "command -v uzi"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "Runs agents with auto-accept."
+  wall_e: true
+  source: https://github.com/devflowinc/uzi
+  verified: true
+
+- id: openhands-agent-canvas
+  name: OpenHands Agent Canvas
+  what: Self-hosted web control centre that runs OpenHands or ACP agents (Claude Code, Codex, Gemini, Pi, OpenCode) with automations.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source (MIT). Bring model keys."
+  install:
+    method: docker
+    spec: "ghcr.io/openhands/agent-canvas:1.49.0"
+    sha256: null
+    user: root
+    notes: "Bind to 127.0.0.1:8000 only; projects at /projects, state volume openhands-state; container uid 10001 needs workspace access. Non-sandboxed alternative: npm install -g @openhands/agent-canvas (Node 24+, uv) - agent gets full host access."
+  check: "docker image inspect ghcr.io/openhands/agent-canvas:1.49.0 >/dev/null 2>&1"
+  version: "1.49.0 image / npm 1.48.0 (checked 2026-12-06, README + npm)"
+  gpu: none
+  disk_gb: 3.0
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Mounting the Docker socket gives root-equivalent access; automations can be triggered by webhooks (Slack/GitHub)."
+  wall_e: true
+  source: https://github.com/OpenHands/OpenHands
+  verified: true
+
+- id: mini-swe-agent
+  name: mini-SWE-agent
+  what: Roughly 100-line research agent that solves issues with bash only; recommended successor to SWE-agent.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source (Princeton/Stanford). Good for benchmark/research groups."
+  install:
+    method: uv-tool
+    spec: "mini-swe-agent"
+    sha256: null
+    user: workspace
+    notes: "Also uvx mini-swe-agent. Uses litellm, so most providers and local endpoints work."
+  check: "command -v mini"
+  version: "2.4.6 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: true
+  network_telemetry: "None documented."
+  security_notes: "Executes every bash action; supports docker/podman/singularity environments for isolation."
+  wall_e: true
+  source: https://github.com/SWE-agent/mini-swe-agent
+  verified: true
+
+- id: swe-agent
+  name: SWE-agent
+  what: Research agent framework for fixing GitHub issues and running SWE-bench style evaluations.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source. Maintainers recommend mini-SWE-agent going forward."
+  install:
+    method: manual
+    spec: "git clone https://github.com/SWE-agent/SWE-agent && pip install -e ."
+    sha256: null
+    user: workspace
+    notes: "No current PyPI release (sweagent 0.0.1 is a placeholder). Needs Docker for SWE-ReX environments."
+  check: "command -v sweagent"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 2.0
+  needs_account: false
+  local_models: true
+  network_telemetry: "None documented."
+  security_notes: "Runs code in Docker containers."
+  wall_e: true
+  source: https://github.com/SWE-agent/SWE-agent
+  verified: false
+
+- id: agent-zero
+  name: Agent Zero
+  what: General-purpose personal agent with its own Linux environment and web UI, run in Docker.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source (MIT)."
+  install:
+    method: docker
+    spec: "agent0ai/agent-zero:v2.16"
+    sha256: null
+    user: root
+    notes: "README: docker run -d -p 127.0.0.1:5080:80 -v a0_usr:/a0/usr agent0ai/agent-zero. A 'v3' tag appeared 2026-12-01; latest = v2.16."
+  check: "docker image inspect agent0ai/agent-zero:v2.16 >/dev/null 2>&1"
+  version: "v2.16 (checked 2026-12-06, Docker Hub)"
+  gpu: none
+  disk_gb: 5.0
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Agent has full root inside its container and web access; keep port on localhost/Tailscale."
+  wall_e: true
+  source: https://github.com/agent0ai/agent-zero
+  verified: true
+
+- id: open-interpreter
+  name: Open Interpreter
+  what: Coding agent optimised for low-cost models, now a fork of OpenAI Codex with harness emulation (rewritten from the old Python project).
+  category: agent-harness
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "New codebase is Apache-2.0 (the old PyPI open-interpreter 0.4.3 from 2024 was AGPL - do not use it)."
+  install:
+    method: script
+    spec: "https://www.openinterpreter.com/install"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v interpreter"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: true
+  network_telemetry: "Not verified."
+  security_notes: "Executes code directly on the host."
+  wall_e: true
+  source: https://github.com/openinterpreter/open-interpreter
+  verified: true
+
+- id: devon
+  name: Devon
+  what: Open-source pair-programmer agent with TUI and web UI; appears stale.
+  category: agent-harness
+  fields: [general, ai]
+  licence: AGPL-3.0
+  licence_flag: copyleft-network
+  licence_notes: "LICENSE file is AGPL-3.0 (README badge says Apache-2.0: conflicting). Low activity; not recommended."
+  install:
+    method: npm
+    spec: "devon-tui"
+    sha256: null
+    user: workspace
+    notes: "Needs Python backend too."
+  check: "command -v devon-tui"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: true
+  network_telemetry: "Event/failure telemetry; disable with DEVON_TELEMETRY_DISABLED=true."
+  security_notes: "Stale project, no recent security fixes."
+  wall_e: true
+  source: https://github.com/entropy-research/Devon
+  verified: false
+
+- id: conductor
+  name: Conductor
+  what: macOS desktop app for running parallel Claude Code/Codex agents in worktrees.
+  category: agent-harness
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: "Closed source, macOS only. Cannot run on a Linux workspace; listed so the catalogue can say no."
+  install:
+    method: manual
+    spec: "https://conductor.build"
+    sha256: null
+    user: workspace
+    notes: "Not installable on Ubuntu."
+  check: "false"
+  version: "unknown (checked 2026-12-06, not fetched)"
+  gpu: none
+  disk_gb: 0.0
+  needs_account: true
+  local_models: false
+  network_telemetry: "N/A"
+  security_notes: "N/A on workspaces."
+  wall_e: false
+  source: https://conductor.build
+  verified: false
+
+- id: crystal
+  name: Crystal (deprecated)
+  what: Former desktop manager for parallel Claude Code sessions, deprecated February 2026 in favour of Nimbalyst.
+  category: agent-harness
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Deprecated; do not install."
+  install:
+    method: manual
+    spec: "none (deprecated)"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "false"
+  version: "deprecated 2026-02 (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.0
+  needs_account: false
+  local_models: false
+  network_telemetry: "N/A"
+  security_notes: "Unmaintained."
+  wall_e: false
+  source: https://github.com/stravu/crystal
+  verified: true
+
+- id: terragon
+  name: Terragon (shut down)
+  what: Former hosted background-agent service; open-source snapshot released at shutdown 2026-01-16.
+  category: agent-harness
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: source-available
+  licence_notes: "Service shut down; repo is an as-is snapshot with no maintenance. Licence of snapshot not checked. Do not install."
+  install:
+    method: manual
+    spec: "none (shut down)"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "false"
+  version: "snapshot 2026-01-16 (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.0
+  needs_account: true
+  local_models: false
+  network_telemetry: "N/A"
+  security_notes: "Unmaintained."
+  wall_e: false
+  source: https://github.com/terragon-labs/terragon-oss
+  verified: true
+
+# --------------------------------------------------------------------------- agent-sandbox
+- id: sandbox-runtime
+  name: Anthropic Sandbox Runtime (srt)
+  what: Lightweight OS-level sandbox (bubblewrap + proxy network filtering) for agents, MCP servers and commands, no container needed.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source; Agora may preinstall. Research preview."
+  install:
+    method: npm
+    spec: "@anthropic-ai/sandbox-runtime"
+    sha256: null
+    user: workspace
+    notes: "Needs apt packages bubblewrap, socat (and ripgrep). On Ubuntu 24.04 check AppArmor unprivileged-userns restriction."
+  check: "command -v srt"
+  version: "0.0.83 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: false
+  network_telemetry: "None (local tool)."
+  security_notes: "Filesystem allow/deny plus domain allowlist via proxy; seccomp blocks unix sockets on x64/arm64. Good default wrapper for MCP servers and agent CLIs; complements wall-e."
+  wall_e: true
+  source: https://github.com/anthropic-experimental/sandbox-runtime
+  verified: true
+
+- id: gvisor
+  name: gVisor (runsc)
+  what: Google's user-space kernel container runtime that isolates containers from the host kernel.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source; Agora may preinstall. Works without KVM (systrap platform), so it suits ordinary VPSes."
+  install:
+    method: apt-repo
+    spec: "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main (key https://gvisor.dev/archive.key); package runsc"
+    sha256: null
+    user: root
+    notes: "Then register runsc as a Docker runtime (runsc install) and use docker run --runtime=runsc."
+  check: "command -v runsc"
+  version: "rolling release (checked 2026-12-06, gvisor g3doc install.md)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Strongest isolation option on a VPS without nested virtualisation; some syscalls unsupported and I/O slower."
+  wall_e: false
+  source: https://github.com/google/gvisor
+  verified: true
+
+- id: microsandbox
+  name: microsandbox
+  what: Self-hosted microVM sandboxes (libkrun) with CLI and SDKs for running untrusted agent code.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source (repo now superradcompany/microsandbox)."
+  install:
+    method: uv-tool
+    spec: "microsandbox"
+    sha256: null
+    user: workspace
+    notes: "Alternatives: curl -fsSL https://install.microsandbox.dev | sh; npm i -g microsandbox. Needs KVM: most VPS plans (no nested virt) cannot run it."
+  check: "command -v msb"
+  version: "0.8.4 PyPI / 0.8.5 Cargo (checked 2026-12-06, PyPI + Cargo.toml)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Hardware isolation per sandbox; MCP server microsandbox-mcp exposes exec to agents."
+  wall_e: true
+  source: https://github.com/superradcompany/microsandbox
+  verified: true
+
+- id: e2b-embed
+  name: E2B Embed (self-hosted E2B runtime)
+  what: Single-host self-hosted E2B sandbox stack with real Firecracker microVMs, via docker compose.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source runtime (e2b-dev/infra, README now points to e2b-dev/runtime). SDKs are MIT. No E2B account needed when self-hosted."
+  install:
+    method: docker
+    spec: "https://raw.githubusercontent.com/e2b-dev/runtime/main/embed/compose/{compose.yaml,.env}"
+    sha256: null
+    user: root
+    notes: "Needs Linux with KVM (bare metal or nested-virt VPS). Heavy: ClickHouse, observability stack."
+  check: "docker compose ls | grep -q e2b"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 10.0
+  needs_account: false
+  local_models: false
+  network_telemetry: "Exports OpenTelemetry to its own ClickHouse; external telemetry not verified."
+  security_notes: "Firecracker isolation; large operational surface. Probably overkill per workspace."
+  wall_e: true
+  source: https://github.com/e2b-dev/infra
+  verified: true
+
+- id: firecracker
+  name: Firecracker
+  what: AWS's minimal KVM-based microVM monitor used by E2B and others.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source building block, not an agent tool by itself."
+  install:
+    method: binary
+    spec: "https://github.com/firecracker-microvm/firecracker/releases (firecracker-v<VERSION>-x86_64.tgz)"
+    sha256: null
+    user: root
+    notes: "Needs /dev/kvm. Releases publish SHA256 files (not checked today)."
+  check: "command -v firecracker"
+  version: "latest stable not checked; main is 1.19.0-dev (checked 2026-12-06, Cargo.toml)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Low-level; only useful with an orchestrator."
+  wall_e: false
+  source: https://github.com/firecracker-microvm/firecracker
+  verified: false
+
+- id: docker-sandboxes
+  name: Docker Sandboxes (sbx)
+  what: Docker's isolated sandboxes for coding agents, with host-side credential injection, driven by the sbx CLI.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: proprietary
+  licence_flag: proprietary-free
+  licence_notes: "Docker product; Linux availability and licence terms not confirmed today. Docker Desktop licence rules may apply for larger organisations."
+  install:
+    method: manual
+    spec: "https://docs.docker.com/ai/sandboxes/"
+    sha256: null
+    user: root
+    notes: "Docs show 'sbx create --name demo claude .' and require Docker Sandboxes 0.37.0+. Install method on Ubuntu server not verified."
+  check: "command -v sbx"
+  version: "0.37.0+ referenced (checked 2026-12-06, docs.docker.com)"
+  gpu: none
+  disk_gb: 2.0
+  needs_account: false
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Credential proxy keeps model keys out of the sandbox: a good pattern for Agora too."
+  wall_e: true
+  source: https://docs.docker.com/ai/sandboxes/integrations/orca/
+  verified: false
+
+- id: daytona
+  name: Daytona (open-source repo)
+  what: Sandbox infrastructure for AI code execution; the public repo is no longer maintained since June 2026.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: AGPL-3.0
+  licence_flag: copyleft-network
+  licence_notes: "Public repo frozen at v0.190.0 (AGPL-3.0, as is); development moved private. SDK 'daytona' (Apache-2.0) targets Daytona cloud (paid account). Not recommended for self-hosting."
+  install:
+    method: manual
+    spec: "none recommended"
+    sha256: null
+    user: root
+    notes: ""
+  check: "false"
+  version: "v0.190.0 final public (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.0
+  needs_account: true
+  local_models: false
+  network_telemetry: "N/A"
+  security_notes: "Unmaintained self-host code."
+  wall_e: true
+  source: https://github.com/daytonaio/daytona
+  verified: true
+
+- id: container-use
+  name: container-use (Dagger)
+  what: MCP server giving each coding agent its own container and git branch; archived.
+  category: agent-sandbox
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Archived and no longer maintained. Do not add to defaults."
+  install:
+    method: script
+    spec: "https://raw.githubusercontent.com/dagger/container-use/main/install.sh"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v container-use"
+  version: "archived (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.3
+  needs_account: false
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Unmaintained."
+  wall_e: true
+  source: https://github.com/dagger/container-use
+  verified: true
+
+# --------------------------------------------------------------------------- mcp
+- id: mcp-inspector
+  name: MCP Inspector
+  what: Official web/CLI/TUI tool for testing and debugging MCP servers.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "MCP project is relicensing MIT to Apache-2.0 (mixed during transition). Free to preinstall."
+  install:
+    method: npm
+    spec: "@modelcontextprotocol/inspector"
+    sha256: null
+    user: workspace
+    notes: "v2 line. Binaries: inspector, mcp-inspector, mcpdo. Web UI must stay on localhost."
+  check: "command -v mcp-inspector"
+  version: "2.18.0 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "On headless Linux, secrets (OAuth tokens, env values) go to ~/.mcp-inspector/secrets.json unencrypted unless a key is set."
+  wall_e: false
+  source: https://github.com/modelcontextprotocol/inspector
+  verified: true
+
+- id: mcp-server-filesystem
+  name: MCP Filesystem server
+  what: Reference MCP server for reading/writing files inside allowed directories.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Reference server (MIT/Apache-2.0 transition)."
+  install:
+    method: npm
+    spec: "@modelcontextprotocol/server-filesystem"
+    sha256: null
+    user: workspace
+    notes: "Pass allowed directories as args."
+  check: "command -v mcp-server-filesystem"
+  version: "2.4.2 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Write access; restrict roots."
+  wall_e: true
+  source: https://github.com/modelcontextprotocol/servers
+  verified: true
+
+- id: mcp-server-git
+  name: MCP Git server
+  what: Reference MCP server to read, search and change git repositories.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Reference server."
+  install:
+    method: uv-tool
+    spec: "mcp-server-git"
+    sha256: null
+    user: workspace
+    notes: "Usually run as uvx mcp-server-git."
+  check: "command -v mcp-server-git"
+  version: "2026.12.5 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Can commit/reset; scope to repo path."
+  wall_e: true
+  source: https://github.com/modelcontextprotocol/servers
+  verified: true
+
+- id: mcp-server-fetch
+  name: MCP Fetch server
+  what: Reference MCP server that fetches web pages and converts them to markdown.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Reference server."
+  install:
+    method: uv-tool
+    spec: "mcp-server-fetch"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v mcp-server-fetch"
+  version: "2026.12.5 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None; makes outbound requests."
+  security_notes: "Fetched pages are untrusted (prompt injection); can reach internal/Tailscale addresses (SSRF) unless egress is filtered."
+  wall_e: true
+  source: https://github.com/modelcontextprotocol/servers
+  verified: true
+
+- id: mcp-server-memory
+  name: MCP Memory server
+  what: Reference MCP server storing a local knowledge graph as agent memory.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Reference server (MIT/Apache-2.0 transition)."
+  install:
+    method: npm
+    spec: "@modelcontextprotocol/server-memory"
+    sha256: null
+    user: workspace
+    notes: ""
+  check: "command -v mcp-server-memory"
+  version: "2.2.3 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Stores data in a local JSON file; memory poisoning risk across sessions."
+  wall_e: true
+  source: https://github.com/modelcontextprotocol/servers
+  verified: true
+
+- id: playwright-mcp
+  name: Playwright MCP
+  what: Microsoft's MCP server that lets agents drive a real browser via accessibility snapshots.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source; free to preinstall."
+  install:
+    method: npm
+    spec: "@playwright/mcp"
+    sha256: null
+    user: workspace
+    notes: "Needs browser binaries (npx playwright install --with-deps chromium) - several hundred MB."
+  check: "command -v playwright-mcp"
+  version: "0.0.86 (checked 2026-12-06, npm registry)"
+  gpu: none
+  disk_gb: 0.8
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "Full browsing: untrusted pages, form submission, downloads. --port mode has no auth: localhost only."
+  wall_e: true
+  source: https://github.com/microsoft/playwright-mcp
+  verified: true
+
+- id: postgres-mcp
+  name: Postgres MCP Pro (crystaldba)
+  what: MCP server for PostgreSQL with schema inspection, query, index tuning and health checks.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source. Replaces the archived official @modelcontextprotocol/server-postgres (deprecated on npm). Last release 2025-05: slow maintenance."
+  install:
+    method: uv-tool
+    spec: "postgres-mcp"
+    sha256: null
+    user: workspace
+    notes: "Docker alternative: crystaldba/postgres-mcp:0.3.0. Use restricted (read-only) access mode by default."
+  check: "command -v postgres-mcp"
+  version: "0.3.0 (checked 2026-12-06, PyPI + Docker Hub)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: false
+  network_telemetry: "None documented."
+  security_notes: "SSE/HTTP transports have NO authentication; use stdio. Use a read-only DB role."
+  wall_e: true
+  source: https://github.com/crystaldba/postgres-mcp
+  verified: true
+
+- id: zotero-mcp
+  name: Zotero MCP
+  what: MCP server and CLI to search, read and annotate a Zotero research library (local or web API).
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Server and CLI are MIT; the optional Zotero plugin in the repo is AGPL-3.0. PyPI package is zotero-mcp-server (not 'zotero-mcp', a different project)."
+  install:
+    method: uv-tool
+    spec: "zotero-mcp-server"
+    sha256: null
+    user: workspace
+    notes: "Extras: [semantic] (ChromaDB, sentence-transformers - large), [pdf], [scite]. On a headless workspace use the Zotero web API (ZOTERO_API_KEY, ZOTERO_LIBRARY_ID)."
+  check: "command -v zotero-mcp"
+  version: "0.17.5 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: true
+  local_models: true
+  network_telemetry: "Calls Zotero API, optionally OpenAI/Gemini embeddings; Ollama embeddings possible."
+  security_notes: "Write access to the library if authorised; paper text is untrusted input."
+  wall_e: true
+  source: https://github.com/54yyyu/zotero-mcp
+  verified: true
+
+- id: arxiv-mcp-server
+  name: arXiv MCP server
+  what: MCP server to search arXiv, read paper LaTeX/PDF, export BibTeX and keep topic watches.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source. Install from PyPI only: an unrelated npm package uses the same name."
+  install:
+    method: uv-tool
+    spec: "arxiv-mcp-server"
+    sha256: null
+    user: workspace
+    notes: "Usually run as uvx arxiv-mcp-server."
+  check: "command -v arxiv-mcp-server"
+  version: "0.8.2 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: false
+  network_telemetry: "Calls arXiv and citation services."
+  security_notes: "Paper content is untrusted input (prompt injection)."
+  wall_e: true
+  source: https://github.com/blazickjp/arxiv-mcp-server
+  verified: true
+
+- id: semantic-scholar-mcp
+  name: Semantic Scholar MCP
+  what: Community MCP server for the Semantic Scholar paper and citation API.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Community package; several competing implementations exist, none official. Optional S2 API key for higher rate limits."
+  install:
+    method: uv-tool
+    spec: "semantic-scholar-mcp"
+    sha256: null
+    user: workspace
+    notes: "Upstream repo and maintainer not verified; review before adding to a bundle."
+  check: "command -v semantic-scholar-mcp"
+  version: "0.4.1 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.1
+  needs_account: false
+  local_models: false
+  network_telemetry: "Calls api.semanticscholar.org."
+  security_notes: "Unvetted third-party code."
+  wall_e: true
+  source: https://pypi.org/project/semantic-scholar-mcp/
+  verified: false
+
+- id: mcp-proxy
+  name: mcp-proxy
+  what: Bridges MCP transports (stdio to SSE/streamable HTTP and back) so remote clients can reach local servers.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Open source."
+  install:
+    method: uv-tool
+    spec: "mcp-proxy"
+    sha256: null
+    user: workspace
+    notes: "Docker image ghcr.io/sparfenyuk/mcp-proxy also available."
+  check: "command -v mcp-proxy"
+  version: "0.15.2 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.05
+  needs_account: false
+  local_models: false
+  network_telemetry: "None."
+  security_notes: "Exposing stdio servers over HTTP without auth is dangerous; bind to localhost/Tailscale. Natural insertion point for wall-e."
+  wall_e: true
+  source: https://github.com/sparfenyuk/mcp-proxy
+  verified: true
+
+- id: mcp-contextforge
+  name: IBM ContextForge MCP Gateway
+  what: Gateway, registry and proxy that federates MCP servers and REST APIs with auth, rate limits and OpenTelemetry.
+  category: mcp
+  fields: [general, ai]
+  licence: Apache-2.0
+  licence_flag: none
+  licence_notes: "Open source (IBM)."
+  install:
+    method: uv-tool
+    spec: "mcp-contextforge-gateway"
+    sha256: null
+    user: workspace
+    notes: "Run: uvx --from mcp-contextforge-gateway mcpgateway --host 127.0.0.1 --port 4444. Docker image ghcr.io/ibm/mcp-context-forge."
+  check: "command -v mcpgateway"
+  version: "1.1.2 (checked 2026-12-06, PyPI)"
+  gpu: none
+  disk_gb: 0.5
+  needs_account: false
+  local_models: false
+  network_telemetry: "OTel export only if configured."
+  security_notes: "README example binds 0.0.0.0: use 127.0.0.1. Candidate place to enforce wall-e policies centrally."
+  wall_e: true
+  source: https://github.com/IBM/mcp-context-forge
+  verified: true
+
+- id: docker-mcp-gateway
+  name: Docker MCP Gateway (docker mcp)
+  what: Docker CLI plugin that runs catalogue MCP servers in isolated containers behind one gateway.
+  category: mcp
+  fields: [general, ai]
+  licence: MIT
+  licence_flag: none
+  licence_notes: "Plugin is MIT; bundled with Docker Desktop, but on Docker Engine (Ubuntu server) you build it from source."
+  install:
+    method: manual
+    spec: "git clone https://github.com/docker/mcp-gateway && make docker-mcp (installs to ~/.docker/cli-plugins/)"
+    sha256: null
+    user: workspace
+    notes: "Secrets management depends on Docker Desktop features."
+  check: "docker mcp --help >/dev/null 2>&1"
+  version: "unknown (checked 2026-12-06, GitHub README)"
+  gpu: none
+  disk_gb: 0.2
+  needs_account: false
+  local_models: false
+  network_telemetry: "Not verified."
+  security_notes: "Container isolation per MCP server; requires Docker socket."
+  wall_e: true
+  source: https://github.com/docker/mcp-gateway
+  verified: true

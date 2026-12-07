@@ -1,0 +1,47 @@
+# Throwaway harness for the workspaces lane (scripts/live_workspaces.sh). NOT a deployment: fixed test credentials,
+# ports on 127.0.0.1 only (58300-58399), tmpfs storage, `down -v` deletes everything. Separate project from
+# agora-live-local so the two never touch each other.
+name: agora-live-ws
+
+services:
+  # S3-compatible object storage for workspace buckets. minio/minio is no longer pullable from Docker Hub here and
+  # quay.io is unreachable, so this is Bitnami's (legacy) build of the MinIO server, release 2025-05-24.
+  minio:
+    image: bitnamilegacy/minio:2025.5.24-debian-12-r5
+    environment:
+      MINIO_ROOT_USER: agora-ws-test
+      MINIO_ROOT_PASSWORD: agora-ws-test-only-secret
+      MINIO_SKIP_CLIENT: "yes"
+    ports: ["127.0.0.1:58300:9000"]
+    tmpfs: ["/bitnami/minio/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 3s
+      retries: 40
+
+  # Self-hosted mesh control server. Same version as infra/headscale (v0.29.7), Docker Hub copy of the image.
+  headscale:
+    image: headscale/headscale:0.29.7
+    command: ["serve"]
+    volumes: ["./ws/headscale.yaml:/etc/headscale/config.yaml:ro", "./ws/derp.yaml:/etc/headscale/derp.yaml:ro"]
+    tmpfs: ["/var/lib/headscale", "/var/run/headscale"]
+    ports: ["127.0.0.1:58310:8080"]
+
+  # A real Tailscale client that the live test registers with a pre-auth key minted by Agora's code. Userspace
+  # networking (no TUN device, no extra privileges). It idles until the test runs `tailscale up` inside it.
+  tailnode:
+    image: tailscale/tailscale:v1.104.7  # Headscale 0.29.7 needs client 1.104.4 or newer
+    environment:
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+    tmpfs: ["/var/lib/tailscale"]
+    entrypoint: ["tailscaled", "--tun=userspace-networking", "--statedir=/var/lib/tailscale"]
+    depends_on: [headscale]
+
+  # cloud-init's schema validator (built locally from Ubuntu 24.04's package; cloud-init is not on PyPI). Never runs
+  # as a service: the live test starts it with `docker run --network none` per validation.
+  cloudinit:
+    build: {context: ws, dockerfile: cloudinit.Dockerfile}
+    image: agora-live-ws/cloud-init:local
+    profiles: [tools]

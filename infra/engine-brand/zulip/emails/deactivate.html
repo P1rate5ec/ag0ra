@@ -1,0 +1,19 @@
+{% extends "zerver/emails/email_base_default.html" %}
+
+{% block illustration %}
+{% endblock %}
+
+{% block content %}
+{% trans %}
+Your Agora account on <a href="{{ realm_url }}">{{ realm_url }}</a> has been deactivated, and you will no longer be able to log in.
+{% endtrans %}
+
+<br/><br/>
+
+{% if deactivation_notification_comment %}
+{{ _("The administrators provided the following comment:") }}
+
+<pre class="deactivated-user-text">{{ deactivation_notification_comment }}</pre>
+{% endif %}
+
+{% endblock %}

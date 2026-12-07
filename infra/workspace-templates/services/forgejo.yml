@@ -1,0 +1,6 @@
+# Lab: private Git server, Forgejo (GPL-3.0+ / MIT). Image tag UNVERIFIED.
+forgejo:
+  image: codeberg.org/forgejo/forgejo:9
+  restart: unless-stopped
+  env_file: /srv/workspace/secrets/forgejo.env
+  volumes: ["/srv/workspace/forgejo:/data"]

@@ -1,0 +1,398 @@
+/* Agora skin for the chat engine (Zulip 11/12), theme "Agora Dusk". Zulip has no custom-CSS setting, so this file is
+   served by the edge proxy under /agora-brand/ and linked into every HTML page by a proxy-level injection
+   (edge/zulip-brand.conf). That is proxy-level, not an engine change. scripts/build-edge.sh puts
+   fonts/jetbrains-mono.css, tokens.css and the tokens pinned to the member's explicit Zulip theme in front of this
+   file, so the --agora-* variables resolve. Plain text "Agora", no logo.
+
+   Logged-in app: Zulip 11 defines its whole palette as --color-* custom properties on :root, each a compiled
+   light-dark() pair (`var(--csstools-light-dark-toggle--N, <light>)`; <html class="dark-theme"> or, for "automatic",
+   prefers-color-scheme flips the toggle). Re-pointing those properties at --agora-* replaces both halves at once, and
+   the --agora-* tokens themselves follow the member's choice. Names read from the 11.6 image's app bundle.
+   `html:root:root` (0,2,1) out-ranks the engine's `.dark-theme:root` (0,2,0). No hashed class names are used.
+   Portico (login, sign-up, reset, errors): Zulip hard-codes its colours there (no variables, no dark mode), so that
+   part targets its stable template classes (templates/zerver/portico*.html, login.html). */
+
+/* ---------- 1. Type and links, everywhere ---------- */
+html, body, button, input, select, textarea { font-family: var(--agora-font) !important; }
+code, pre, kbd, .rendered_markdown code, .rendered_markdown pre { font-family: var(--agora-font-mono) !important; }
+a { color: var(--agora-accent); }
+a:hover { color: var(--agora-accent-strong); }
+:focus-visible { outline-color: var(--agora-focus); }
+
+/* ---------- 2. Logged-in app: Zulip's own colour variables -> Agora tokens ---------- */
+html:root:root {
+  /* surfaces: app/sidebars = bg, message list = surface, popovers/modals/compose = surface2 */
+  --color-background: var(--agora-bg);
+  --color-background-navbar: var(--agora-bg);
+  --color-background-stream-message-content: var(--agora-bg-muted);
+  --color-background-private-message-content: var(--agora-bg-muted);
+  --color-background-private-message-header: var(--agora-bg-raised);
+  --color-background-inbox: var(--agora-bg-muted);
+  --color-background-inbox-row: var(--agora-bg-muted);
+  --color-background-inbox-row-hover: var(--agora-bg-raised);
+  --color-background-recent-view-row: var(--agora-bg-muted);
+  --color-background-recent-view-row-hover: var(--agora-bg-raised);
+  --color-background-recent-view-unread-row: var(--agora-bg-raised);
+  --color-background-recent-view-unread-row-hover: var(--agora-bg-raised);
+  --color-background-recent-view-table-thead-th: var(--agora-bg);
+  --color-background-popover: var(--agora-bg-raised);
+  --color-background-popover-menu: var(--agora-bg-raised);
+  --color-background-hover-popover-menu: var(--agora-accent-soft);
+  --color-background-active-popover-menu: var(--agora-accent-soft);
+  --color-background-modal: var(--agora-bg-raised);
+  --color-background-modal-bar: var(--agora-bg-muted);
+  --color-background-emoji-picker-popover: var(--agora-bg-raised);
+  --color-background-overlay: var(--agora-bg);
+  --color-background-tip: var(--agora-bg-raised);
+  --color-compose-box-background: var(--agora-bg-raised);
+  --color-compose-message-content-background: var(--agora-bg-muted);
+  --color-compose-recipient-box-background-color: var(--agora-bg-muted);
+  --color-compose-collapsed-reply-button-area-background: var(--agora-bg-raised);
+  --color-background-input: var(--agora-bg-muted);
+  --color-background-input-focus: var(--agora-bg-muted);
+  --color-background-widget-input: var(--agora-bg-muted);
+  --color-background-pill-container: var(--agora-bg-muted);
+  --color-background-search: var(--agora-bg-muted);
+  --color-background-search-collapsed: var(--agora-bg);
+  --color-background-inbox-search: var(--agora-bg-muted);
+  --color-background-dropdown-widget-button: var(--agora-bg-muted);
+  --color-background-table-header: var(--agora-bg-raised);
+  --color-background-rendered-markdown-thead: var(--agora-bg-raised);
+  --color-background-tab-picker-container: var(--agora-bg);
+  --color-background-tab-picker-selected-tab: var(--agora-accent-soft);
+  --color-background-hover-narrow-filter: var(--agora-bg-raised);
+  --color-background-active-narrow-filter: var(--agora-accent-soft);
+  --color-background-opaque-hover-narrow-filter: var(--agora-bg-raised);
+  --color-background-opaque-hover-active-narrow-filter: var(--agora-bg-raised);
+  --color-background-navigation-item-hover: var(--agora-bg-raised);
+  --color-background-sidebar-action-hover: var(--agora-bg-raised);
+  --color-background-sidebar-action-heading-hover: var(--agora-bg-raised);
+  --color-header-button-hover: var(--agora-bg-raised);
+  --color-header-button-hover-no-alpha: var(--agora-bg-raised);
+  --color-header-button-focus: var(--agora-accent-soft);
+
+  /* text */
+  --color-text-default: var(--agora-text);
+  --color-text-message-default: var(--agora-text);
+  --color-text-item: var(--agora-text);
+  --color-text-popover-menu: var(--agora-text);
+  --color-text-sidebar-row: var(--agora-text);
+  --color-text-sidebar-base: var(--agora-text-muted);
+  --color-text-sidebar-heading: var(--agora-text-muted);
+  --color-text-sidebar-action-heading: var(--agora-text-muted);
+  --color-text-sidebar-action-heading-hover: var(--agora-text);
+  --color-text-sidebar-popover-menu: var(--agora-text);
+  --color-text-sender-name: var(--agora-text);
+  --color-text-full-name: var(--agora-text);
+  --color-text-message-header: var(--agora-text);
+  --color-text-message-view-header: var(--agora-text);
+  --color-text-active-narrow-filter: var(--agora-text);
+  --color-text-input: var(--agora-text);
+  --color-text-dropdown-input: var(--agora-text);
+  --color-text-search: var(--agora-text);
+  --color-text-search-hover: var(--agora-text);
+  --color-text-placeholder: var(--agora-text-muted);
+  --color-text-search-placeholder: var(--agora-text-muted);
+  --color-text-empty-list-message: var(--agora-text-muted);
+  --color-text-settings-field-hint: var(--agora-text-muted);
+  --color-text-user-card-secondary: var(--agora-text-muted);
+  --color-date: var(--agora-text-muted);
+  --color-message-action-visible: var(--agora-text-muted);
+  --color-message-action-interactive: var(--agora-accent);
+  --color-navbar-icon: var(--agora-text-muted);
+  --color-left-sidebar-navigation-icon: var(--agora-text-muted);
+  --color-search-icons: var(--agora-text-muted);
+  --color-message-star-action: var(--agora-pink);
+  --color-unread-marker: var(--agora-green);
+  --color-masked-unread-marker: var(--agora-border-strong);
+  --color-text-message-blockquote-border: var(--agora-magenta);
+
+  /* links */
+  --color-text-link: var(--agora-accent);
+  --color-text-link-hover: var(--agora-accent-strong);
+  --color-text-link-active: var(--agora-accent-strong);
+  --color-text-link-decoration: color-mix(in srgb, var(--agora-accent) 50%, transparent);
+  --color-text-link-decoration-hover: var(--agora-accent-strong);
+  --color-text-generic-link: var(--agora-accent);
+  --color-text-generic-link-interactive: var(--agora-accent-strong);
+  --color-markdown-link: var(--agora-accent);
+  --color-markdown-link-hover: var(--agora-accent-strong);
+  --color-markdown-code-link: var(--agora-accent);
+  --color-markdown-code-link-hover: var(--agora-accent-strong);
+  --color-text-url: var(--agora-accent);
+  --color-text-url-hover: var(--agora-accent-strong);
+  --color-recent-view-link: var(--agora-text);
+  --color-recent-view-link-hover: var(--agora-accent);
+  --color-links: var(--agora-accent);
+
+  /* code */
+  --color-markdown-code-background: var(--agora-bg-raised);
+  --color-markdown-code-text: var(--agora-text);
+  --color-markdown-pre-background: var(--agora-bg-raised);
+  --color-markdown-pre-border: var(--agora-border);
+  --color-markdown-pre-text: var(--agora-text);
+
+  /* mentions */
+  --color-background-direct-mention: color-mix(in srgb, var(--agora-pink) 10%, var(--agora-bg-muted));
+  --color-background-group-mention: color-mix(in srgb, var(--agora-magenta) 10%, var(--agora-bg-muted));
+  --color-background-text-direct-mention: color-mix(in srgb, var(--agora-pink) 22%, transparent);
+  --color-background-text-hover-direct-mention: color-mix(in srgb, var(--agora-pink) 32%, transparent);
+  --color-background-text-group-mention: color-mix(in srgb, var(--agora-magenta) 22%, transparent);
+  --color-background-text-hover-group-mention: color-mix(in srgb, var(--agora-magenta) 32%, transparent);
+  --color-text-self-direct-mention: var(--agora-text);
+  --color-text-self-group-mention: var(--agora-text);
+  --color-text-other-mention: var(--agora-accent);
+
+  /* reactions */
+  --color-message-reaction-background: var(--agora-bg-raised);
+  --color-message-reaction-background-hover: var(--agora-accent-soft);
+  --color-message-reaction-background-reacted: var(--agora-accent-soft);
+  --color-message-reaction-border: var(--agora-border);
+  --color-message-reaction-border-reacted: var(--agora-accent);
+  --color-message-reaction-text: var(--agora-text);
+  --color-message-reaction-text-reacted: var(--agora-text);
+  --color-message-reaction-button-text: var(--agora-text-muted);
+  --color-message-reaction-button-text-hover: var(--agora-text);
+
+  /* borders and focus */
+  --color-border-sidebar: var(--agora-border);
+  --color-border-sidebar-subheader: var(--agora-border);
+  --color-navbar-bottom-border: var(--agora-border);
+  --color-message-list-border: var(--agora-border);
+  --color-message-header-contents-border: var(--agora-border);
+  --color-message-header-contents-border-bottom: var(--agora-border);
+  --color-private-message-header-border: var(--agora-border);
+  --color-private-message-header-border-bottom: var(--agora-border);
+  --color-border-message-group-spacer-line: var(--agora-border);
+  --color-border-modal: var(--agora-border);
+  --color-border-modal-bar: var(--agora-border);
+  --color-border-modal-footer: var(--agora-border);
+  --color-border-popover-menu: var(--agora-border);
+  --color-border-popover-menu-separator: var(--agora-border);
+  --color-border-compose-content: var(--agora-border);
+  --color-message-content-container-border: var(--agora-border-strong);
+  --color-message-content-container-border-focus: var(--agora-focus);
+  --color-compose-recipient-box-border-color: var(--agora-border-strong);
+  --color-compose-recipient-box-has-focus: var(--agora-focus);
+  --color-compose-focus-ring: var(--agora-focus);
+  --color-border-pill-container: var(--agora-border-strong);
+  --color-border-dropdown-widget-button: var(--agora-border-strong);
+  --color-border-inbox-search: var(--agora-border-strong);
+  --color-border-inbox-search-focus: var(--agora-focus);
+  --color-border-recent-view-row: var(--agora-border);
+  --color-border-recent-view-table: var(--agora-border);
+  --color-border-rendered-markdown-table: var(--agora-border);
+  --color-border-table-bordered: var(--agora-border);
+  --color-border-table-striped: var(--agora-border);
+  --color-outline-input: var(--agora-border-strong);
+  --color-outline-input-hover: var(--agora-accent);
+  --color-outline-input-focus: var(--agora-focus);
+  --color-outline-focus: var(--agora-focus);
+  --color-outline-button-focus: var(--agora-focus);
+  --color-box-shadow-input-focus: color-mix(in srgb, var(--agora-focus) 35%, transparent);
+  --color-selected-message-outline: var(--agora-accent);
+  --color-invalid-input-border: var(--agora-danger);
+
+  /* primary buttons (brand "action buttons", send, the generic .zulip-button) */
+  --color-background-brand-primary-action-button: var(--agora-accent);
+  --color-background-brand-primary-action-button-hover: var(--agora-accent-strong);
+  --color-background-brand-primary-action-button-active: var(--agora-accent-strong);
+  --color-text-brand-primary-action-button: var(--agora-on-accent);
+  --color-background-brand-quiet-action-button: var(--agora-accent-soft);
+  --color-background-brand-quiet-action-button-hover: color-mix(in srgb, var(--agora-accent) 24%, transparent);
+  --color-background-brand-quiet-action-button-active: color-mix(in srgb, var(--agora-accent) 30%, transparent);
+  --color-text-brand-quiet-action-button: var(--agora-accent);
+  --color-text-brand-borderless-action-button: var(--agora-accent);
+  --color-background-brand-borderless-action-button-hover: var(--agora-accent-soft);
+  --color-text-brand-icon-button: var(--agora-accent);
+  --color-background-zulip-button: var(--agora-accent);
+  --color-background-zulip-button-hover: var(--agora-accent-strong);
+  --color-background-zulip-button-active: var(--agora-accent-strong);
+  --color-border-zulip-button: transparent;
+  --color-compose-send-button-background: var(--agora-accent);
+  --color-compose-send-button-background-interactive: var(--agora-accent-strong);
+  --color-compose-send-button-icon-color: var(--agora-on-accent);
+  --color-compose-send-control-button: var(--agora-on-accent);
+  --color-compose-send-control-button-background: var(--agora-accent);
+  --color-compose-send-control-button-interactive: var(--agora-on-accent);
+  --color-compose-send-control-button-background-interactive: var(--agora-accent-strong);
+  --color-background-compose-new-message-button: var(--agora-bg-raised);
+  --color-background-compose-new-message-button-hover: var(--agora-accent-soft);
+  --color-border-compose-new-message-button: var(--agora-border-strong);
+  --color-background-danger-primary-action-button: var(--agora-danger);
+  --color-text-danger-primary-action-button: var(--agora-on-accent);
+  --color-background-success-primary-action-button: var(--agora-green);
+  --color-text-success-primary-action-button: var(--agora-on-accent);
+
+  /* presence / unread counters */
+  --color-user-circle-active: var(--agora-green);
+  --color-user-circle-idle: var(--agora-warning);
+  --color-background-unread-counter-normal: var(--agora-accent-soft);
+  --color-unread-counter-normal: var(--agora-text);
+  --color-background-unread-counter-prominent: var(--agora-accent);
+  --color-unread-counter-prominent: var(--agora-on-accent);
+
+  /* banners (navbar alerts, in-view banners) */
+  --color-background-info-banner: color-mix(in srgb, var(--agora-accent) 14%, var(--agora-bg));
+  --color-border-info-banner: color-mix(in srgb, var(--agora-accent) 40%, var(--agora-bg));
+  --color-text-info-banner: var(--agora-text);
+  --color-background-neutral-banner: var(--agora-bg-raised);
+  --color-border-neutral-banner: var(--agora-border);
+  --color-text-neutral-banner: var(--agora-text);
+  --color-background-brand-banner: color-mix(in srgb, var(--agora-accent) 14%, var(--agora-bg));
+  --color-border-brand-banner: color-mix(in srgb, var(--agora-accent) 40%, var(--agora-bg));
+  --color-text-brand-banner: var(--agora-text);
+  --color-background-info-main-view-banner: color-mix(in srgb, var(--agora-accent) 14%, var(--agora-bg-muted));
+  --color-info-main-view-banner: var(--agora-text);
+
+  /* the engine's "Z" mark drawn with these (loading indicator above the message list, app-loading screen) */
+  --color-zulip-logo: transparent;
+  --color-zulip-logo-loading: var(--agora-border-strong);
+  --color-zulip-logo-z: transparent;
+
+  background-color: var(--agora-bg);
+}
+.app-main, .column-middle, #message_feed_container, .message_list { background-color: transparent; }
+
+/* ---------- 3. Wordmark: the engine's logo SVG is hidden; the Agora mark (data: URI of logo/agora-mark-dusk.svg) and the
+   text "Agora" are shown instead ---------- */
+:root { --agora-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 92'%3E%3Cg fill='none' stroke='%23bb9af7' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24.5 28 L45.5 85 L53 6'/%3E%3Cpath d='M6 51.5 L32 53'/%3E%3C/g%3E%3Cg fill='%23f479b8'%3E%3Ccircle cx='69' cy='34.5' r='5.2'/%3E%3Ccircle cx='67' cy='54.5' r='5.2'/%3E%3C/g%3E%3C/svg%3E"); }
+.portico-header .brand-logo, .portico-header .portico-logo { display: none !important; }
+.portico-header .brand.logo a::before,
+.portico-header .brand.logo:not(:has(a))::before,
+#navbar-logo-container .brand::before, .header-main .brand.no-style::before, a.brand.no-style:has(#realm-navbar-wide-logo)::before {
+  content: "";
+  display: inline-block;
+  width: 0.87em; height: 1em;       /* the mark is 80 x 92 */
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+  background: var(--agora-mark) center / contain no-repeat;
+}
+.portico-header .brand.logo a::before, .portico-header .brand.logo:not(:has(a))::before { font-size: 22px; }
+#navbar-logo-container .brand::before, .header-main .brand.no-style::before, a.brand.no-style:has(#realm-navbar-wide-logo)::before { font-size: 18px; }
+.portico-header .brand.logo a::after,
+.portico-header .brand.logo:not(:has(a))::after {
+  content: var(--agora-wordmark);
+  font: 800 22px/25px var(--agora-font);
+  letter-spacing: -0.02em;
+  color: var(--agora-text);
+}
+
+/* Logged-in navbar: the organization logo slot shows the engine's wordmark until an org logo is uploaded
+   (/static/images/logo/zulip-org-logo.svg, also blanked at the edge). The Agora mark plus text "Agora" instead. */
+#realm-navbar-wide-logo, #realm-navbar-icon-logo, .nav-logo[src*="zulip-org-logo"] { display: none !important; }
+#navbar-logo-container .brand::after, .header-main .brand.no-style::after, a.brand.no-style:has(#realm-navbar-wide-logo)::after {
+  content: var(--agora-wordmark);
+  font: 800 18px/1 var(--agora-font);
+  letter-spacing: -0.02em;
+  color: var(--agora-text);
+}
+
+/* ---------- 4. Portico (login, sign-up, password reset, error pages) ---------- */
+html:has(.portico-container), body:has(.portico-container),
+.portico-container, .portico-wrap, .portico-page, .portico-container .app-main,
+.portico-container .app.login-page, .portico-container .full-page {
+  background: var(--agora-bg) !important;
+  color: var(--agora-text) !important;
+}
+.header.portico-header, .portico-header .header-main {
+  background: var(--agora-bg) !important;
+  border-bottom: 1px solid var(--agora-border) !important;
+  box-shadow: none !important;
+}
+.portico-header .top-links a, .portico-header a { color: var(--agora-text-muted) !important; }
+.portico-header .top-links a:hover { color: var(--agora-accent) !important; }
+.portico-container .white-box {
+  background: var(--agora-bg-muted) !important;
+  border: 1px solid var(--agora-border) !important;
+  border-radius: var(--agora-radius-lg) !important;
+  box-shadow: none !important;
+}
+.portico-container .get-started, .portico-container h1, .portico-container h2, .portico-container h3,
+.portico-container .organization-name, .portico-container label, .portico-container .invite-hint,
+.portico-container .description, .portico-container p, .portico-container .lead, .portico-container .text {
+  color: var(--agora-text) !important;
+}
+.portico-container .get-started { font-weight: 800 !important; letter-spacing: -0.02em; }
+.portico-container .organization-path, .portico-container .contact-admin, .portico-container .hint,
+.portico-container .help-inline { color: var(--agora-text-muted) !important; }
+.portico-container .left-side, .portico-container .right-side, .portico-container .split-view .left-side + .right-side {
+  border-color: var(--agora-border) !important;
+}
+.portico-container .avatar img, .portico-container .avatar { border-radius: var(--agora-radius) !important; }
+
+.portico-container .inline-block:not(.white-box) { background: transparent !important; border: 0 !important; }
+.portico-container .marketing_emails_checkbox { display: none !important; }
+.portico-header .portico-header-dropdown-pill, .portico-header .portico-header-dropdown-pill .realm-name {
+  color: var(--agora-text) !important; border-color: var(--agora-border-strong) !important;
+}
+.portico-header .portico-header-dropdown ul { background: var(--agora-bg-raised) !important; border-color: var(--agora-border) !important; }
+.portico-header .portico-header-dropdown ul li:hover { background: var(--agora-accent-soft) !important; }
+.portico-header .portico-header-dropdown ul li a { color: var(--agora-text) !important; }
+
+/* inputs */
+.portico-container input[type="text"], .portico-container input[type="email"], .portico-container input[type="password"],
+.portico-container input[type="number"], .portico-container input[type="url"], .portico-container textarea,
+.portico-container select, .new-style .input-box input {
+  background: var(--agora-bg) !important;
+  color: var(--agora-text) !important;
+  border: 1px solid var(--agora-border-strong) !important;
+  border-radius: var(--agora-radius-sm) !important;
+  box-shadow: none !important;
+}
+.portico-container input:focus, .portico-container textarea:focus, .portico-container select:focus,
+.new-style .input-box input:focus {
+  border-color: var(--agora-focus) !important;
+  outline: 2px solid color-mix(in srgb, var(--agora-focus) 40%, transparent) !important;
+  outline-offset: 0;
+}
+.portico-container .password_visibility_toggle { color: var(--agora-text-muted) !important; }
+
+/* primary and secondary buttons */
+.portico-container .new-style .button, .portico-container button.button, #login_form .button, .portico-container .register-button,
+.portico-container button.full-width, .portico-container button[type="submit"]:not(.login-social-button) {
+  background: var(--agora-accent) !important; color: var(--agora-on-accent) !important;
+  border: 1px solid transparent !important; border-radius: var(--agora-radius-sm) !important;
+  font-weight: 700 !important; box-shadow: none !important;
+}
+.portico-container :is(button, .button) :is(*, .text) { color: inherit !important; }
+.portico-container .new-style .button:hover, .portico-container .register-button:hover,
+.portico-container button.full-width:hover, .portico-container button[type="submit"]:not(.login-social-button):hover {
+  background: var(--agora-accent-strong) !important;
+}
+.portico-container .login-social-button, .portico-container .social_login_form button {
+  background: transparent !important; color: var(--agora-accent) !important;
+  border: 1px solid var(--agora-accent) !important; border-radius: var(--agora-radius-sm) !important;
+  box-shadow: none !important;
+}
+.portico-container .login-social-button:hover { background: var(--agora-accent-soft) !important; }
+.portico-container .or, .portico-container .or span { color: var(--agora-text-muted) !important; background: transparent !important; }
+.portico-container .or::before, .portico-container .or::after { border-color: var(--agora-border) !important; background: var(--agora-border) !important; }
+
+/* links */
+.portico-container a, .portico-container .new-style a, .new-style .register-link, .new-style a.forgot-password,
+.new-style .login-page a { color: var(--agora-accent) !important; }
+.portico-container a:hover { color: var(--agora-accent-strong) !important; }
+
+/* alerts */
+.portico-container .alert, .portico-container .alert-error, .portico-container .alert-danger {
+  background: color-mix(in srgb, var(--agora-danger) 14%, var(--agora-bg-muted)) !important;
+  color: var(--agora-text) !important; border: 1px solid var(--agora-danger) !important;
+  border-radius: var(--agora-radius-sm) !important;
+}
+.portico-container .alert-success, .portico-container .alert-info {
+  background: var(--agora-accent-soft) !important; color: var(--agora-text) !important;
+  border: 1px solid var(--agora-accent) !important; border-radius: var(--agora-radius-sm) !important;
+}
+
+/* footer strip; engine self-promotion ("Powered by", copyright) hidden */
+.footer__legal .copyright, .footer .copyright { display: none !important; }
+.footer, .footer__legal, .footer__legal-container {
+  background: var(--agora-bg) !important; border-top: 1px solid var(--agora-border) !important;
+}
+.footer a, .footer__legal a { color: var(--agora-text-muted) !important; }
+.footer a:hover, .footer__legal a:hover { color: var(--agora-accent) !important; }
+
+/* Mixed-case labels ("Invite to organization", "Create a channel"): the engine asks for small-caps / OpenType
+   features that JetBrains Mono does not provide, so the browser synthesises them. Agora uses no small caps. */
+body * { font-variant-caps: normal !important; font-feature-settings: normal; }

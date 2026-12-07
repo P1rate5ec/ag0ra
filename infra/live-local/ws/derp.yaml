@@ -1,0 +1,12 @@
+# Placeholder DERP map for the harness only (no relay runs; the host name is reserved and never resolves).
+regions:
+  900:
+    regionid: 900
+    regioncode: none
+    regionname: harness placeholder (no relay)
+    nodes:
+      - name: 900a
+        regionid: 900
+        hostname: derp.invalid
+        stunport: -1
+        derpport: 443

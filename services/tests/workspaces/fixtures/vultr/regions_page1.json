@@ -1,0 +1,6 @@
+{"_fixture": "Hand-recorded from the Vultr API v2 reference shapes (docs.vultr.com/api, cross-checked with govultr field names); NOT captured from the live API. UNVERIFIED LIVE.",
+ "regions": [
+  {"id": "ams", "city": "Amsterdam", "country": "NL", "continent": "Europe", "options": ["ddos_protection", "block_storage_storage_opt"]},
+  {"id": "fra", "city": "Frankfurt", "country": "DE", "continent": "Europe", "options": ["ddos_protection"]}
+ ],
+ "meta": {"total": 3, "links": {"next": "bmV4dF9fZXdy", "prev": ""}}}

@@ -1,0 +1,9 @@
+{% if realm_creation %}
+{% trans -%}
+{{ realm_name }}: Your new organization details
+{%- endtrans %}
+{% else %}
+{% trans -%}
+{{ realm_name }}: Your new account details
+{%- endtrans %}
+{% endif %}

@@ -1,0 +1,691 @@
+# Agora self-hosted stack. NOTHING here is deployed by the repo; this is the definition only.
+#
+# Profiles (run parts alone):
+#   core    agora-db, agora-redis, api, web
+#   id      keycloak (needs core's agora-db for its database)
+#   chat    zulip + its own postgres/rabbitmq/redis/memcached
+#   social  mastodon web/streaming/sidekiq + its own postgres/redis
+#   video   jitsi (web, prosody, jicofo, jvb)
+#   media   minio
+#   proxy   caddy
+#   all     everything
+# Example: docker compose --env-file .env --profile core --profile id --profile proxy up -d
+#
+# Image pins: see the "verified" notes. Versions verified by web search on 2026-12-05 are marked [verified];
+# the rest are [UNVERIFIED] floating-major pins that a human must check and pin before production.
+name: agora
+
+x-restart: &restart
+  restart: unless-stopped
+
+# Environment is split by need (docs/security/CREDENTIALS.md). Nothing is shared wholesale any more:
+#   x-agora-base     every Agora Python service: mode, database, cache, OIDC, secrets-at-rest key
+#   x-agora-bridges  api + worker: chat/feed bridge credentials, LLM key, webhook secrets, Jitsi link base
+#   migrate          gets only x-agora-db (alembic needs the database and nothing else)
+# Credentials for payments, hosting providers, the mesh, signing and publishing live in per-service env files under
+# infra/env/ (copy each *.env.example to *.env; the real files are git-ignored). Until the code is split (see
+# CREDENTIALS.md "code follow-ups"), api and worker still load the *-transitional files; the split-out workers
+# (profile split-workers) load only their own file.
+x-agora-db: &agora-db
+  AGORA_DATABASE_URL: postgresql+psycopg://${AGORA_DB_USER}:${AGORA_DB_PASSWORD}@agora-db:5432/${AGORA_DB_NAME}
+
+x-agora-base: &agora-base
+  <<: *agora-db
+  AGORA_ENV: ${AGORA_ENV}
+  AGORA_DEV_AUTH: ${AGORA_DEV_AUTH}
+  AGORA_REDIS_URL: redis://:${AGORA_REDIS_PASSWORD}@agora-redis:6379/0
+  AGORA_PUBLIC_BASE_URL: ${PUBLIC_SCHEME}://api.${DOMAIN}
+  AGORA_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
+  AGORA_OIDC_AUDIENCE: agora-api
+  # Server-side JWKS fetch stays on the internal network.
+  AGORA_OIDC_JWKS_URL: http://keycloak:8080/realms/agora/protocol/openid-connect/certs
+  AGORA_INTERNAL_WEBHOOK_SECRET: ${AGORA_INTERNAL_WEBHOOK_SECRET}
+  # Fernet key for secrets at rest (required in production; scripts/gen-secrets.sh fills it).
+  AGORA_SECRETS_KEY: ${AGORA_SECRETS_KEY}
+  # Empty = hashing embedder. Image must be built with the embeddings extra for a model (see services/Dockerfile).
+  AGORA_EMBEDDING_MODEL: ${AGORA_EMBEDDING_MODEL:-}
+  AGORA_EMBEDDING_CACHE_DIR: /app/.cache/embeddings
+  # In production the API and worker refuse to start while a feature is on its fake, unless listed here.
+  AGORA_ALLOW_FAKE_PROVIDERS: ${AGORA_ALLOW_FAKE_PROVIDERS:-}
+
+x-agora-bridges: &agora-bridges
+  # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine
+  # checks Host and redirects plain http to https), so the bridges use those names. Caddy carries them as network
+  # aliases (service caddy), so this traffic stays on the Docker network (found on first bring-up 2026-12-06: bot
+  # calls to http://zulip:80 got 400, feed token exchange failed).
+  AGORA_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
+  AGORA_ZULIP_BOT_EMAIL: ${ZULIP_BOT_EMAIL}
+  AGORA_ZULIP_BOT_API_KEY: ${ZULIP_BOT_API_KEY}
+  AGORA_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+  AGORA_MASTODON_ADMIN_TOKEN: ${MASTODON_ADMIN_TOKEN}
+  # Members' browsers open the feed engine here; Agora's OAuth app on it links their accounts (infra/mastodon/README.md).
+  AGORA_MASTODON_PUBLIC_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+  AGORA_MASTODON_OAUTH_CLIENT_ID: ${MASTODON_OAUTH_CLIENT_ID}
+  AGORA_MASTODON_OAUTH_CLIENT_SECRET: ${MASTODON_OAUTH_CLIENT_SECRET}
+  AGORA_FEED_LINK_DONE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/  # gets ?feed=linked or ?feed=error&reason=...
+  AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
+  AGORA_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+  # Human Zulip realm admin for the endpoints Zulip refuses to bots (creating bots).
+  AGORA_ZULIP_ADMIN_EMAIL: ${AGORA_ZULIP_ADMIN_EMAIL:-}
+  AGORA_ZULIP_ADMIN_API_KEY: ${AGORA_ZULIP_ADMIN_API_KEY:-}
+  AGORA_ZULIP_WEBHOOK_TOKEN: ${AGORA_ZULIP_WEBHOOK_TOKEN:-}
+  AGORA_ZULIP_WEBHOOK_BOT_EMAIL: ${AGORA_ZULIP_WEBHOOK_BOT_EMAIL:-}
+  AGORA_MASTODON_WEBHOOK_SECRET: ${AGORA_MASTODON_WEBHOOK_SECRET:-}
+  # Notifications: security notices and daily digests by e-mail (same SMTP server as the engines), browser push.
+  AGORA_SMTP_HOST: ${SMTP_HOST:-}
+  AGORA_SMTP_PORT: ${SMTP_PORT:-587}
+  AGORA_SMTP_USER: ${SMTP_USER:-}
+  AGORA_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  AGORA_SMTP_FROM: ${AGORA_SMTP_FROM:-Agora <${SMTP_FROM:-no-reply@localhost}>}
+  AGORA_WEBPUSH_VAPID_PUBLIC_KEY: ${AGORA_WEBPUSH_VAPID_PUBLIC_KEY:-}
+  AGORA_WEBPUSH_VAPID_PRIVATE_KEY: ${AGORA_WEBPUSH_VAPID_PRIVATE_KEY:-}
+  AGORA_WEBPUSH_SUBJECT: ${AGORA_WEBPUSH_SUBJECT:-}
+  # Account security (sessions, sign out, credential status): Keycloak service-account client agora-security
+  # (infra/keycloak/CHANGES-security.md step 5). Unset URL = in-memory fake.
+  AGORA_KEYCLOAK_ADMIN_URL: ${AGORA_KEYCLOAK_ADMIN_URL:-}
+  AGORA_KEYCLOAK_ADMIN_REALM: ${AGORA_KEYCLOAK_ADMIN_REALM:-agora}
+  AGORA_KEYCLOAK_ADMIN_CLIENT_ID: ${AGORA_KEYCLOAK_ADMIN_CLIENT_ID:-agora-security}
+  AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET: ${AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+  AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: ${AGORA_KEYCLOAK_ADMIN_TOKEN_REALM:-}
+
+# Loaded by services that still need the secret groups (optional files: absent = empty).
+x-env-api-transitional: &env-api-transitional
+  - {path: ./env/api.env, required: false}
+  - {path: ./env/api-transitional.env, required: false}
+x-env-worker-transitional: &env-worker-transitional
+  - {path: ./env/worker.env, required: false}
+  - {path: ./env/worker-transitional.env, required: false}
+
+services:
+  # ---------------------------------------------------------------- core
+  agora-db:
+    <<: *restart
+    # [UNVERIFIED] pgvector/pgvector:pg16 is the documented tag form (https://github.com/pgvector/pgvector#docker).
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    profiles: [core, id, all]
+    environment:
+      POSTGRES_USER: ${AGORA_DB_USER}
+      POSTGRES_PASSWORD: ${AGORA_DB_PASSWORD}
+      POSTGRES_DB: ${AGORA_DB_NAME}
+      KC_DB_NAME: ${KC_DB_NAME}
+      KC_DB_USER: ${KC_DB_USER}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    volumes:
+      - agora-db:/var/lib/postgresql/data
+      - ./postgres/init-agora.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AGORA_DB_USER} -d ${AGORA_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+
+  agora-redis:
+    <<: *restart
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # [UNVERIFIED] major pin
+    profiles: [core, all]
+    command: ["redis-server", "--requirepass", "${AGORA_REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - agora-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${AGORA_REDIS_PASSWORD} ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+
+  api:
+    <<: *restart
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+    profiles: [core, all]
+    depends_on:
+      agora-db: {condition: service_healthy}
+      agora-redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    env_file: *env-api-transitional
+    environment:
+      <<: [*agora-base, *agora-bridges]
+      # Signs per-viewer Jitsi room tokens (services/agora/core/meetings.py reads these straight from the environment).
+      AGORA_JITSI_APP_ID: ${AGORA_JITSI_APP_ID:-agora}
+      AGORA_JITSI_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
+      # The web app calls the API from app.<domain>; without this the browser blocks every call (found 2026-12-06).
+      AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://app.${DOMAIN}
+    # No Docker socket is mounted here, ever. Payment/hosting/signing credentials only via the transitional file.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [edge, app, data]
+
+  # One-shot: bring the database schema to the latest Alembic revision before api and worker start.
+  migrate:
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+    profiles: [core, all]
+    depends_on:
+      agora-db: {condition: service_healthy}
+    environment: *agora-db
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    networks: [data]
+
+  # Periodic jobs (bot ticks, Race Radar daily, notification outbox, ...): agora/jobs.py. Safe to run several
+  # copies: each job is claimed with a row lock in core_job_runs.
+  worker:
+    <<: *restart
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+    profiles: [core, all]
+    depends_on:
+      agora-db: {condition: service_healthy}
+      agora-redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    env_file: *env-worker-transitional
+    environment:
+      <<: [*agora-base, *agora-bridges]
+      # Empty = run every job (default). With profile split-workers on, set in .env:
+      # AGORA_WORKER_EXCLUDE=@payments,@workspace,@exec (agora/jobs.py JOB_GROUPS) so those jobs run only in the
+      # split workers, then empty env/worker-transitional.env (docs/security/CREDENTIALS.md).
+      AGORA_WORKER_JOBS: ${AGORA_WORKER_JOBS:-}
+      AGORA_WORKER_EXCLUDE: ${AGORA_WORKER_EXCLUDE:-}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "-m", "agora.worker", "--poll", "30"]
+    # edge: reaches the engines under their public names through Caddy (see AGORA_ZULIP_URL).
+    networks: [edge, app, data]
+
+  # ---- Split-out workers (profile split-workers, off by default). They hold the credentials the public API must
+  # not hold, and each runs only its own job group (`--only @<group>`, agora/jobs.py JOB_GROUPS). When enabling the
+  # profile also set AGORA_WORKER_EXCLUDE=@payments,@workspace,@exec for `worker` above (job locks already prevent
+  # double runs; the exclude keeps those credentials out of the general worker).
+  payments-worker:
+    <<: *restart
+    build: {context: ../services, dockerfile: Dockerfile}
+    profiles: [split-workers]
+    depends_on:
+      agora-db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    env_file: [{path: ./env/payments-worker.env, required: false}]
+    environment: *agora-base
+    command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@payments"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [app, data]
+
+  workspace-worker:
+    <<: *restart
+    build: {context: ../services, dockerfile: Dockerfile}
+    profiles: [split-workers]
+    depends_on:
+      agora-db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    env_file: [{path: ./env/workspace-worker.env, required: false}]
+    environment: *agora-base
+    command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@workspace"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [app, data]
+
+  # Runs sealed-room / analysis containers. Sits on the internal exec network only (no internet, not reachable from
+  # edge). It talks to a Docker daemon over DOCKER_HOST that a human provisions (rootless daemon or a socket proxy
+  # exposing only create/start/stop of labelled containers). The raw /var/run/docker.sock is NEVER mounted here or in
+  # the API (docs/NEEDS_HUMAN.md).
+  exec-worker:
+    <<: *restart
+    build: {context: ../services, dockerfile: Dockerfile}
+    profiles: [split-workers]
+    depends_on:
+      agora-db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    env_file: [{path: ./env/exec-worker.env, required: false}]
+    environment:
+      <<: *agora-base
+      DOCKER_HOST: ${AGORA_EXEC_DOCKER_HOST:-}
+    command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@exec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [data, exec]
+
+  web:
+    <<: *restart
+    # Placeholder: ../web is the Next.js app, owned by another agent. It must provide a Dockerfile listening on :3000.
+    build:
+      context: ../web
+    profiles: [core, all]
+    environment:
+      NEXT_PUBLIC_API_URL: ${PUBLIC_SCHEME}://api.${DOMAIN}
+      NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
+      NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
+      NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+      NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
+    networks: [edge]
+
+  # ---------------------------------------------------------------- id
+  keycloak:
+    <<: *restart
+    # [verified 2026-12-05] Keycloak 26.8.2 is the latest on https://www.keycloak.org/downloads
+    # TODO(digest): quay.io is blocked from the build sandbox; resolve with `docker buildx imagetools inspect` and pin @sha256 (docs/security/SUPPLY_CHAIN.md).
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: [id, all]
+    command: ["start", "--import-realm"]
+    depends_on:
+      agora-db: {condition: service_healthy}
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://agora-db:5432/${KC_DB_NAME}
+      KC_DB_USERNAME: ${KC_DB_USER}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_SCHEME}://id.${DOMAIN}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+      # Substituted into the realm import via ${VAR} placeholders.
+      KC_ZULIP_CLIENT_SECRET: ${KC_ZULIP_CLIENT_SECRET}
+      KC_MASTODON_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
+      ORCID_CLIENT_ID: ${ORCID_CLIENT_ID}
+      ORCID_CLIENT_SECRET: ${ORCID_CLIENT_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID}
+      APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET}
+      AGORA_DOMAIN: ${DOMAIN}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+    volumes:
+      - ./keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
+    networks: [edge, app, data]
+
+  # ---------------------------------------------------------------- chat (Zulip)
+  # Config reference: infra/zulip/README.md and settings.snippet.py. Official image docs:
+  # https://zulip.readthedocs.io/projects/docker/en/latest/
+  zulip-db:
+    <<: *restart
+    # [verified 2026-12-05] image and tag copied from docker-zulip main compose.yaml
+    image: zulip/zulip-postgresql:14@sha256:e71ba8616fa42cdc1b248f51263d9290c29681cb8c1992eb9b498af0bb656b29
+    profiles: [chat, all]
+    environment:
+      POSTGRES_DB: zulip
+      POSTGRES_USER: zulip
+      POSTGRES_PASSWORD: ${ZULIP_DB_PASSWORD}
+    volumes:
+      - zulip-db:/var/lib/postgresql/data
+    networks: [zulip-internal]
+
+  zulip-memcached:
+    <<: *restart
+    image: memcached:alpine@sha256:9924dbe5afe16c70bec5e61ff080891a2d7717c4b8ff0326982d0c3639dfd673 # [verified] as in docker-zulip compose.yaml (floating tag; pin a digest in production)
+    profiles: [chat, all]
+    command:
+      - sh
+      - -euc
+      - |
+        echo 'mech_list: plain' > "$$SASL_CONF_PATH"
+        echo "zulip@$$HOSTNAME:$$MEMCACHED_PASSWORD" > "$$MEMCACHED_SASL_PWDB"
+        echo "zulip@localhost:$$MEMCACHED_PASSWORD" >> "$$MEMCACHED_SASL_PWDB"
+        exec memcached -S
+    environment:
+      SASL_CONF_PATH: /home/memcache/memcached.conf
+      MEMCACHED_SASL_PWDB: /home/memcache/memcached-sasl-db
+      MEMCACHED_PASSWORD: ${ZULIP_MEMCACHED_PASSWORD}
+    networks: [zulip-internal]
+
+  zulip-rabbitmq:
+    <<: *restart
+    image: rabbitmq:4.2@sha256:0b7d3c89232873db9efac8827086e3a886be3a44e5fd44ad6576988458e1925f # [verified] as in docker-zulip compose.yaml
+    profiles: [chat, all]
+    environment:
+      RABBITMQ_DEFAULT_USER: zulip
+      RABBITMQ_DEFAULT_PASS: ${ZULIP_RABBITMQ_PASSWORD}
+    volumes:
+      - zulip-rabbitmq:/var/lib/rabbitmq
+    networks: [zulip-internal]
+
+  zulip-redis:
+    <<: *restart
+    image: redis:alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434 # [verified] as in docker-zulip compose.yaml
+    profiles: [chat, all]
+    command: ["redis-server", "--requirepass", "${ZULIP_REDIS_PASSWORD}"]
+    volumes:
+      - zulip-redis:/data
+    networks: [zulip-internal]
+
+  zulip:
+    <<: *restart
+    # [verified 2026-12-05] 12.5-0 (security release, 2026-11-19, blog.zulip.com/tag/security) is the newest 12.x and the tag exists on ghcr.io. Tags are fully pinned, no floating tags.
+    image: ghcr.io/zulip/zulip-server:12.5-0@sha256:9d9913108822c72b8ea2687a3bdb24e2e944e1f0fc4a145f1096936949c8689e
+    profiles: [chat, all]
+    depends_on: [zulip-db, zulip-memcached, zulip-rabbitmq, zulip-redis]
+    env_file: [./zulip/zulip.env]
+    environment:
+      # Hostnames of the sidecars (names follow docker-zulip; the SETTING_/SECRETS_ prefix mechanism is documented at
+      # https://zulip.readthedocs.io/projects/docker/en/latest/how-to/compose-settings.html [UNVERIFIED: not re-read])
+      SETTING_EXTERNAL_HOST: chat.${DOMAIN}
+      SETTING_ZULIP_ADMINISTRATOR: ${ZULIP_ADMIN_EMAIL}
+      SETTING_REMOTE_POSTGRES_HOST: zulip-db
+      SETTING_MEMCACHED_LOCATION: zulip-memcached:11211
+      SETTING_RABBITMQ_HOST: zulip-rabbitmq
+      SETTING_REDIS_HOST: zulip-redis
+      SECRETS_postgres_password: ${ZULIP_DB_PASSWORD}
+      SECRETS_memcached_password: ${ZULIP_MEMCACHED_PASSWORD}
+      SECRETS_rabbitmq_password: ${ZULIP_RABBITMQ_PASSWORD}
+      SECRETS_redis_password: ${ZULIP_REDIS_PASSWORD}
+      SECRETS_secret_key: ${ZULIP_SECRET_KEY}
+      SECRETS_social_auth_oidc_secret: ${KC_ZULIP_CLIENT_SECRET}
+      # Single sign-on through Keycloak, same Agora account as the feed engine and the app. docker-zulip writes
+      # ZULIP_AUTH_BACKENDS into AUTHENTICATION_BACKENDS and SETTING_SOCIAL_AUTH_OIDC_ENABLED_IDPS as a raw Python
+      # dict (checked in the docker-zulip 11.6 entrypoint; 12.x unverified, see docs/DEFECTS.md LIVE-022). The
+      # Keycloak client "zulip" registers https://chat.<DOMAIN>/complete/oidc/. The secret must be read inline with
+      # get_secret("social_auth_oidc_secret") (above; settings.py imports get_secret): "secret": None is NOT filled in
+      # and makes /accounts/login/social/oidc answer 500 (LIVE-037, found live on 11.6). Members' chat users are pre-created by Agora with the same e-mail, so no
+      # auto sign-up. EmailAuthBackend stays only for the bootstrap admin (docs/RUNBOOK.md).
+      ZULIP_AUTH_BACKENDS: GenericOpenIdConnectBackend,EmailAuthBackend
+      SETTING_SOCIAL_AUTH_OIDC_ENABLED_IDPS: >-
+        {"agora": {"oidc_url": "${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora", "display_name": "Agora",
+        "display_icon": None, "client_id": "zulip", "secret": get_secret("social_auth_oidc_secret"), "auto_signup": False}}
+      SETTING_SOCIAL_AUTH_OIDC_FULL_NAME_VALIDATED: "True"
+      SECRETS_email_password: ${SMTP_PASSWORD}
+      SECRETS_s3_secret_key: ${MINIO_APP_SECRET_KEY}
+      SECRETS_s3_key: ${MINIO_APP_ACCESS_KEY}
+      # 12.x image: HTTP only is the default when CERTIFICATES is unset (Caddy terminates TLS); the legacy
+      # DISABLE_HTTPS / SSL_CERTIFICATE_GENERATION names make the 12.x entrypoint refuse to start (found on first
+      # bring-up 2026-12-06). The trusted proxy range is LOADBALANCER_IPS in zulip/zulip.env.
+      # The engine's outgoing proxy (Smokescreen) refuses private addresses. Keycloak (sign-in) and the API (outgoing
+      # webhooks) are reached under their public names, which resolve to Caddy on the Docker network, so that range is
+      # allowed (12.x name; the harness used PROXY_ALLOW_RANGES on 11.6).
+      CONFIG_http_proxy__allow_ranges: "172.16.0.0/12"
+      # Zulip-side values used by zulip/settings.snippet.py
+      AGORA_DOMAIN: ${DOMAIN}
+      AGORA_PUBLIC_SCHEME: ${PUBLIC_SCHEME}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_FROM: ${SMTP_FROM}
+      # Engine mail goes ONLY through the operator's SMTP server (.env SMTP_*), sender SMTP_FROM, never a default or
+      # local relay; without SETTING_EMAIL_HOST the engine silently drops mail. Harness: mailpit (live-local/compose.yml).
+      SETTING_EMAIL_HOST: ${SMTP_HOST:?set SMTP_HOST to the operator SMTP server (engine mail)}
+      SETTING_EMAIL_PORT: ${SMTP_PORT:-587}
+      SETTING_EMAIL_USE_TLS: "True"
+      SETTING_EMAIL_HOST_USER: ${SMTP_USER}
+      SETTING_NOREPLY_EMAIL_ADDRESS: ${SMTP_FROM:?set SMTP_FROM (sender of engine mail)}
+      SETTING_ADD_TOKENS_TO_NOREPLY_ADDRESS: "False"
+      MINIO_ZULIP_BUCKET: ${MINIO_ZULIP_BUCKET}
+      # Members only ever see "Agora" (infra/engine-brand/README.md). Engine settings only, no engine code:
+      # its name in e-mail senders ("Agora account security", "Agora digest"), the sender of the new-account mail,
+      # and no onboarding video (the engine's own product tour on its own site).
+      SETTING_INSTALLATION_NAME: Agora
+      SETTING_NAVIGATION_TOUR_VIDEO_URL: None
+      # OPSEC: mobile pushes that pass through the push bouncer carry no message content ("New message"), per Zulip's
+      # mobile-push-notifications docs. [VERIFIED name in the 10.x docs; 12.x also has end-to-end encrypted push, which
+      # is the preferred path once Agora has its own push keys (docs/NEEDS_HUMAN.md). Keep redaction on until then.]
+      # E-mail side (missed-message mails without content, topics or names) is an organization setting applied by
+      # infra/engine-brand/scripts/zulip_apply.py (message_content_allowed_in_email_notifications=false).
+      SETTING_PUSH_NOTIFICATION_REDACT_CONTENT: "True"
+      ZULIP_CUSTOM_SETTINGS: 'WELCOME_EMAIL_SENDER = {"name": "Agora", "email": "${SMTP_FROM}"}'
+    volumes:
+      - zulip-data:/data
+      - ./zulip/settings.snippet.py:/opt/agora/zulip-settings.snippet.py:ro
+      # English catalog naming Agora (server pages, Welcome Bot, e-mails). Safe across versions: unknown messages are
+      # simply unused. Regenerate from the deployed image with infra/engine-brand/build-overrides.sh.
+      - ./engine-brand/zulip/locale/en:/home/zulip/deployments/current/locale/en:ro
+      # E-mail templates without the engine name/artwork. NOT enabled yet: the committed copy is generated from the
+      # 11.6 image (the harness) and this service runs 12.5; a stale template set would break e-mails. Run
+      # build-overrides.sh against a 12.5 container, commit, then uncomment (docs/DEFECTS.md LIVE-073).
+      # - ./engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
+    ulimits:
+      nofile: {soft: 1000000, hard: 1048576}
+    networks: [zulip-internal, app, edge]
+
+  # ---------------------------------------------------------------- social (Mastodon)
+  mastodon-db:
+    <<: *restart
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d # [UNVERIFIED] major pin
+    profiles: [social, all]
+    environment:
+      POSTGRES_USER: mastodon
+      POSTGRES_PASSWORD: ${MASTODON_DB_PASSWORD}
+      POSTGRES_DB: mastodon
+    volumes:
+      - mastodon-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mastodon -d mastodon"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [mastodon-internal]
+
+  mastodon-redis:
+    <<: *restart
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # [UNVERIFIED] major pin
+    profiles: [social, all]
+    command: ["redis-server", "--requirepass", "${MASTODON_REDIS_PASSWORD}"]
+    volumes:
+      - mastodon-redis:/data
+    networks: [mastodon-internal]
+
+  mastodon-web:
+    <<: *restart
+    # [verified 2026-12-05] github.com/mastodon/mastodon/releases shows v4.7.3 as Latest (v4.6.9, v4.5.19 also current).
+    image: ghcr.io/mastodon/mastodon:v4.7.3@sha256:7d82164ff7304362787dd2c301b4e18a5f3a3ed7bf30e421b2693e57c3ccebb9
+    profiles: [social, all]
+    command: bundle exec puma -C config/puma.rb
+    env_file: [./mastodon/mastodon.env]
+    environment: &mastodon-env
+      DB_PASS: ${MASTODON_DB_PASSWORD}
+      REDIS_PASSWORD: ${MASTODON_REDIS_PASSWORD}
+      SECRET_KEY_BASE: ${MASTODON_SECRET_KEY_BASE}
+      OTP_SECRET: ${MASTODON_OTP_SECRET}
+      ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ${MASTODON_AR_ENC_PRIMARY_KEY}
+      ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ${MASTODON_AR_ENC_DETERMINISTIC_KEY}
+      ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${MASTODON_AR_ENC_KEY_DERIVATION_SALT}
+      VAPID_PRIVATE_KEY: ${MASTODON_VAPID_PRIVATE_KEY}
+      VAPID_PUBLIC_KEY: ${MASTODON_VAPID_PUBLIC_KEY}
+      LOCAL_DOMAIN: social.${DOMAIN}
+      OIDC_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
+      OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
+      OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://social.${DOMAIN}/auth/auth/openid_connect/callback
+      S3_ALIAS_HOST: media.${DOMAIN}/${MINIO_MASTODON_BUCKET}
+      AWS_ACCESS_KEY_ID: ${MINIO_APP_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_APP_SECRET_KEY}
+      S3_BUCKET: ${MINIO_MASTODON_BUCKET}
+      # Engine mail only through the operator's SMTP (.env SMTP_*); compose refuses to start without it.
+      SMTP_SERVER: ${SMTP_HOST:?set SMTP_HOST to the operator SMTP server (engine mail)}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_LOGIN: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM}
+    volumes: &mastodon-brand-volumes
+      # Members only ever see "Agora" (infra/engine-brand/README.md): an English locale file loaded after the engine's
+      # own (pages, OAuth consent, e-mails) and e-mail views without the engine logo/app links. Generated from this
+      # same release (4.7.3) by infra/engine-brand/build-overrides.sh; regenerate after every upgrade.
+      - ./engine-brand/mastodon/zz-agora.en.yml:/opt/mastodon/config/locales/zz-agora.en.yml:ro
+      - ./engine-brand/mastodon/mailer.html.haml:/opt/mastodon/app/views/layouts/mailer.html.haml:ro
+      - ./engine-brand/mastodon/welcome.html.haml:/opt/mastodon/app/views/user_mailer/welcome.html.haml:ro
+      - ./engine-brand/mastodon/welcome.text.erb:/opt/mastodon/app/views/user_mailer/welcome.text.erb:ro
+    depends_on:
+      mastodon-db: {condition: service_healthy}
+      mastodon-redis: {condition: service_started}
+    networks: [mastodon-internal, app, edge]
+
+  mastodon-streaming:
+    <<: *restart
+    image: ghcr.io/mastodon/mastodon-streaming:v4.7.3@sha256:770f2e1f734fd0ed69628292638211f909eb87769f73db026c36f484ad3c6bd6 # [verified] same release; image name per Mastodon docs, [UNVERIFIED] for 4.7
+    profiles: [social, all]
+    command: node ./streaming/index.js
+    env_file: [./mastodon/mastodon.env]
+    environment: *mastodon-env
+    depends_on: [mastodon-db, mastodon-redis]
+    networks: [mastodon-internal, edge]
+
+  mastodon-sidekiq:
+    <<: *restart
+    image: ghcr.io/mastodon/mastodon:v4.7.3@sha256:7d82164ff7304362787dd2c301b4e18a5f3a3ed7bf30e421b2693e57c3ccebb9
+    profiles: [social, all]
+    command: bundle exec sidekiq
+    env_file: [./mastodon/mastodon.env]
+    environment: *mastodon-env
+    volumes: *mastodon-brand-volumes  # sidekiq renders and sends the e-mails
+    depends_on: [mastodon-db, mastodon-redis]
+    networks: [mastodon-internal, app]
+
+  # ---------------------------------------------------------------- video (Jitsi)
+  # https://github.com/jitsi/docker-jitsi-meet and https://jitsi.github.io/handbook/docs/devops-guide/devops-guide-docker
+  jitsi-web:
+    <<: *restart
+    # [verified 2026-12-05] stable-11509-2 (2026-12-03) is the newest docker-jitsi-meet release; images are published
+    # on ghcr.io only ("All our images are published on the GitHub Container Registry"); Docker Hub stops at 2026-06.
+    # Not pulled here (ghcr.io is blocked in the build sandbox). See docs/DEFECTS.md LIVE-006.
+    image: ghcr.io/jitsi/web:stable-11509-2@sha256:8ecf685e42f060726b02e45b8f50568129162bff16d0cb9f3986afadeef2de8d
+    profiles: [video, all]
+    # OPSEC (pen test 2026-12-06, M3): the image's nginx logs each visitor's IP with the room URL and offers no switch
+    # for it; its container output is not kept. Caddy's filtered access log still records requests without IPs.
+    logging: {driver: none}
+    environment: &jitsi-env
+      PUBLIC_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_BOSH_URL_BASE: http://jitsi-prosody:5280
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_SERVER: jitsi-prosody
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: ${JITSI_JICOFO_AUTH_PASSWORD}
+      JICOFO_COMPONENT_SECRET: ${JITSI_JICOFO_COMPONENT_SECRET}
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: ${JITSI_JVB_AUTH_PASSWORD}
+      JVB_BREWERY_MUC: jvbbrewery
+      TZ: UTC
+      DISABLE_HTTPS: "1"
+      ENABLE_HTTP_REDIRECT: "0"
+      # Rooms are only reachable with a short-lived JWT that Agora signs (HS256, services/agora/core/
+      # meetings.py). No anonymous guests, lobby on, recording off (no jibri service is deployed either).
+      ENABLE_AUTH: "1"
+      ENABLE_GUESTS: "0"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: ${AGORA_JITSI_APP_ID:-agora}
+      JWT_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
+      JWT_ACCEPTED_ISSUERS: ${AGORA_JITSI_APP_ID:-agora}
+      JWT_ACCEPTED_AUDIENCES: jitsi
+      ENABLE_LOBBY: "1"
+      ENABLE_RECORDING: "0"
+    networks: [jitsi-internal, edge]
+
+  jitsi-prosody:
+    <<: *restart
+    image: ghcr.io/jitsi/prosody:stable-11509-2@sha256:75dc37e156d86f84f30e3f541d57c261bfaa5e4e95ab1acc900104d93daf9053
+    profiles: [video, all]
+    environment: *jitsi-env
+    networks:
+      jitsi-internal:
+        aliases: [xmpp.meet.jitsi]
+
+  jitsi-jicofo:
+    <<: *restart
+    image: ghcr.io/jitsi/jicofo:stable-11509-2@sha256:25733432ccc7ea71e6a0fc210f2bd7607824602b3ff4f912bd47b6d9e1496921
+    profiles: [video, all]
+    environment: *jitsi-env
+    depends_on: [jitsi-prosody]
+    networks: [jitsi-internal]
+
+  jitsi-jvb:
+    <<: *restart
+    image: ghcr.io/jitsi/jvb:stable-11509-2@sha256:2d78cedf7598050e2ad8158181918a55acbb5444a52567205feb0fb4dd547c52
+    profiles: [video, all]
+    environment:
+      <<: *jitsi-env
+      JVB_PORT: "10000"
+      JVB_ADVERTISE_IPS: ${JITSI_JVB_ADVERTISE_IP}
+    ports:
+      - "10000:10000/udp"
+    depends_on: [jitsi-prosody]
+    networks: [jitsi-internal]
+
+  # ---------------------------------------------------------------- media (MinIO)
+  minio:
+    <<: *restart
+    # [UNVERIFIED] The MinIO community image distribution has changed (upstream repo moved to maintenance mode in 2025).
+    # Verify the tag and consider Garage or SeaweedFS before production.
+    # TODO(digest): quay.io is blocked from the build sandbox; pin @sha256 (docs/security/SUPPLY_CHAIN.md).
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    profiles: [media, all]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    networks: [app, edge]
+
+  # ---------------------------------------------------------------- proxy
+  # Engine edge (infra/engine-brand/edge/production.conf): nginx between Caddy and the unmodified chat/feed engines,
+  # for the member-facing rewrites stock Caddy cannot do (Agora stylesheet + text rewrite injected into HTML, engine
+  # help/API-doc pages sent to Agora's help page, mascot/default-avatar artwork replaced). Before `up`, run
+  # infra/branding/scripts/build-edge.sh (it fills the git-ignored infra/branding/dist-chat), and after the engines are
+  # up run infra/engine-brand/apply.sh (engine admin settings).
+  engine-edge:
+    <<: *restart
+    image: nginx:1-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae # [UNVERIFIED] major pin; the harness runs nginx:alpine (1.31) with the same includes
+    profiles: [proxy, all]
+    volumes:
+      - ./engine-brand/edge/production.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./branding/edge/zulip-brand.conf:/etc/nginx/agora/zulip-brand.conf:ro
+      - ./engine-brand/edge/chat-engine.conf:/etc/nginx/agora/chat-engine.conf:ro
+      - ./engine-brand/edge/feed-engine.conf:/etc/nginx/agora/feed-engine.conf:ro
+      - ./branding/dist-chat:/srv/agora-brand:ro
+      - ./branding/assets:/srv/agora-brand-assets:ro
+      - ./engine-brand/static:/srv/agora-engine:ro
+    networks: [edge]
+
+  caddy:
+    <<: *restart
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b # [UNVERIFIED] major pin; pin an exact 2.x.y before production
+    profiles: [proxy, all]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        aliases: ["chat.${DOMAIN}", "social.${DOMAIN}", "id.${DOMAIN}", "api.${DOMAIN}", "media.${DOMAIN}"]
+
+# edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
+# data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.
+networks:
+  edge: {}
+  app: {}
+  data: {internal: true}
+  exec: {internal: true}
+  zulip-internal: {internal: true}
+  mastodon-internal: {internal: true}
+  jitsi-internal: {}
+
+volumes:
+  agora-db:
+  agora-redis:
+  zulip-db:
+  zulip-rabbitmq:
+  zulip-redis:
+  zulip-data:
+  mastodon-db:
+  mastodon-redis:
+  minio-data:
+  caddy-data:
+  caddy-config:

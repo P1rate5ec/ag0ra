@@ -1,0 +1,770 @@
+[
+ {
+  "name": "missing-piece / My requests / Close",
+  "section": "missing-piece / My requests",
+  "list": "/missingpiece/requests/mine",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/missingpiece/requests/{id}/close",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/missingpiece/requests",
+   "body": {
+    "title": "example text for the contract check",
+    "visibility": "targeted"
+   }
+  }
+ },
+ {
+  "name": "missing-piece / Inbox / I can help",
+  "section": "missing-piece / Inbox",
+  "list": "/missingpiece/inbox",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/missingpiece/requests/{id}/respond",
+  "body": {
+   "response": "help"
+  },
+  "showIf": {
+   "key": "my_status",
+   "values": [
+    "pinged"
+   ]
+  }
+ },
+ {
+  "name": "missing-piece / Inbox / Decline",
+  "section": "missing-piece / Inbox",
+  "list": "/missingpiece/inbox",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/missingpiece/requests/{id}/respond",
+  "body": {
+   "response": "decline"
+  },
+  "showIf": {
+   "key": "my_status",
+   "values": [
+    "pinged"
+   ]
+  }
+ },
+ {
+  "name": "opportunities / Team invites / Accept",
+  "section": "opportunities / Team invites",
+  "list": "/missingpiece/team-invites",
+  "itemKey": "invite_id",
+  "method": "POST",
+  "path": "/missingpiece/team-invites/{id}/answer",
+  "body": {
+   "accept": true
+  }
+ },
+ {
+  "name": "opportunities / Team invites / Decline",
+  "section": "opportunities / Team invites",
+  "list": "/missingpiece/team-invites",
+  "itemKey": "invite_id",
+  "method": "POST",
+  "path": "/missingpiece/team-invites/{id}/answer",
+  "body": {
+   "accept": false
+  }
+ },
+ {
+  "name": "ledger / Contributions / Confirm",
+  "section": "ledger / Contributions",
+  "list": "/ledger/groups/$group/contributions",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/ledger/contributions/{id}/review",
+  "body": {
+   "verdict": "confirm"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "unconfirmed",
+    "confirmed",
+    "disputed"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/ledger/contributions",
+   "body": {
+    "group_id": "$group",
+    "subject_id": "example text for the contract check",
+    "kind": "code"
+   }
+  }
+ },
+ {
+  "name": "ledger / Contributions / Dispute",
+  "section": "ledger / Contributions",
+  "list": "/ledger/groups/$group/contributions",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/ledger/contributions/{id}/review",
+  "body": {
+   "verdict": "dispute",
+   "note": "a note from the contract test"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "unconfirmed",
+    "confirmed",
+    "disputed"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/ledger/contributions",
+   "body": {
+    "group_id": "$group",
+    "subject_id": "example text for the contract check",
+    "kind": "code"
+   }
+  }
+ },
+ {
+  "name": "ledger / Collaboration agreements / Propose",
+  "section": "ledger / Collaboration agreements",
+  "list": "/ledger/groups/$group/agreements",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/ledger/agreements/{id}/propose",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "draft"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/ledger/agreements",
+   "body": {
+    "group_id": "$group"
+   }
+  }
+ },
+ {
+  "name": "ledger / Collaboration agreements / Sign",
+  "section": "ledger / Collaboration agreements",
+  "list": "/ledger/groups/$group/agreements",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/ledger/agreements/{id}/sign",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "proposed"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/ledger/agreements",
+   "body": {
+    "group_id": "$group"
+   }
+  }
+ },
+ {
+  "name": "governance / Proposals / Vote yes",
+  "section": "governance / Proposals",
+  "list": "/governance/groups/$group/proposals",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/proposals/{id}/vote",
+  "body": {
+   "choice": "yes"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/groups/$group/proposals",
+   "body": {
+    "title": "example text for the contract check",
+    "action": "custom"
+   }
+  }
+ },
+ {
+  "name": "governance / Proposals / Vote no",
+  "section": "governance / Proposals",
+  "list": "/governance/groups/$group/proposals",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/proposals/{id}/vote",
+  "body": {
+   "choice": "no"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/groups/$group/proposals",
+   "body": {
+    "title": "example text for the contract check",
+    "action": "custom"
+   }
+  }
+ },
+ {
+  "name": "governance / Proposals / Abstain",
+  "section": "governance / Proposals",
+  "list": "/governance/groups/$group/proposals",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/proposals/{id}/vote",
+  "body": {
+   "choice": "abstain"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/groups/$group/proposals",
+   "body": {
+    "title": "example text for the contract check",
+    "action": "custom"
+   }
+  }
+ },
+ {
+  "name": "governance / My disputes / Accept resolution",
+  "section": "governance / My disputes",
+  "list": "/governance/disputes",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/disputes/{id}/respond",
+  "body": {
+   "accept": true
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "mediation"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/disputes",
+   "body": {
+    "group_id": "$group",
+    "subject_kind": "contribution",
+    "subject_id": "example text for the contract check",
+    "parties": [
+     "$user"
+    ],
+    "statement": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "name": "governance / My disputes / Reject resolution",
+  "section": "governance / My disputes",
+  "list": "/governance/disputes",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/disputes/{id}/respond",
+  "body": {
+   "accept": false
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "mediation"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/disputes",
+   "body": {
+    "group_id": "$group",
+    "subject_kind": "contribution",
+    "subject_id": "example text for the contract check",
+    "parties": [
+     "$user"
+    ],
+    "statement": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "name": "governance / My disputes / Add mediation note",
+  "section": "governance / My disputes",
+  "list": "/governance/disputes",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/governance/disputes/{id}/notes",
+  "body": {
+   "note": "a note from the contract test"
+  },
+  "showIf": {
+   "key": "you_mediate",
+   "values": [
+    true
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/governance/disputes",
+   "body": {
+    "group_id": "$group",
+    "subject_kind": "contribution",
+    "subject_id": "example text for the contract check",
+    "parties": [
+     "$user"
+    ],
+    "statement": "example text for the contract check"
+   }
+  }
+ },
+ {
+  "name": "dead-ends / My dead ends / Delete",
+  "section": "dead-ends / My dead ends",
+  "list": "/feed/dead-ends",
+  "itemKey": "id",
+  "method": "DELETE",
+  "path": "/feed/dead-ends/{id}",
+  "create": {
+   "method": "POST",
+   "path": "/feed/dead-ends",
+   "body": {
+    "title": "example text for the contract check",
+    "visibility": "private"
+   }
+  }
+ },
+ {
+  "name": "paper-rooms / Paper rooms / Leave",
+  "section": "paper-rooms / Paper rooms",
+  "list": "/paperrooms",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/paperrooms/{id}/leave",
+  "body": {},
+  "create": {
+   "method": "POST",
+   "path": "/paperrooms",
+   "body": {
+    "identifier": "10.1234/agora.contract",
+    "audience": "mine"
+   }
+  }
+ },
+ {
+  "name": "agents / Approvals queue / Approve",
+  "section": "agents / Approvals queue",
+  "list": "/agents/approvals",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/agents/approvals/{id}/approve",
+  "body": {}
+ },
+ {
+  "name": "agents / Approvals queue / Reject",
+  "section": "agents / Approvals queue",
+  "list": "/agents/approvals",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/agents/approvals/{id}/reject",
+  "body": {}
+ },
+ {
+  "name": "bots / Installed in this group / Remove",
+  "section": "bots / Installed in this group",
+  "list": "/bots/groups/$group",
+  "itemKey": "id",
+  "method": "DELETE",
+  "path": "/bots/groups/$group/{id}"
+ },
+ {
+  "name": "bots / Directory / Install in group",
+  "section": "bots / Directory",
+  "list": "/bots/directory",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/bots/groups/$group",
+  "body": {
+   "bot_id": "{id}"
+  }
+ },
+ {
+  "name": "payments / Split plans / Delete",
+  "section": "payments / Split plans",
+  "list": "/payments/groups/$group/plans",
+  "itemKey": "plan_id",
+  "method": "DELETE",
+  "path": "/payments/plans/{id}",
+  "create": {
+   "method": "POST",
+   "path": "/payments/groups/$group/plans",
+   "body": {
+    "mode": "equal",
+    "monthly_amount_minor": 1,
+    "currency": "USD"
+   }
+  }
+ },
+ {
+  "name": "payments / Contributions due / Pay (sandbox checkout)",
+  "section": "payments / Contributions due",
+  "list": "/payments/groups/$group/contributions",
+  "itemKey": "contribution_id",
+  "method": "POST",
+  "path": "/payments/contributions/{id}/checkout",
+  "body": {
+   "method": "card"
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  }
+ },
+ {
+  "name": "workspaces / This group's workspaces / Resume",
+  "section": "workspaces / This group's workspaces",
+  "list": "/workspaces/groups/$group",
+  "itemKey": "id",
+  "itemsKey": "workspace",
+  "method": "POST",
+  "path": "/workspaces/{id}/resume",
+  "body": {},
+  "showIf": {
+   "key": "state",
+   "values": [
+    "paused"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/workspaces/groups/$group",
+   "body": {
+    "provider": "fake",
+    "region": "ams",
+    "plan": "small-1c-2g",
+    "template": "notebooks",
+    "admin_keys": [
+     {
+      "user_id": "$me",
+      "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "workspaces / This group's workspaces / Export",
+  "section": "workspaces / This group's workspaces",
+  "list": "/workspaces/groups/$group",
+  "itemKey": "id",
+  "itemsKey": "workspace",
+  "method": "POST",
+  "path": "/workspaces/{id}/export",
+  "body": {},
+  "create": {
+   "method": "POST",
+   "path": "/workspaces/groups/$group",
+   "body": {
+    "provider": "fake",
+    "region": "ams",
+    "plan": "small-1c-2g",
+    "template": "notebooks",
+    "admin_keys": [
+     {
+      "user_id": "$me",
+      "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "workspaces / This group's workspaces / End",
+  "section": "workspaces / This group's workspaces",
+  "list": "/workspaces/groups/$group",
+  "itemKey": "id",
+  "itemsKey": "workspace",
+  "method": "POST",
+  "path": "/workspaces/{id}/end",
+  "body": {},
+  "showIf": {
+   "key": "end_requested",
+   "values": [
+    false
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/workspaces/groups/$group",
+   "body": {
+    "provider": "fake",
+    "region": "ams",
+    "plan": "small-1c-2g",
+    "template": "notebooks",
+    "admin_keys": [
+     {
+      "user_id": "$me",
+      "public_key": "cHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHA="
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "assists / Received / Accept",
+  "section": "assists / Received",
+  "list": "/assists/received",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/assists/{id}/respond",
+  "body": {
+   "accept": true,
+   "visible": true
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "pending"
+   ]
+  }
+ },
+ {
+  "name": "assists / Received / Decline",
+  "section": "assists / Received",
+  "list": "/assists/received",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/assists/{id}/respond",
+  "body": {
+   "accept": false
+  },
+  "showIf": {
+   "key": "status",
+   "values": [
+    "pending"
+   ]
+  }
+ },
+ {
+  "name": "neutral-ground / Sessions / Accept",
+  "section": "neutral-ground / Sessions",
+  "list": "/neutralground/sessions",
+  "itemKey": "session_id",
+  "method": "POST",
+  "path": "/neutralground/sessions/{id}/accept",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "proposed"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/neutralground/sessions",
+   "body": {
+    "group_a_id": "$group",
+    "group_b_id": "$othergroup"
+   }
+  }
+ },
+ {
+  "name": "neutral-ground / Sessions / Cancel",
+  "section": "neutral-ground / Sessions",
+  "list": "/neutralground/sessions",
+  "itemKey": "session_id",
+  "method": "POST",
+  "path": "/neutralground/sessions/{id}/cancel",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "proposed"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/neutralground/sessions",
+   "body": {
+    "group_a_id": "$group",
+    "group_b_id": "$othergroup"
+   }
+  }
+ },
+ {
+  "name": "neutral-ground / Sessions / Wipe",
+  "section": "neutral-ground / Sessions",
+  "list": "/neutralground/sessions",
+  "itemKey": "session_id",
+  "method": "POST",
+  "path": "/neutralground/sessions/{id}/wipe",
+  "body": {},
+  "showIf": {
+   "key": "status",
+   "values": [
+    "open"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/neutralground/sessions",
+   "body": {
+    "group_a_id": "$group",
+    "group_b_id": "$othergroup"
+   }
+  }
+ },
+ {
+  "name": "signed-skills / Installed in this group / Uninstall",
+  "section": "signed-skills / Installed in this group",
+  "list": "/signedskills/installs?target_kind=group&target_id=$group",
+  "itemKey": "install_id",
+  "method": "DELETE",
+  "path": "/signedskills/installs/{id}"
+ },
+ {
+  "name": "over-my-shoulder / My help requests / Join video",
+  "section": "over-my-shoulder / My help requests",
+  "list": "/overmyshoulder/requests/mine",
+  "itemKey": "id",
+  "method": "GET",
+  "path": "/overmyshoulder/requests/{id}/session",
+  "showIf": {
+   "key": "state",
+   "values": [
+    "matched"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/overmyshoulder/requests",
+   "body": {
+    "instrument": "example text for the contract check",
+    "problem": "example text for the contract check",
+    "urgency": "normal"
+   }
+  }
+ },
+ {
+  "name": "over-my-shoulder / My help requests / Mark complete",
+  "section": "over-my-shoulder / My help requests",
+  "list": "/overmyshoulder/requests/mine",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/overmyshoulder/requests/{id}/complete",
+  "body": {},
+  "showIf": {
+   "key": "state",
+   "values": [
+    "matched"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/overmyshoulder/requests",
+   "body": {
+    "instrument": "example text for the contract check",
+    "problem": "example text for the contract check",
+    "urgency": "normal"
+   }
+  }
+ },
+ {
+  "name": "over-my-shoulder / My help requests / Cancel",
+  "section": "over-my-shoulder / My help requests",
+  "list": "/overmyshoulder/requests/mine",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/overmyshoulder/requests/{id}/cancel",
+  "body": {},
+  "showIf": {
+   "key": "state",
+   "values": [
+    "dispatching",
+    "matched",
+    "unanswered"
+   ]
+  },
+  "create": {
+   "method": "POST",
+   "path": "/overmyshoulder/requests",
+   "body": {
+    "instrument": "example text for the contract check",
+    "problem": "example text for the contract check",
+    "urgency": "normal"
+   }
+  }
+ },
+ {
+  "name": "over-my-shoulder / Pings for me / Accept",
+  "section": "over-my-shoulder / Pings for me",
+  "list": "/overmyshoulder/pings",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/overmyshoulder/requests/{id}/accept",
+  "body": {},
+  "showIf": {
+   "key": "ping_status",
+   "values": [
+    "pinged"
+   ]
+  }
+ },
+ {
+  "name": "over-my-shoulder / Pings for me / Decline",
+  "section": "over-my-shoulder / Pings for me",
+  "list": "/overmyshoulder/pings",
+  "itemKey": "id",
+  "method": "POST",
+  "path": "/overmyshoulder/requests/{id}/decline",
+  "body": {},
+  "showIf": {
+   "key": "ping_status",
+   "values": [
+    "pinged"
+   ]
+  }
+ },
+ {
+  "name": "over-my-shoulder / Pings for me / Join video",
+  "section": "over-my-shoulder / Pings for me",
+  "list": "/overmyshoulder/pings",
+  "itemKey": "id",
+  "method": "GET",
+  "path": "/overmyshoulder/requests/{id}/session",
+  "showIf": {
+   "key": "ping_status",
+   "values": [
+    "accepted"
+   ]
+  }
+ }
+]

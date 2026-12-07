@@ -1,0 +1,31 @@
+# gitleaks config: default rules plus an allow-list of reviewed test fixtures and harness-only values.
+# Every entry below was checked by hand on 2026-12-06 (security hardening, PR 10). Add new entries only after review.
+title = "agora gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed fixtures: test vectors, throwaway local-harness values, upstream public client key, false positives"
+paths = [
+  # Crypto test vectors (generated keys used only by tests)
+  '''services/tests/securemsg/ts_vector\.json''',
+  '''web/src/lib/securemsg/__fixtures__/py-vector\.json''',
+  '''web/src/lib/vault/__tests__/vectors\.json''',
+  '''mobile/test/agora/fixtures/vault_v1\.json''',
+  # Upstream mobile app example data (fake API keys)
+  '''mobile/test/example_data\.dart''',
+  # Throwaway local test harness (containers on the build machine only, never deployed)
+  '''infra/live-local/compose\.yml''',
+]
+regexTarget = "match"
+regexes = [
+  # False positive: a type annotation, not a key
+  '''_server_key: Ed25519PrivateKey''',
+  # Upstream mobile app's Firebase client key: public by design (see comment in firebase_options.dart)
+  '''AIzaSyC6kw5sqCYjxQl2Lbd_8MDmc1lu2EG0pY4''',
+  # Placeholder values in tests
+  '''sk_test_placeholder''',
+  # Deliberately fake private-key block in a test that checks private keys are rejected
+  '''BEGIN PGP PRIVATE KEY BLOCK-----\\nx\\n-----END''',
+]
