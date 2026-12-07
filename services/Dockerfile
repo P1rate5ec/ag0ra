@@ -1,5 +1,5 @@
 # Agora API. Multi-stage, slim, non-root. Build context: services/
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 # Build with --build-arg EXTRAS=embeddings to include the self-hosted embedding model runtime (fastembed).
 ARG EXTRAS=""
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -13,10 +13,10 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install ".${EXTRAS:+[$EXTRAS]}
 #   docker build --build-context infra=../infra services/      (compose: build.additional_contexts: {infra: ../infra})
 # Built without it, the stand-in's empty folders are copied: workspaces then cannot render cloud-init and tool
 # bundles report "catalogue missing" instead of the build failing.
-FROM python:3.12-slim AS infra
+FROM python:3.15-slim AS infra
 RUN mkdir -p /workspace-templates /workspace-installs
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN groupadd --system --gid 10001 agora && useradd --system --uid 10001 --gid agora --home /app --shell /usr/sbin/nologin agora
 COPY --from=build /opt/venv /opt/venv
