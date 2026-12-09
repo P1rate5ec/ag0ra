@@ -64,7 +64,7 @@ jobs:
         run: CI_PY="$(dirname "$(command -v python)")" scripts/ci_local.sh ${{ matrix.job }}
       - name: per-folder logs
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: logs-${{ matrix.job }}
           path: /tmp/agora-ci
@@ -100,7 +100,7 @@ jobs:
       - run: scripts/ci_local.sh e2e-mock
       - name: screenshots
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-mock-shots
           path: /tmp/agora-ci/e2e-shots
@@ -206,7 +206,7 @@ jobs:
           format: spdx-json
           output-file: agora-sbom.spdx.json
           upload-artifact: false
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: agora-sbom.spdx.json
