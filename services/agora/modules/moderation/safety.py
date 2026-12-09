@@ -17,6 +17,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
+from . import teen
 from .models import Block, ContactPrefs, Mute, MutedWord, Restrict
 
 log = logging.getLogger("agora.moderation.safety")
@@ -75,10 +76,23 @@ def _share_field(db: Session, a: str, b: str) -> bool:
 
 
 def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
-    """False when exactly one of a, b is a younger member and they neither share a group nor are connected."""
-    if is_minor(db, a) == is_minor(db, b):
+    """False when exactly one of a, b is a younger member and they are neither connected nor in a group the younger
+    member chose (moderation/teen.py: the one place this rule lives; audit N2)."""
+    minor_a, minor_b = is_minor(db, a), is_minor(db, b)
+    if minor_a == minor_b:
         return True
-    return share_group(db, a, b) or _connected(db, a, b)
+    adult, minor = (b, a) if minor_a else (a, b)
+    return _connected(db, adult, minor) or teen.chosen_shared_group(db, adult, minor)
+
+
+def may_reach(db: Session, a: str, b: str) -> bool:
+    """One answer for every path that creates contact or a shared space between two people: no block either way and
+    the rule for younger members holds. Connect requests add contact preferences on top (`can_request`)."""
+    if a == b:
+        return True
+    from . import service
+
+    return not service.is_blocked(db, a, b) and teen_pair_allowed(db, a, b)
 
 
 # ---------------------------------------------------------------- mutes and restricts
@@ -280,8 +294,8 @@ def can_request(db: Session, sender: str, target: str) -> tuple[bool, str]:
 
     if service.is_blocked(db, sender, target):
         return False, "blocked"
-    if is_minor(db, target) and not is_minor(db, sender) and not (share_group(db, sender, target) or _connected(db, sender, target)):
-        return False, "teen_protection"
+    if is_minor(db, target) and not is_minor(db, sender) and not teen_pair_allowed(db, sender, target):
+        return False, "teen_protection"  # a younger member may still send requests to adults themselves
     prefs = contact_prefs(db, target)
     allow = prefs["allow"]
     inside = (allow == "everyone" or (allow == "groups" and share_group(db, sender, target))

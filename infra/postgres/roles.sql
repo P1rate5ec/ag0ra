@@ -46,7 +46,11 @@ ALTER ROLE agora_migrate CONNECTION LIMIT 2;
 ALTER ROLE agora_backup CONNECTION LIMIT 2;
 -- agora_backup: read-only for pg_dump (infra/backup). It reads everything, including sealed ciphertext, so its
 -- password lives only on the production host's backup unit (0600) and in the secret store.
-GRANT pg_read_all_data TO agora_backup;
+-- WITH INHERIT TRUE (PG16): the roles above are NOINHERIT, and a NOINHERIT member cannot use pg_read_all_data without
+-- SET ROLE, so pg_dump failed with "permission denied for table alembic_version" (reproduced 2026-12-07, third-pass
+-- audit N19). infra/backup/backup-postgres.sh also creates/fixes this role itself before every dump.
+ALTER ROLE agora_backup INHERIT;
+GRANT pg_read_all_data TO agora_backup WITH INHERIT TRUE;
 ALTER ROLE agora_analytics CONNECTION LIMIT 3;
 ALTER ROLE agora_analytics SET statement_timeout = '30s';
 ALTER ROLE agora_api SET statement_timeout = '30s';

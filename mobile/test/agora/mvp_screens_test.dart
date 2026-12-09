@@ -54,8 +54,11 @@ void main() {
         {'user_id': 'u1', 'display_name': 'Ana', 'role': 'admin'},
         {'user_id': 'a1', 'display_name': 'Scribe', 'role': 'member', 'is_agent': true}])
       ..on('GET /v1/bots/groups/g1', [{'id': 'b', 'name': 'Poll', 'label': 'Third-party bot (not run by Agora)'}])
-      ..on('POST /v1/agents/groups/g1/ask', {'answer': 'You agreed on priors.', 'label': 'AI assistant'});
-    await tester.pumpWidget(host(fake.services(), const GroupDetailScreen(groupId: 'g1')));
+      ..on('POST /v1/agents/groups/g1/ask', {'answer': 'You agreed on priors.', 'label': 'AI assistant'})
+      ..on('GET /v1/features', {'features': ['agents', 'bots']});
+    final services = fake.services();
+    await services.launchFeatures.refresh();
+    await tester.pumpWidget(host(services, const GroupDetailScreen(groupId: 'g1')));
     await tester.pumpAndSettle();
     expect(find.text('Scribe'), findsOneWidget);
     expect(find.text('AI agent'), findsOneWidget);
@@ -66,6 +69,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AI assistant'), findsOneWidget);
     expect(find.text('You agreed on priors.'), findsOneWidget);
+  });
+
+  testWidgets('group detail hides non-core tools when the server enables none', (tester) async {
+    final fake = FakeBackend()
+      ..on('GET /v1/groups/g1', {'id': 'g1', 'name': 'Bayes club', 'ai_policy': 'post', 'my_role': 'admin'})
+      ..on('GET /v1/groups/g1/members', [{'user_id': 'u1', 'display_name': 'Ana', 'role': 'admin'}])
+      ..on('GET /v1/bots/groups/g1', [{'id': 'b', 'name': 'Poll', 'label': 'Third-party bot'}]);
+    await tester.pumpWidget(host(fake.services(), const GroupDetailScreen(groupId: 'g1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('AI policy'), findsOneWidget);
+    expect(find.text('Group assistant'), findsNothing);
+    expect(find.text('Second Opinion'), findsNothing);
+    expect(find.textContaining('Bots'), findsNothing);
+    check(fake.requests.where((r) => r.url.path == '/v1/bots/groups/g1')).isEmpty();
   });
 
   testWidgets('settings: AI opt-in toggles and visibility changes are sent', (tester) async {

@@ -47,6 +47,24 @@ class NotificationService {
   /// to get invoked should therefore set this to false.
   static bool debugBackgroundIsolateIsLive = true;
 
+  /// Treat push as configured even when this build has no Agora Firebase options (lib/firebase_options.dart).
+  ///
+  /// Tests set this (test/flutter_test_config.dart) so they exercise the push path with the fake Firebase binding.
+  @visibleForTesting
+  static bool debugAssumePushConfigured = false;
+
+  /// Whether this build can set up push on [platform]: Agora's Firebase options were given at build time
+  /// (`--dart-define`s, see lib/firebase_options.dart). Without them [start] skips push registration and the app
+  /// works without push notifications.
+  static bool pushConfiguredFor(TargetPlatform platform) {
+    if (debugAssumePushConfigured) return true;
+    return switch (platform) {
+      TargetPlatform.android => kAgoraFirebaseConfiguredAndroid,
+      TargetPlatform.iOS => kAgoraFirebaseConfiguredIos,
+      _ => false,
+    };
+  }
+
   /// The FCM registration token for this install of the app.
   ///
   /// This is unique to the (app, device) pair, but not permanent.
@@ -65,6 +83,14 @@ class NotificationService {
 
   Future<void> start() async {
     NotificationOpenService.instance.start();
+
+    if ((defaultTargetPlatform == TargetPlatform.android
+         || defaultTargetPlatform == TargetPlatform.iOS)
+        && !pushConfiguredFor(defaultTargetPlatform)) {
+      // No Agora Firebase project in this build (lib/firebase_options.dart): run without push.
+      assert(debugLog('Push not configured in this build; skipping push registration.'));
+      return;
+    }
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:

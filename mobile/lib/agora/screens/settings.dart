@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
+import '../auth/device_wipe.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'about.dart';
@@ -51,15 +52,62 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => _go(context, const ModerationPolicyScreen())),
         ListTile(leading: const AgoraGlyph('star'), title: const Text('About Agora'),
           onTap: () => _go(context, const AboutAgoraScreen())),
-        ListTile(leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
-          onTap: () async {
-            await s.push.stop();
-            await s.mastodonTokens?.signOut();
-            await s.tokens.signOut();
-            if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-          }),
+        ListTile(key: const Key('sign-out'), leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
+          subtitle: const Text('Removes your chats and feed from this phone; your vault key stays unless you ask'),
+          onTap: () => _signOut(context)),
+        ListTile(key: const Key('sign-out-everywhere'), leading: const AgoraGlyph('protect'),
+          title: const Text('Sign out everywhere'),
+          subtitle: const Text('Ends every session on every device, then signs out here'),
+          onTap: () => _signOut(context, everywhere: true)),
       ]));
   }
+}
+
+/// Signs out and wipes this member's data from the phone (auth/device_wipe.dart), after a confirmation that
+/// says what stays: the vault key is kept for this member's next sign-in unless they tick "remove". With
+/// [everywhere], the server ends every session first; if that fails nothing changes here.
+Future<void> _signOut(BuildContext context, {bool everywhere = false}) async {
+  final s = AgoraScope.of(context);
+  final nav = Navigator.of(context);
+  final removeKey = await confirmSignOut(context, everywhere: everywhere);
+  if (removeKey == null || !context.mounted) return;
+  try {
+    await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: removeKey);
+  } catch (e) {
+    if (context.mounted) showAgoraSnack(context, 'Could not sign out everywhere: $e');
+    return;
+  }
+  if (nav.mounted) nav.popUntil((r) => r.isFirst);
+}
+
+const signOutKeepsKeyText = 'Your chats, feed and saved calls are removed from this phone. Your vault key stays on '
+  'this phone, tied to your account, so your vault opens again when you sign back in. It is deleted if someone '
+  'else signs in on this phone.';
+const signOutEverywhereText = 'Every session on every device ends (use this if a phone or computer was lost or '
+  'stolen), then you are signed out here. Your chats, feed and saved calls are removed from this phone.';
+const removeVaultKeyWarning = 'Only remove it if you have your vault key somewhere else (another device, or the key '
+  'backup you downloaded on the web). Without it, entries locked to this key can never be opened again.';
+
+/// Asks before signing out. Returns null when cancelled, otherwise whether to remove the vault key too.
+Future<bool?> confirmSignOut(BuildContext context, {bool everywhere = false}) {
+  var removeKey = false;
+  return showDialog<bool>(context: context, builder: (c) => StatefulBuilder(builder: (c, setState) => AlertDialog(
+    title: Text(everywhere ? 'Sign out everywhere?' : 'Sign out?'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(everywhere ? '$signOutEverywhereText\n\nYour vault key stays on this phone unless you remove it below.'
+          : signOutKeepsKeyText),
+        CheckboxListTile(key: const Key('remove-vault-key'), contentPadding: EdgeInsets.zero,
+          value: removeKey, onChanged: (v) => setState(() => removeKey = v ?? false),
+          title: const Text('Also remove my vault key from this phone')),
+        if (removeKey || everywhere) Text(removeVaultKeyWarning,
+          style: TextStyle(color: Theme.of(c).colorScheme.error)),
+      ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+      FilledButton(key: const Key('confirm-sign-out'), onPressed: () => Navigator.pop(c, removeKey),
+        child: Text(everywhere ? 'Sign out everywhere' : 'Sign out')),
+    ])));
 }
 
 /// Two confirmations; the server deletes the account and all module data.
@@ -77,8 +125,7 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   if (ok != true || !context.mounted) return;
   try {
     await s.agora.deleteAccount();
-    await s.push.stop();
-    await s.tokens.signOut();
+    await signOutAndWipe(s, removeVaultKey: true);
     if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   } catch (e) {
     if (context.mounted) showAgoraSnack(context, 'Failed: $e');
@@ -200,8 +247,8 @@ class NotificationPrefsScreen extends StatelessWidget {
             ],
             const Divider(),
             SwitchListTile(value: prefs.pushIncludeBody,
-              title: const Text('Show message text in push notifications'),
-              subtitle: const Text('Off: only a title is sent through Apple/Google'),
+              title: const Text('Show previews in push notifications'),
+              subtitle: const Text('Names and message text. Off: only "New message on Agora" goes through Apple/Google'),
               onChanged: (v) => save(() => api.updateNotificationPrefs(pushIncludeBody: v))),
             ListTile(title: const Text('Quiet hours'),
               subtitle: Text(prefs.quietStart == null ? 'Off'

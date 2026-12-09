@@ -1,5 +1,5 @@
 // Screenshots (deviceScaleFactor 2) of every member e-mail captured by the harness mailpit, as the HTML part renders.
-//   MP=http://localhost:58025 SHOTS=./shots/agora-engine-brand node scripts/mail_shots.mjs
+//   MP=http://localhost:58025 SHOTS=/mnt/project-files/agora-engine-brand node scripts/mail_shots.mjs
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 const require = createRequire(import.meta.url);

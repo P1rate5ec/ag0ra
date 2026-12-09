@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.groups import is_member
+from agora.modules.tripwire.api import exports_open
 
 from . import service
 from .models import IPRecord
@@ -112,7 +113,7 @@ def set_visibility(record_id: str, body: VisibilityIn, p: Human, db: DB) -> dict
     return service.to_dict(db, rec)
 
 
-@router.get("/records/{record_id}/export")
+@router.get("/records/{record_id}/export", dependencies=[Depends(exports_open)])
 def export_record(record_id: str, p: Me, db: DB) -> dict:
     """Record bundle (JSON + seal proof) for a patent attorney. Owner and listed contributors only."""
     rec = _viewable(db, record_id, p)

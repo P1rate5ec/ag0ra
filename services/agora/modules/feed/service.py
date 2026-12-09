@@ -1,13 +1,17 @@
 """Feed logic on top of Mastodon (through the social bridge)."""
 from __future__ import annotations
 
+import importlib
+import logging
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.bridge import get_social_bridge
+from agora.core.config import get_settings
 from agora.core.embeddings import embed_one
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.groups import add_member, create_group, is_member, post_to_group
@@ -17,23 +21,47 @@ from agora.core.models import Group, User
 from . import ranking
 from .models import FeedDiscussion, FeedPost
 
+log = logging.getLogger(__name__)
+
+
+def _moderation_api() -> Any | None:
+    """The moderation api, or None only when the module is not installed outside production (the explicitly
+    supported no-moderation development mode). Any other failure raises: safety checks fail closed (Kimi H5)."""
+    try:
+        moderation_api = importlib.import_module("agora.modules.moderation.api")
+    except ImportError as exc:
+        if (isinstance(exc, ModuleNotFoundError) and (exc.name or "").startswith("agora.modules.moderation")
+                and not get_settings().is_production):
+            return None
+        log.warning("safety_check_failed check=moderation_import", exc_info=True)
+        raise _safety_unavailable() from exc
+    return moderation_api
+
+
+def _safety_unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail="safety checks are unavailable; try again later")
+
 
 def _blocked(db: Session, user_id: str) -> set[str]:
-    try:
-        from agora.modules.moderation.api import blocked_ids
-
-        return set(blocked_ids(db, user_id))
-    except Exception:  # noqa: BLE001 - module missing: nothing blocked
+    """Everyone `user_id` blocked or is blocked by. Fails the request (503) when that cannot be established."""
+    mod = _moderation_api()
+    if mod is None:
         return set()
+    try:
+        return set(mod.blocked_ids(db, user_id))
+    except Exception as exc:
+        log.warning("safety_check_failed check=blocked_ids", exc_info=True)
+        raise _safety_unavailable() from exc
 
 
 def _is_blocked(db: Session, a: str, b: str) -> bool:
+    """True when either blocked the other, and also when that cannot be established (fail closed)."""
     try:
-        from agora.modules.moderation.api import is_blocked
-
-        return bool(is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+        mod = _moderation_api()
+        return bool(mod.is_blocked(db, a, b)) if mod is not None else False
+    except Exception:
+        log.warning("safety_check_failed check=is_blocked", exc_info=True)
+        return True
 
 
 def _muted(db: Session, user_id: str) -> set[str]:
@@ -55,25 +83,34 @@ def _muted_words(db: Session, user_id: str) -> tuple[list[str], Any]:
 
 
 def _teen_ok(db: Session, a: str, b: str) -> bool:
+    """Teen/adult pair policy. Uncertain (check failed) means no: never introduce an uncertain pair."""
     try:
-        from agora.modules.moderation.api import teen_pair_allowed
+        mod = _moderation_api()
+        return bool(mod.teen_pair_allowed(db, a, b)) if mod is not None else True
+    except Exception:
+        log.warning("safety_check_failed check=teen_pair", exc_info=True)
+        return False
 
-        return bool(teen_pair_allowed(db, a, b))
-    except Exception:  # noqa: BLE001
-        return True
+
+AUTHOR_PROFILE_FIELDS = ("career_stage", "fields")  # the only profile fields a feed author card may carry
 
 
-def _display(db: Session, user: User) -> dict[str, Any]:
+def _display(db: Session, user: User, viewer_id: str | None = None) -> dict[str, Any]:
+    """Author card for `viewer_id`: only what that viewer may see of the author's profile (Kimi H4). With no viewer,
+    or when visibility cannot be established, only the account name members already see elsewhere."""
     out: dict[str, Any] = {"user_id": user.id, "display_name": user.display_name}
+    if not viewer_id:
+        return out
     try:
-        from agora.modules.profile.api import get_profile
+        from agora.modules.profile.api import visible_profile
 
-        p = get_profile(db, user.id)
-        if p:
-            out.update(display_name=p.get("display_name") or user.display_name, career_stage=p.get("career_stage"),
-                       fields=p.get("fields"))
-    except Exception:  # noqa: BLE001, S110 - profile module optional
-        pass
+        p = visible_profile(db, user.id, viewer_id)
+    except Exception:
+        log.warning("safety_check_failed check=visible_profile", exc_info=True)
+        return out
+    if p:
+        out["display_name"] = p.get("display_name") or user.display_name
+        out.update({f: p[f] for f in AUTHOR_PROFILE_FIELDS if f in p})
     return out
 
 
@@ -105,7 +142,7 @@ def enrich(db: Session, statuses: list[dict[str, Any]], viewer_id: str) -> list[
         if words and matches is not None and matches(words, str(s.get("text") or "")):
             continue
         item = dict(s)
-        item["author"] = _display(db, u) if u else None
+        item["author"] = _display(db, u, viewer_id) if u else None
         gid = disc.get(str(s.get("id")))
         # Only members get the group link; others get "Discuss", which joins them first (review #12).
         item["discuss_group_id"] = gid if gid and is_member(db, gid, viewer_id) else None
@@ -186,14 +223,15 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
         exclude = _blocked(db, viewer.id) | {viewer.id}
         exclude |= _muted(db, viewer.id)
         try:
-            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id)
+            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id,
+                                  basis="matching")  # own-profile query; why is visibility-filtered (N4)
         except TypeError:  # an older matching api without viewer_id
             hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
         for r in hits:
             u = db.get(User, r["user_id"])
             if u is None or u.status != "active" or not _teen_ok(db, viewer.id, u.id):
                 continue
-            people.append({**_display(db, u), "score": r.get("score"), "why": r.get("why")})
+            people.append({**_display(db, u, viewer.id), "score": r.get("score"), "why": r.get("why")})
     except Exception:  # noqa: BLE001
         people = []
     blocked = _blocked(db, viewer.id)
@@ -214,6 +252,10 @@ def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
     if target is None or not target.mastodon_account_id or target.id == viewer.id:
         raise NotFound("user not found")
     if _is_blocked(db, viewer.id, target.id):
+        raise Forbidden("not allowed")
+    if on and not _teen_ok(db, viewer.id, target.id):
+        # Third-pass N8: the teen rule (share a group or be connected) applies to follows as to every other contact
+        # path. Same neutral answer as a block. Unfollowing is always allowed.
         raise Forbidden("not allowed")
     bridge = get_social_bridge()
     if on:
@@ -255,11 +297,19 @@ def create_post(db: Session, viewer: User, text: str, visibility: str = "public"
     if visibility not in ("public", "unlisted", "private"):
         raise BadRequest("bad visibility")
     _check_post_text(text)
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)
     events.publish(db, "feed.posted", {"user_id": viewer.id, "status_id": sid})
     return {"status_id": sid}
+
+
+def _safe_mentions(db: Session, viewer: User, text: str) -> str:
+    """Review safety #1: no @mention reaches a younger member the author may not contact (mentions.py)."""
+    from .mentions import guard_mentions
+
+    return guard_mentions(db, viewer, text, lambda a, b: _teen_ok(db, a, b) and not _is_blocked(db, a, b))
 
 
 def _check_post_text(text: str) -> None:
@@ -288,6 +338,7 @@ def share_summary(db: Session, viewer: User, group_id: str, text: str, visibilit
             raise BadRequest("text not allowed: " + ", ".join(reasons))
     except ImportError:
         pass
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)

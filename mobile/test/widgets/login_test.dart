@@ -133,7 +133,7 @@ void main() {
       await attempt(tester, serverSettings.realmUrl, serverSettings.toJson());
       checkErrorDialog(tester,
         expectedTitle: 'Could not connect',
-        expectedMessage: '${serverSettings.realmUrl} is running Zulip Server 3.0, which is unsupported. The minimum supported version is Zulip Server $kMinAllowedZulipVersion.');
+        expectedMessage: '${serverSettings.realmUrl} is running Agora server 3.0, which is unsupported. The minimum supported version is Agora server $kMinAllowedZulipVersion.');
       // i.e., not the login route
       check(takePushedRoutes()).single.isA<DialogRoute<void>>();
     });
@@ -151,7 +151,7 @@ void main() {
       await attempt(tester, serverSettings.realmUrl, serverSettingsMalformedJson);
       checkErrorDialog(tester,
         expectedTitle: 'Could not connect',
-        expectedMessage: '${serverSettings.realmUrl} is running Zulip Server 3.0, which is unsupported. The minimum supported version is Zulip Server $kMinAllowedZulipVersion.');
+        expectedMessage: '${serverSettings.realmUrl} is running Agora server 3.0, which is unsupported. The minimum supported version is Agora server $kMinAllowedZulipVersion.');
       // i.e., not the login route
       check(takePushedRoutes()).single.isA<DialogRoute<void>>();
     });

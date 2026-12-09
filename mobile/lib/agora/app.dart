@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/app.dart' show ZulipApp;
+import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
+import 'auth/token_provider.dart' show KeycloakTokenProvider;
 import 'config.dart';
 import 'screens/onboarding.dart';
 import 'services.dart';
@@ -100,6 +102,8 @@ class _AgoraGateState extends State<AgoraGate> {
     final api = services.agora;
     try {
       final me = await api.me();
+      // Data left by another member (or of unknown owner) is wiped before anything is shown (audit N6).
+      await claimDeviceFor(services, me.userId, keep: {KeycloakTokenProvider.storeKey});
       final ob = await api.onboarding();
       if (!mounted) return;
       setState(() {
@@ -108,6 +112,8 @@ class _AgoraGateState extends State<AgoraGate> {
       });
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());
+      // Which non-core features to show (core only until known, or if the server has no answer).
+      unawaited(services.launchFeatures.refresh());
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = e; _state = _GateState.error; });

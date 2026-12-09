@@ -46,4 +46,4 @@ puts \"CLIENT=#{a.uid}\"" 2>/dev/null | sed -n 's/^CLIENT=//p')"
 cd "$HERE"
 ENGINE_BRAND_LABEL="${1:-after}" KC="$KC" ZEDGE="$ZEDGE" MEDGE="$MEDGE" USERNAME="$USERNAME" PASSWORD="$PASSWORD" \
   CHAT_USER_ID="$uid" CHAT_CHANNEL_ID="$cid" CHAT_DM_ID="$botid" FEED_CLIENT_ID="$app" \
-  SHOTS="${ENGINE_BRAND_SHOTS:-./shots/agora-engine-brand}" node "$HERE/check.mjs"
+  SHOTS="${ENGINE_BRAND_SHOTS:-/mnt/project-files/agora-engine-brand}" node "$HERE/check.mjs"

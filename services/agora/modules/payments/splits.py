@@ -184,7 +184,8 @@ def cover_from_pool(db: Session, contribution_id: str, pool_wallet_id: str) -> b
     r = get_contribution(db, contribution_id)
     if r.status != "open":
         raise Conflict("contribution is not open")
-    ok = ledger.transfer(db, pool_wallet_id, r.wallet_id, r.amount_minor, "pay-it-forward pool", f"pool:{r.id}")
+    ok = ledger.transfer(db, pool_wallet_id, r.wallet_id, r.amount_minor, "pay-it-forward pool", f"pool:{r.id}",
+                        operation=f"contribution:{r.id}")
     if ok:
         mark_contribution_paid(db, r.id, paid_by="pool")
     return ok

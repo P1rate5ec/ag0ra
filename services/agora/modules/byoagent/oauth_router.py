@@ -121,7 +121,7 @@ class ApproveIn(BaseModel):
 @oauth_router.get("/oauth/requests/{request_id}")
 def get_request(request_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Any:
     try:
-        return oauth.describe(db, oauth.pending_request(db, request_id))
+        return oauth.describe(db, oauth.pending_request(db, request_id), p.user_id)
     except OAuthError as e:
         return _oauth_error(e)
 

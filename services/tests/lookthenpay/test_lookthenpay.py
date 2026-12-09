@@ -4,6 +4,7 @@ import hashlib
 import pytest
 from fastapi import HTTPException
 
+from agora.core import sideeffects
 from agora.modules.escrow import api as escrow
 from agora.modules.escrow import compliance, providers
 from agora.modules.lookthenpay import checker, service
@@ -50,6 +51,7 @@ def test_pass_exchanges_key_and_money_together(db, make_user):
     p = service.run_check(db, p.id, buyer.id)
     assert p.state == "exchanged" and p.results == {"rows": True, "cols": True, "hash": True}
     assert seal.is_released(db, p.key_seal_id)
+    sideeffects.drain(db)  # the provider payout runs after commit (audit C2)
     assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "released"
     assert service.key_for_buyer(db, p.id, buyer.id) == b"k" * 32
     assert service.run_check(db, p.id, buyer.id).state == "exchanged"  # idempotent
@@ -65,12 +67,15 @@ def test_fail_refunds_and_wipes(db, make_user):
     assert set(p.results.values()) <= {True, False}  # pass/fail only, no measured values
     assert not seal.is_released(db, p.key_seal_id)
     assert checker.get_ground().sessions[p.ground_session_id]["wiped"]
+    sideeffects.drain(db)
     assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "refunded"
     with pytest.raises(HTTPException):
         service.key_for_buyer(db, p.id, buyer.id)
 
 
-def test_payment_failure_rolls_back_key_release_then_retry(db, make_user, monkeypatch):
+def test_payment_failure_after_commit_is_retried_and_pays_once(db, make_user, monkeypatch):
+    """Audit C2: the provider payout runs after commit with a server-only key. The exchange commits key + payout
+    intent together; a processor outage leaves the milestone `releasing` and the outbox retries with the same key."""
     buyer, seller = make_user(), make_user()
     _measured()
     p = _funded(db, buyer, seller)
@@ -82,12 +87,13 @@ def test_payment_failure_rolls_back_key_release_then_retry(db, make_user, monkey
 
     monkeypatch.setattr(fake, "release", boom)
     p = service.run_check(db, p.id, buyer.id)
-    assert p.state == "exchange_failed"
-    assert not seal.is_released(db, p.key_seal_id)  # key NOT released without payment
-    assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "delivered"
-    monkeypatch.setattr(fake, "release", real_release)
-    p = service.run_check(db, p.id, buyer.id)  # retry
     assert p.state == "exchanged" and seal.is_released(db, p.key_seal_id)
+    sideeffects.drain(db)
+    assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "releasing"  # payout pending, not lost
+    monkeypatch.setattr(fake, "release", real_release)
+    sideeffects.drain(db)  # retry
+    assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "released"
+    assert len([c for c in fake.calls if c[0] == "release"]) == 1
 
 
 def test_key_failure_means_no_payment(db, make_user, monkeypatch):
@@ -104,6 +110,7 @@ def test_key_failure_means_no_payment(db, make_user, monkeypatch):
     assert not [c for c in providers.get_card_provider().calls if c[0] == "release"]
     p = service.abandon(db, p.id, buyer.id)
     assert p.state == "refunded"
+    sideeffects.drain(db)
     assert escrow.deal_status(db, p.deal_id)["milestones"][0]["state"] == "refunded"
 
 

@@ -17,3 +17,4 @@ export { ApiError, isMock, setMockMode } from "./http";
 export { byoagent } from "./byoagent";
 export { reputation } from "./reputation";
 export { meet } from "./meet";
+export { chat } from "./chat";

@@ -188,3 +188,16 @@ def test_network_failure_is_provider_error():
     p = VultrProvider("TEST-KEY", transport=httpx.MockTransport(boom), sleep=lambda s: None)
     with pytest.raises(ProviderError):
         p.list_regions()
+
+
+def test_find_by_label_lists_instances_filtered_by_label():
+    body = {"instances": [{"id": "other", "label": "agora-ws-x-longer"}, {"id": INSTANCE, "label": "agora-ws-x"}],
+            "meta": {"total": 2, "links": {"next": "", "prev": ""}}}
+    p, rec = provider({("GET", "/instances"): (200, body)})
+    assert p.find_by_label("agora-ws-x") == INSTANCE  # exact match only, even if the API matched a prefix
+    assert rec.requests[0].url.params["label"] == "agora-ws-x"
+    p, _ = provider({("GET", "/instances"): (200, {"instances": [], "meta": {"links": {"next": ""}}})})
+    assert p.find_by_label("agora-ws-y") is None
+    p, _ = provider({("GET", "/instances"): (401, "error_401")})
+    with pytest.raises(ProviderError):
+        p.find_by_label("agora-ws-y")  # a failed lookup raises: the caller must not create blind

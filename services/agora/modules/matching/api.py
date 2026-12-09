@@ -8,7 +8,7 @@ from agora.core.db import cosine
 
 from . import fingerprint as _fp
 from . import service as _service
-from .models import Collision, CollisionOptIn, Outcome, Saved
+from .models import Collision, CollisionOptIn, Fingerprint, Outcome, Saved
 
 
 def refresh_fingerprint(db: Session, user_id: str) -> None:
@@ -25,11 +25,28 @@ def similarity(db: Session, a: str, b: str) -> float:
     return cosine(va, vb) if va and vb else 0.0
 
 
-def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None) -> list[dict]:
+def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None,
+                  basis: str | None = None) -> list[dict]:
     """[{user_id, score, why}] best first; only active human users with a fingerprint. Pass `viewer_id` (the asker):
     younger members are then shown only to other younger members and to adults who share a group with them; without
-    it younger members are left out."""
-    return _service.search_people(db, text, exclude_user_ids=exclude_user_ids, limit=limit, viewer_id=viewer_id)
+    it younger members are left out. With a viewer, candidates come from public fields only (typed queries cannot
+    probe hidden fields); pass basis="matching" for queries built from the viewer's own profile. `why` names only
+    what the viewer may see (audit N4)."""
+    return _service.search_people(db, text, exclude_user_ids=exclude_user_ids, limit=limit, viewer_id=viewer_id,
+                                  basis=basis)
+
+
+def reindex_stale(db: Session, limit: int = 200) -> dict:
+    """Job: rebuild fingerprints made by an older index version (audit N4 removed private fields and added the
+    public vector; this re-indexes existing rows in batches after deploy)."""
+    rows = db.execute(select(Fingerprint.user_id).where(Fingerprint.index_version < _fp.INDEX_VERSION)
+                      .limit(limit)).scalars().all()
+    for uid in rows:
+        _fp.refresh(db, uid)
+    return {"reindexed": len(rows)}
+
+
+PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600)]
 
 
 def fields_of(db: Session, user_id: str) -> set[str]:

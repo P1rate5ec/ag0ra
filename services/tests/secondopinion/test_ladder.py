@@ -208,4 +208,7 @@ def test_paid_end_to_end_with_real_escrow(db, make_user, monkeypatch):
     assert escrow.deal_status(db, deal_id)["milestones"][0]["state"] == "delivered"
     st = api.accept(db, st["id"], alice.id, True)
     assert st["payment_state"] == "released"
+    from agora.core import sideeffects
+
+    sideeffects.drain(db)  # provider payout runs after commit (audit C2)
     assert escrow.deal_status(db, deal_id)["milestones"][0]["state"] in ("released", "settled", "paid")

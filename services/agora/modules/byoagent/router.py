@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_human
+from agora.core.auth import Principal, require_member_human
 from agora.core.db import get_db, session_factory
 from agora.core.errors import NotFound
 
@@ -91,41 +91,41 @@ def scopes() -> dict:
 
 
 @router.post("/agents", status_code=201)
-def create_agent(body: AgentIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def create_agent(body: AgentIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _agent_out(service.create_agent(db, p.user_id, body.name, body.description))
 
 
 @router.get("/agents")
-def list_agents(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def list_agents(p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     rows = db.execute(select(ByoAgent).where(ByoAgent.owner_id == p.user_id).order_by(ByoAgent.created_at.desc())).scalars()
     return [_agent_out(a) for a in rows]
 
 
 @router.delete("/agents/{agent_id}")
-def revoke_agent(agent_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def revoke_agent(agent_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _agent_out(service.revoke_agent(db, p.user_id, agent_id))
 
 
 @router.post("/agents/{agent_id}/tokens", status_code=201)
-def create_token(agent_id: str, body: TokenIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def create_token(agent_id: str, body: TokenIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     agent = service.get_owned(db, p.user_id, agent_id)
     tok, secret = service.issue_token(db, agent, body.scopes, body.expires_in_days, body.label)
     return {**_token_out(tok), "token": secret, "shown_once": True}
 
 
 @router.get("/agents/{agent_id}/tokens")
-def list_tokens(agent_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def list_tokens(agent_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     service.get_owned(db, p.user_id, agent_id)
     return [_token_out(t) for t in db.execute(select(ByoToken).where(ByoToken.agent_id == agent_id).order_by(ByoToken.created_at.desc())).scalars()]
 
 
 @router.delete("/tokens/{token_id}")
-def revoke_token(token_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def revoke_token(token_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _token_out(service.revoke_token(db, p.user_id, token_id))
 
 
 @router.get("/audit")
-def audit_log(agent_id: str | None = None, limit: int = 100, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def audit_log(agent_id: str | None = None, limit: int = 100, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     stmt = select(ByoAudit).where(ByoAudit.owner_id == p.user_id)
     if agent_id:
         stmt = stmt.where(ByoAudit.agent_id == agent_id)
@@ -144,7 +144,7 @@ def _my_approval(db: Session, owner_id: str, approval_id: str):
 
 
 @router.get("/approvals")
-def approvals(status: str = "pending", p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def approvals(status: str = "pending", p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     from agora.modules.agents.models import Approval
 
     mine = [x for (x,) in db.execute(select(ByoAgent.id).where(ByoAgent.owner_id == p.user_id))]
@@ -156,7 +156,9 @@ def approvals(status: str = "pending", p: Principal = Depends(require_human), db
 
 
 @router.post("/approvals/{approval_id}/{decision}")
-def decide(approval_id: str, decision: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def decide(approval_id: str, decision: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """Third-pass audit N5: the owner must have passed the age check. Every approval action (post, intro note,
+    connect request, accept) is member tier; none is a paid action, so 18+ is not needed."""
     if decision not in ("approve", "reject"):
         raise NotFound("not found")
     _my_approval(db, p.user_id, approval_id)
@@ -167,7 +169,7 @@ def decide(approval_id: str, decision: str, p: Principal = Depends(require_human
 
 
 @router.get("/handshakes")
-def handshakes(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def handshakes(p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     """My own side of each pre-screening my agents took part in (never the other owner's identity)."""
     mine = {a.id for a in db.execute(select(ByoAgent).where(ByoAgent.owner_id == p.user_id)).scalars()}
     out = []
@@ -186,30 +188,30 @@ class GroupGrantIn(BaseModel):
 
 
 @router.post("/agents/{agent_id}/group-grants", status_code=201)
-def create_group_grant(agent_id: str, body: GroupGrantIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def create_group_grant(agent_id: str, body: GroupGrantIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     """The owner lets ONE of their agents use ONE group they belong to. An agent can never grant itself."""
     return grants.grant_out(grants.create_grant(db, p.user_id, agent_id, body.group_id, body.scopes))
 
 
 @router.get("/agents/{agent_id}/group-grants")
-def list_group_grants(agent_id: str, include_revoked: bool = False, p: Principal = Depends(require_human),
+def list_group_grants(agent_id: str, include_revoked: bool = False, p: Principal = Depends(require_member_human),
                       db: Session = Depends(get_db)) -> list[dict]:
     return [grants.grant_out(g) for g in grants.list_for_agent(db, p.user_id, agent_id, include_revoked)]
 
 
 @router.delete("/group-grants/{grant_id}")
-def revoke_group_grant(grant_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def revoke_group_grant(grant_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return grants.grant_out(grants.owner_revoke(db, p.user_id, grant_id))
 
 
 @router.get("/groups/{group_id}/agent-grants")
-def group_agent_grants(group_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+def group_agent_grants(group_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> list[dict]:
     """Group admins: every outside AI agent currently allowed into this group."""
     return grants.list_for_group(db, p.user_id, group_id)
 
 
 @router.delete("/groups/{group_id}/agent-grants/{grant_id}")
-def admin_revoke_grant(group_id: str, grant_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def admin_revoke_grant(group_id: str, grant_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return grants.grant_out(grants.admin_revoke(db, p.user_id, group_id, grant_id))
 
 

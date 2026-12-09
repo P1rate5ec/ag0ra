@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import service
+from . import service, signout  # noqa: F401  (signout registers its side-effect handlers)
 
 
 @subscribe("account.keycloak_event")

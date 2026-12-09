@@ -85,7 +85,7 @@ void main() {
   });
 
   testWidgets('shell hosts chats placeholder in Chats tab', (tester) async {
-    fake.on('GET /api/v1/timelines/home', <Object>[]);
+    fake.on('GET /v1/feed/home', {'items': <Object>[], 'feed_linked': true});
     await tester.pumpWidget(host(fake.services(),
       const AgoraShell(chats: Text('ZULIP CHATS'))));
     await tester.pumpAndSettle();

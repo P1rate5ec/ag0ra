@@ -1,8 +1,10 @@
 """One event stream. Modules publish facts ("request.accepted") and subscribe to others' facts.
 
 In-process handlers run synchronously, in the publisher's transaction, and get the FULL payload
-(`{"type": ..., **payload}`). A failing handler is counted (`handler_failures`) and logged by name and exception
-class only (never payload content); it does not break the publisher.
+(`{"type": ..., **payload}`). Each handler runs inside its own SAVEPOINT (`db.begin_nested()`): a failing handler
+rolls back only its own writes (database errors included, so the publisher's commit still succeeds) and is counted
+(`handler_failures`) and logged by name and exception class only (never payload content). Handlers must not call
+`db.commit()`/`db.rollback()` themselves, and must not call the network: use `agora.core.sideeffects` for that.
 
 Anything that outlives the request is MINIMIZED first (`minimize`): the `event_log` row and the outbox row keep
 only an allow-list of fields. A module declares its event's safe fields with
@@ -11,7 +13,8 @@ ids (`*_id`, `*_ids`), `*_at` times, short enum-like `type/kind/status/state/out
 visibility` values and plain booleans/integers. Text (content, body, title, message, note, email, name, query, ...)
 and nested objects are dropped. Agora must never keep a plaintext copy of chat messages, DMs or notifications.
 
-Retention: `purge_expired` (a worker job) deletes event_log and outbox rows older than AGORA_EVENT_RETENTION_DAYS
+Retention: `purge_expired` (a worker job) deletes event_log rows and DELIVERED outbox rows (never pending or dead
+ones: those wait for delivery or `replay_dead`) older than AGORA_EVENT_RETENTION_DAYS
 (default 7; per-type override via `register_persisted_fields(..., retain_days=...)`, None = keep) and trims the
 Redis stream by age. The stream is also capped at AGORA_EVENT_STREAM_MAXLEN entries (default 10,000).
 
@@ -144,6 +147,9 @@ register_persisted_fields("chat.message", ("message_id", "group_id", "source")) 
 register_persisted_fields("feed.status", ("event", "status_id", "visibility", "created_at"))
 register_persisted_fields("notify", ("user_id", "kind"))  # never title, body or data
 register_persisted_fields("group.created", ("group_id", "kind"), retain_days=None)  # makingof milestones
+# The only proof that an account's age flags came from the birth-date check (migration c4e8a1f2b9d3 reads it): kept
+# for good, so a later data fix never has to treat an older check as unproven (review finding 6).
+register_persisted_fields("user.age_checked", ("user_id", "adult"), retain_days=None)
 
 
 # ---- publish --------------------------------------------------------------------------------------------------
@@ -157,14 +163,63 @@ def publish(db: Session, event_type: str, payload: dict[str, Any] | None = None)
         row = EventOutbox(id=new_id(), event_id=event_id, type=event_type, payload=stored, status="pending", attempts=0)
         db.add(row)
         db.info.setdefault(_PENDING, []).append(row.id)
+    from . import release
+
     for handler in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
+        if not release.handler_allowed(event_type, handler):  # third-pass N3: an `off` module hears nothing
+            continue
         try:
-            handler(db, {"type": event_type, **payload})
+            with db.begin_nested():  # audit H1: a failure rolls back this handler's work only
+                handler(db, {"type": event_type, **payload})
         except Exception as exc:  # noqa: BLE001 - a broken subscriber must not break the publisher
             name = getattr(handler, "__qualname__", None) or getattr(handler, "__name__", repr(handler))
             handler_failures[f"{event_type}:{name}"] += 1
             log.error("event handler %s failed for %s (%s)", name, event_type, type(exc).__name__)
+            if event_type in _durable:
+                _queue_handler_retry(db, event_id, event_type, handler, stored)
     return event_id
+
+
+# ---- durable subscribers (Kimi C6) ------------------------------------------------------------------------------
+# For lifecycle events (ban, unban, deactivate, reactivate) a failed subscriber is not only logged: a side-effect
+# row re-runs THAT handler later (with the minimized payload: ids and enums only), with backoff, until it succeeds
+# or goes dead (visible in the side-effect dead letters). Handlers of durable events must therefore be idempotent
+# and state-based (read the current state, never assume the event is the latest). Deletion has its own tracked
+# erasure (account/erasure.py), which runs `user.deleted` handlers step by step.
+RETRY_KIND = "events.retry_handler"
+_durable: set[str] = {"user.banned", "user.unbanned", "user.deactivated", "user.reactivated"}
+
+
+def register_durable(event_type: str) -> None:
+    """Retry failed in-process subscribers of `event_type` through the side-effect outbox."""
+    _durable.add(event_type)
+
+
+def handler_name(fn: Handler) -> str:
+    return f"{getattr(fn, '__module__', '?')}:{getattr(fn, '__qualname__', repr(fn))}"[:190]
+
+
+def _queue_handler_retry(db: Session, event_id: str, event_type: str, fn: Handler, stored: dict[str, Any]) -> None:
+    from . import sideeffects
+
+    name = handler_name(fn)
+    sideeffects.enqueue(db, RETRY_KIND, {"event_id": event_id, "event_type": event_type, "handler": name,
+                                         "payload": stored}, key=f"{RETRY_KIND}:{event_id}:{name}")
+
+
+def retry_handler(db: Session, data: dict[str, Any]) -> str:
+    """Side-effect body: run one subscriber again. Raises when it fails again (the outbox retries it)."""
+    event_type, wanted = str(data["event_type"]), str(data["handler"])
+    for fn in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
+        if handler_name(fn) == wanted:
+            from . import release, sideeffects
+
+            if not release.handler_allowed(event_type, fn):  # review finding 9: an `off` module hears nothing,
+                raise sideeffects.Held("module off")  # also on retry; held (not dropped) until it is back on
+            fn(db, {"type": event_type, **dict(data.get("payload") or {})})
+            return "done"
+    log.warning("retry of %s for %s skipped: handler no longer registered", wanted, event_type)
+    return "skipped"
 
 
 # ---- Redis + outbox relay ---------------------------------------------------------------------------------------
@@ -259,14 +314,19 @@ def _relay_after_commit(session: Session, ids: list[str]) -> None:
 
 @sa_event.listens_for(Session, "after_commit")
 def _on_commit(session: Session) -> None:
+    if session.in_nested_transaction():  # `after_commit` also fires when a SAVEPOINT is released: not a real commit
+        return
     ids = session.info.pop(_PENDING, None)
     if ids:
         _relay_after_commit(session, ids)
 
 
-@sa_event.listens_for(Session, "after_rollback")
-def _on_rollback(session: Session) -> None:
-    session.info.pop(_PENDING, None)
+@sa_event.listens_for(Session, "after_soft_rollback")
+def _on_rollback(session: Session, previous_transaction: Any) -> None:
+    # Only the outermost rollback discards the pending ids: `after_rollback` also fires for a rolled-back SAVEPOINT
+    # (a failed handler), which must not drop the rest of the transaction's outbox rows.
+    if previous_transaction.parent is None:
+        session.info.pop(_PENDING, None)
 
 
 # ---- retention ------------------------------------------------------------------------------------------------
@@ -284,8 +344,13 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
         n += db.execute(delete(EventLog).where(EventLog.type == etype,
                                                EventLog.created_at < now - timedelta(days=int(keep)))
                         .execution_options(synchronize_session=False)).rowcount or 0
-    m = db.execute(delete(EventOutbox).where(EventOutbox.created_at < cutoff)
+    # Kimi H1: only DELIVERED outbox rows expire. Pending and dead rows are the recovery record of an undelivered
+    # event; they stay until delivered or replayed (`replay_dead`), whatever their age.
+    m = db.execute(delete(EventOutbox).where(EventOutbox.status == "delivered", EventOutbox.created_at < cutoff)
                    .execution_options(synchronize_session=False)).rowcount or 0
+    from . import sideeffects
+
+    se = sideeffects.purge_done(db, now)  # same retention rule for the side-effect outbox: done rows only
     db.flush()
     trimmed = 0
     client = _client()
@@ -294,4 +359,40 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
             trimmed = int(client.xtrim(REDIS_STREAM, minid=f"{int(cutoff.timestamp() * 1000)}-0", approximate=True) or 0)
         except Exception as exc:  # noqa: BLE001
             log.error("could not trim the event stream (%s)", type(exc).__name__)
-    return {"event_log": n, "outbox": m, "stream": trimmed}
+    return {"event_log": n, "outbox": m, "stream": trimmed, "side_effects": se}
+
+
+def replay_dead(db: Session, ids: Iterable[str] | None = None) -> int:
+    """Operator replay: put dead outbox rows (all, or `ids`) back to pending with a fresh attempt budget."""
+    q = select(EventOutbox).where(EventOutbox.status == "dead")
+    if ids is not None:
+        q = q.where(EventOutbox.id.in_(list(ids)))
+    rows = list(db.execute(q).scalars())
+    for row in rows:
+        row.status, row.attempts, row.last_error = "pending", 0, ""
+    db.flush()
+    return len(rows)
+
+
+def outbox_stats(db: Session, now: datetime | None = None) -> dict[str, Any]:
+    """Counts by status and the age in seconds of the oldest pending and dead rows (for metrics and alerts)."""
+    from sqlalchemy import func
+
+    now = now or utcnow()
+    out: dict[str, Any] = {"counts": {}, "oldest_pending_s": None, "oldest_dead_s": None}
+    for status, count, oldest in db.execute(select(EventOutbox.status, func.count(), func.min(EventOutbox.created_at))
+                                            .group_by(EventOutbox.status)):
+        out["counts"][status] = int(count)
+        if status in ("pending", "dead") and oldest is not None:
+            oldest = oldest if oldest.tzinfo else oldest.replace(tzinfo=now.tzinfo)
+            out[f"oldest_{status}_s"] = max(0, int((now - oldest).total_seconds()))
+    return out
+
+
+def _register_retry_kind() -> None:
+    from . import sideeffects
+
+    sideeffects.handler(RETRY_KIND)(retry_handler)
+
+
+_register_retry_kind()

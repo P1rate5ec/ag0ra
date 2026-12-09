@@ -16,3 +16,16 @@ export function dmUrl(conversationId: string | null | undefined): string {
   if (conversationId?.startsWith("dm/")) return `${config.chatUrl}/#narrow/${conversationId.split("/").map(encodeURIComponent).join("/")}`;
   return `${config.chatUrl}/#inbox`;
 }
+
+/** Absolute link for a narrow from the chat API (`#narrow/...`): the server's `url` when it knows the public chat
+ * URL, else this app's chat URL. Anything that is not a narrow falls back to the chat inbox. */
+export function narrowUrl(narrow: string | null | undefined, url?: string | null): string {
+  if (url && /^https?:\/\//.test(url)) return url;
+  if (narrow && narrow.startsWith("#narrow/")) return `${config.chatUrl}/${narrow}`;
+  return `${config.chatUrl}/#inbox`;
+}
+
+/** The Agora route that lands on one conversation in the Chats list (notifications and other entries use it). */
+export function chatsHref(conversationId: string | null | undefined): string {
+  return conversationId ? `/chats?c=${encodeURIComponent(conversationId)}` : "/chats";
+}

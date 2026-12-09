@@ -9,6 +9,7 @@ import { timeAgo, EmptyState, StatusTag } from "@/components/ui";
 import { downloadJson } from "./download";
 import { Watermarked } from "./Watermarked";
 import { ConfirmButton } from "@/components/Confirm";
+import { KeyCheck, type KeyState } from "./KeyCheck";
 
 interface Opened { id: string; title: string; text: string }
 
@@ -127,16 +128,24 @@ function ShareForm({ entryId, identity, onDone }: { entryId: string; identity: I
   const conns = useApi(() => requests.connections(), []);
   const shares = useApi(() => vault.shares(entryId), [entryId]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [rid, setRid] = useState<string>("");
+  const [keyState, setKeyState] = useState<KeyState | null>(null);
+  const [ack, setAck] = useState(false);
+  const recipient = rid || conns.data?.[0]?.user_id || "";
+  const recipientName = conns.data?.find((c) => c.user_id === recipient)?.display_name ?? "This connection";
   async function share(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const rid = String(fd.get("recipient"));
     const hours = Number(fd.get("hours"));
     try {
-      const key = await vault.getKey(rid).catch(() => { throw new Error("This connection has not set up a vault key yet"); });
+      if (!keyState) throw new Error("This connection has not set up a vault key yet");
+      if (keyState.inconsistent) throw new Error("This key failed its fingerprint check; not shared");
+      if (keyState.needsAck && !ack) throw new Error("Their key changed: compare the safety number, then tick the box to share");
       const full = await vault.get(entryId);
       const k = await unwrapKey(full.owner_wrapped_key!, identity);
-      await vault.share(entryId, rid, await wrapKey(k, key.public_key), hours);
+      // wrap to exactly the key whose fingerprint is shown above; the server refuses if it changed meanwhile
+      await vault.share(entryId, recipient, await wrapKey(k, keyState.publicKey), hours,
+        { recipient_fingerprint: keyState.fingerprint, acknowledge_key_change: keyState.needsAck && ack });
       setMsg("Shared: view-only, watermarked, expiring.");
       shares.reload();
     } catch (x) {
@@ -147,21 +156,29 @@ function ShareForm({ entryId, identity, onDone }: { entryId: string; identity: I
     <div className="card stack">
       <form onSubmit={share} className="row" aria-label="Share entry">
         <label htmlFor={`sh-${entryId}`} className="sr-only">Connection</label>
-        <select id={`sh-${entryId}`} name="recipient" required style={{ maxWidth: 240 }}>
+        <select id={`sh-${entryId}`} name="recipient" required style={{ maxWidth: 240 }} value={recipient}
+          onChange={(ev) => { setRid(ev.target.value); setAck(false); setKeyState(null); }}>
           {(conns.data ?? []).map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
         </select>
         <label htmlFor={`hr-${entryId}`} className="sr-only">Expires after</label>
         <select id={`hr-${entryId}`} name="hours" defaultValue="72" style={{ maxWidth: 160 }}>
           <option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="720">30 days</option><option value="2160">90 days (max)</option>
         </select>
-        <button className="btn btn-sm btn-primary" disabled={!conns.data?.length}>Share</button>
+        <button className="btn btn-sm btn-primary" disabled={!conns.data?.length || !keyState || keyState.inconsistent || (keyState.needsAck && !ack)}>Share</button>
         <button type="button" className="btn btn-sm" onClick={onDone}>Close</button>
       </form>
       {conns.data?.length === 0 && <p className="small muted">You can only share with connections.</p>}
+      {recipient && <KeyCheck userId={recipient} name={recipientName} myPublicKey={identity.publicKeyB64} onState={setKeyState} />}
+      {keyState?.needsAck && (
+        <label className="row small">
+          <input type="checkbox" checked={ack} onChange={(ev) => setAck(ev.target.checked)} /> I compared the safety number with {recipientName}; share with their new key
+        </label>
+      )}
       {msg && <p role="status" className="small">{msg}</p>}
       {(shares.data ?? []).map((s) => (
         <div key={s.id} className="row small">
-          <span>{s.recipient_id}</span><StatusTag status={s.state} /><span className="muted">until {new Date(s.expires_at).toLocaleString()}</span>
+          <span>{s.recipient_id}</span><StatusTag status={s.state} />
+          {s.recipient_key_changed && <span className="tag" title="They replaced the key this share was wrapped to; share again if they cannot open it">key changed</span>}<span className="muted">until {new Date(s.expires_at).toLocaleString()}</span>
           {s.state === "active" && <button className="btn btn-sm" onClick={() => vault.revoke(s.id).then(shares.reload)}>Revoke</button>}
         </div>
       ))}

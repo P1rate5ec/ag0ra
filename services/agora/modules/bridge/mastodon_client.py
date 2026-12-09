@@ -13,7 +13,7 @@ import os
 import re
 import secrets
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -31,10 +31,41 @@ def html_to_text(content: str) -> str:
     return html.unescape(_TAG.sub("", _BR.sub("\n", content or ""))).strip()
 
 
-def normalize_status(s: dict[str, Any]) -> dict[str, Any]:
+_MEDIA_TYPES = ("image", "gifv", "video", "audio")
+
+
+def normalize_media(m: dict[str, Any]) -> dict[str, Any] | None:
+    if m.get("type") not in _MEDIA_TYPES or not m.get("url"):
+        return None
+    return {"id": str(m.get("id", "")), "type": m["type"], "url": m["url"], "preview_url": m.get("preview_url") or m["url"],
+            "description": m.get("description") or ""}
+
+
+def normalize_status(s: dict[str, Any], *, viewer: bool = False, unwrap: bool = False) -> dict[str, Any]:
+    """The engine's status as Agora's plain dict. `viewer=True` when it was read with the member's own token, so
+    favourited/reblogged/bookmarked describe that member (else they are None: unknown). `unwrap=True` turns a repost
+    into the original post plus `boosted_by_account_id` and `timeline_id` (the repost's own id, for paging)."""
+    if unwrap and isinstance(s.get("reblog"), dict):
+        inner = normalize_status(s["reblog"], viewer=viewer)
+        inner["boosted_by_account_id"] = str((s.get("account") or {}).get("id", ""))
+        inner["timeline_id"] = str(s["id"])
+        return inner
+    media = [x for x in (normalize_media(m) for m in s.get("media_attachments") or []) if x]
+
+    def flag(k: str) -> bool | None:
+        return bool(s.get(k)) if viewer else None
+
     return {"id": str(s["id"]), "account_id": str((s.get("account") or {}).get("id", "")), "text": html_to_text(s.get("content", "")),
             "created_at": s.get("created_at"), "replies": s.get("replies_count", 0), "reblogs": s.get("reblogs_count", 0),
-            "favourites": s.get("favourites_count", 0), "url": s.get("url") or s.get("uri") or ""}
+            "favourites": s.get("favourites_count", 0), "url": s.get("url") or s.get("uri") or "",
+            "visibility": s.get("visibility", "public"), "in_reply_to_id": _sid(s.get("in_reply_to_id")),
+            "in_reply_to_account_id": _sid(s.get("in_reply_to_account_id")), "spoiler_text": s.get("spoiler_text") or "",
+            "sensitive": bool(s.get("sensitive")), "media": media, "favourited": flag("favourited"),
+            "reblogged": flag("reblogged"), "bookmarked": flag("bookmarked")}
+
+
+def _sid(v: Any) -> str | None:
+    return str(v) if v not in (None, "") else None
 
 
 class MastodonBridge:
@@ -137,8 +168,10 @@ class MastodonBridge:
         if "bio" in fields:
             allowed["note"] = fields["bio"]
         # Profile metadata (max 4 on stock Mastodon): [{"name", "value"}] -> fields_attributes[i][name|value]
+        # A blank {"name": "", "value": ""} entry is sent too: the engine drops blank pairs and replaces its list with
+        # what is sent, which is how a field made private is cleared (audit N13).
         for i, f in enumerate((fields.get("fields") or [])[:4]):
-            if isinstance(f, dict) and f.get("name"):
+            if isinstance(f, dict) and "name" in f:
                 allowed[f"fields_attributes[{i}][name]"] = str(f["name"])[:255]
                 allowed[f"fields_attributes[{i}][value]"] = str(f.get("value", ""))[:255]
         if allowed:
@@ -217,7 +250,8 @@ class MastodonBridge:
         params: dict[str, Any] = {"limit": min(limit, 40)}
         if max_id:
             params["max_id"] = max_id
-        return [normalize_status(s) for s in self._call("GET", "/api/v1/timelines/home", self._user_token(account_id), params=params)]
+        return [normalize_status(s, viewer=True, unwrap=True)
+                for s in self._call("GET", "/api/v1/timelines/home", self._user_token(account_id), params=params)]
 
     def public_timeline(self, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": min(limit, 40), "local": "true"}
@@ -225,7 +259,7 @@ class MastodonBridge:
             params["max_id"] = max_id
         # The stack sets DISALLOW_UNAUTHENTICATED_API_ACCESS=true, so an app (client-credentials) token gets 401 on
         # reads; the bridge reads as its admin user. Verified against a live Mastodon 4.7.3.
-        return [normalize_status(s) for s in self._call("GET", "/api/v1/timelines/public", self.admin_token, params=params)]
+        return [normalize_status(s, unwrap=True) for s in self._call("GET", "/api/v1/timelines/public", self.admin_token, params=params)]
 
     def get_status(self, status_id: str) -> dict[str, Any] | None:
         out = self._call("GET", f"/api/v1/statuses/{status_id}", self.admin_token, ok_codes=(404,))
@@ -255,3 +289,134 @@ class MastodonBridge:
                         "status_id": str(st["id"]) if st.get("id") else None,
                         "text": html_to_text(st.get("content", "")) if st else "", "url": st.get("url") or ""})
         return out
+
+    # ---- interactions as the member (their own token, so the engine enforces who may see and act on what).
+    # Endpoints per the engine's 4.x REST docs; verified live on the test server (see feed/README.md).
+    def status_as(self, account_id: str, status_id: str) -> dict[str, Any] | None:
+        out = self._call("GET", f"/api/v1/statuses/{status_id}", self._user_token(account_id), ok_codes=(404,))
+        return normalize_status(out, viewer=True) if out.get("id") else None
+
+    def statuses_as(self, account_id: str, status_ids: list[str]) -> list[dict[str, Any]]:
+        """Several statuses at once, with this member's favourited/reblogged/bookmarked state (engine 4.3+)."""
+        if not status_ids:
+            return []
+        params = [("id[]", i) for i in status_ids[:40]]
+        out = self._call("GET", "/api/v1/statuses", self._user_token(account_id), params=params)  # type: ignore[arg-type]
+        return [normalize_status(s, viewer=True) for s in out or []]
+
+    def context(self, account_id: str, status_id: str) -> dict[str, list[dict[str, Any]]]:
+        out = self._call("GET", f"/api/v1/statuses/{status_id}/context", self._user_token(account_id), ok_codes=(404,)) or {}
+        return {k: [normalize_status(s, viewer=True) for s in out.get(k) or []] for k in ("ancestors", "descendants")}
+
+    def _toggle(self, account_id: str, status_id: str, verb: str, on: bool, data: dict | None = None) -> dict[str, Any]:
+        path = f"/api/v1/statuses/{status_id}/{verb if on else 'un' + verb}"
+        out = self._call("POST", path, self._user_token(account_id), data=data if on else None)
+        if verb == "reblog" and on and isinstance(out.get("reblog"), dict):
+            out = out["reblog"]  # the engine returns the new repost wrapping the original
+        return normalize_status(out, viewer=True)
+
+    def favourite(self, account_id: str, status_id: str, on: bool = True) -> dict[str, Any]:
+        return self._toggle(account_id, status_id, "favourite", on)
+
+    def reblog(self, account_id: str, status_id: str, on: bool = True, visibility: str = "public") -> dict[str, Any]:
+        return self._toggle(account_id, status_id, "reblog", on, {"visibility": visibility})
+
+    def bookmark(self, account_id: str, status_id: str, on: bool = True) -> dict[str, Any]:
+        return self._toggle(account_id, status_id, "bookmark", on)
+
+    def bookmarks(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"limit": min(limit, 40)}
+        if max_id:
+            params["max_id"] = max_id
+        return [normalize_status(s, viewer=True) for s in self._call("GET", "/api/v1/bookmarks", self._user_token(account_id), params=params)]
+
+    def upload_media(self, account_id: str, data: bytes, filename: str, mime: str, description: str) -> dict[str, Any]:
+        """Upload one attachment (already stripped of metadata by the caller) with its ALT text."""
+        h = {"Authorization": f"Bearer {self._user_token(account_id)}"}
+        resp = self._client.post("/api/v2/media", headers=h, files={"file": (filename, data, mime)},
+                                 data={"description": description})
+        if resp.status_code >= 400:
+            raise BridgeError("mastodon POST /api/v2/media", resp.status_code, error_detail(resp))
+        out = resp.json()
+        return {"id": str(out["id"]), "type": out.get("type", "image"), "url": out.get("url"),
+                "preview_url": out.get("preview_url") or out.get("url"), "description": out.get("description") or description,
+                "processing": resp.status_code == 202 or not out.get("url")}
+
+    def post_rich(self, account_id: str, text: str, visibility: str = "public", in_reply_to: str | None = None,
+                  media_ids: list[str] | None = None, spoiler_text: str = "", sensitive: bool = False) -> str:
+        data: dict[str, Any] = {"status": text, "visibility": visibility}
+        if in_reply_to:
+            data["in_reply_to_id"] = in_reply_to
+        if spoiler_text:
+            data["spoiler_text"] = spoiler_text
+        if sensitive or spoiler_text:
+            data["sensitive"] = "true"
+        if media_ids:
+            data["media_ids[]"] = list(media_ids)
+        h = {"Authorization": f"Bearer {self._user_token(account_id)}", "Idempotency-Key": secrets.token_hex(16)}
+        resp = self._client.post("/api/v1/statuses", headers=h, data=data)
+        if resp.status_code >= 400:
+            raise BridgeError("mastodon POST /api/v1/statuses", resp.status_code, error_detail(resp))
+        return str(resp.json()["id"])
+
+    # ---- feed safety (third-pass N1/N8). Additive; callers use getattr. UNVERIFIED against a live engine: endpoints
+    # per the Mastodon 4.x API docs (admin/accounts v2, accounts/:id/followers, accounts/:id/remove_from_followers).
+    def _pages(self, path: str, token: str, params: dict[str, Any], max_pages: int = 50) -> list[dict[str, Any]]:
+        """GET every page of a list endpoint, following the Link: rel="next" header."""
+        out: list[dict[str, Any]] = []
+        url: str | None = path
+        for _ in range(max_pages):
+            if not url:
+                break
+            resp = self._client.get(url, params=params if url == path else None, headers={"Authorization": f"Bearer {token}"})
+            if resp.status_code >= 400:
+                raise BridgeError(f"mastodon GET {path}", resp.status_code, error_detail(resp))
+            out.extend(resp.json() or [])
+            nxt = resp.links.get("next", {}).get("url")
+            # Only the path and query of the next link are used, always against base_url: the token never goes to
+            # whatever host the engine names in its Link header.
+            url = (urlsplit(nxt).path + ("?" + urlsplit(nxt).query if urlsplit(nxt).query else "")) if nxt else None
+        return out
+
+    @staticmethod
+    def _admin_account(a: dict[str, Any]) -> dict[str, Any]:
+        role = a.get("role") or {}
+        return {"id": str(a.get("id", "")), "username": str(a.get("username", "")), "email": str(a.get("email") or ""),
+                "suspended": bool(a.get("suspended")), "role_id": str(role.get("id", "")) if role else ""}
+
+    def find_accounts(self, email: str | None = None, username: str | None = None) -> list[dict[str, Any]]:
+        """Local accounts whose e-mail (or username) is EXACTLY the given one (the admin filter matches prefixes, so the
+        result is filtered here). Finds accounts the member never linked to Agora (ban, erasure)."""
+        params: dict[str, Any] = {"origin": "local", "limit": 200}
+        if email:
+            params["email"] = email
+        if username:
+            params["username"] = username
+        if not (email or username):
+            return []
+        rows = [self._admin_account(a) for a in self._pages("/api/v2/admin/accounts", self.admin_token, params, max_pages=5)]
+        return [r for r in rows if (not email or r["email"].strip().lower() == email.strip().lower())
+                and (not username or r["username"].lower() == username.lower())]
+
+    def list_accounts(self, staff_only: bool = False) -> list[dict[str, Any]]:
+        """Every local, not suspended account ({id, username, email, suspended, role_id}); staff_only: moderators,
+        admins and owners (permissions=staff)."""
+        params: dict[str, Any] = {"origin": "local", "status": "active", "limit": 200}
+        if staff_only:
+            params["permissions"] = "staff"
+        return [self._admin_account(a) for a in self._pages("/api/v2/admin/accounts", self.admin_token, params)]
+
+    def followers(self, account_id: str) -> list[str]:
+        """Account ids following `account_id` (the member's own token, every page)."""
+        rows = self._pages(f"/api/v1/accounts/{account_id}/followers", self._user_token(account_id), {"limit": 80})
+        return [str(a["id"]) for a in rows if a.get("id")]
+
+    def remove_from_followers(self, account_id: str, follower_account_id: str) -> None:
+        self._call("POST", f"/api/v1/accounts/{follower_account_id}/remove_from_followers", self._user_token(account_id))
+
+    # ---- notification policy (Mastodon 4.3+, PATCH /api/v2/notifications/policy; review safety #1, additive) --------
+    def set_notification_policy(self, account_id: str, policy: dict[str, str]) -> dict[str, Any]:
+        """Set the member's own notification policy (member token; scope write:notifications, covered by "write").
+        Keys: for_not_following, for_not_followers, for_new_accounts, for_private_mentions, for_limited_accounts;
+        values accept | filter | drop. Returns the engine's policy as stored."""
+        return self._call("PATCH", "/api/v2/notifications/policy", self._user_token(account_id), data=dict(policy))

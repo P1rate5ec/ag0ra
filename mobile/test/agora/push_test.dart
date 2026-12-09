@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('a tapped push switches the shell tab', (tester) async {
     final fake = FakeBackend()
-      ..on('GET /api/v1/timelines/home', <Object>[])
+      ..on('GET /v1/feed/home', {'items': <Object>[], 'feed_linked': true})
       ..on('GET /v1/notifications', {'items': <Object>[], 'unread_count': 0})
       ..on('GET /api/v1/notifications', <Object>[]);
     final s = fake.services();

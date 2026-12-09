@@ -70,3 +70,15 @@ class SkillSwap(Base, IdMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(String(16), default="proposed")  # proposed | scheduled | done
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminded: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class BotDm(Base, IdMixin, TimestampMixin):
+    """A direct-message conversation Agora opened between one member and one bot (the bridge bot is in it too).
+    Lets inbound DMs in that conversation reach the bot, and makes opening it again return the same one."""
+
+    __tablename__ = "bots_dms"
+    __table_args__ = (UniqueConstraint("bot_id", "user_id", name="uq_bots_dm"),)
+
+    bot_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    conversation_id: Mapped[str] = mapped_column(String(200), index=True)

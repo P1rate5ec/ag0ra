@@ -52,6 +52,10 @@ abstract class PushTokenSource {
 
   /// The tap that launched the app, if any.
   Future<PushTap?> initialTap() async => null;
+
+  /// Sign-out: drop this device's push token so the next member gets a fresh one and
+  /// nothing sent to the old token (or a server row we failed to delete) reaches the phone.
+  Future<void> deleteToken() async {}
 }
 
 /// Used in tests and when Firebase is not configured.
@@ -64,9 +68,9 @@ class NoPushTokenSource extends PushTokenSource {
 }
 
 /// firebase_messaging. Relies on Zulip's `NotificationService.start()`
-/// (inside `ZulipApp`) having called `Firebase.initializeApp`; until the founder's
-/// own Firebase project replaces `lib/firebase_options.dart` (Zulip's), the
-/// token is for Zulip's project and our relay cannot use it.
+/// (inside `ZulipApp`) having called `Firebase.initializeApp`, which it only
+/// does when the build has Agora's Firebase options (`lib/firebase_options.dart`);
+/// otherwise [token] fails and returns null, and the app runs without push.
 /// Never run on a device (2026-12-05).
 class FirebasePushTokenSource extends PushTokenSource {
   FirebaseMessaging get _fm => FirebaseMessaging.instance;
@@ -86,6 +90,15 @@ class FirebasePushTokenSource extends PushTokenSource {
 
   @override
   Stream<String> get tokenRefresh => _fm.onTokenRefresh;
+
+  @override
+  Future<void> deleteToken() async {
+    try {
+      await _fm.deleteToken();
+    } on Object catch (e) {
+      debugPrint('Agora push: could not delete token ($e)');
+    }
+  }
 
   @override
   Stream<PushTap> get taps => FirebaseMessaging.onMessageOpenedApp
@@ -142,20 +155,31 @@ class PushService {
   /// In-app navigation to a tab (e.g. "Open chat" after accepting a request).
   void openTab(AgoraTab tab) => lastTap.value = PushTap(kind: 'app.open', explicitTab: tab);
 
-  /// Call before signing out (needs the still-valid access token).
+  /// Call before signing out (needs the still-valid access token). Unregisters this
+  /// device from the server (the token registered this session, else the current
+  /// platform token, so a registration from an earlier app run is removed too), then
+  /// deletes the platform token and forgets any pending tap.
   Future<void> stop() async {
-    final t = registeredToken;
-    if (t != null) {
-      try {
-        await agora.unregisterDevice(t);
-      } on Object {
-        // best effort
-      }
-    }
-    registeredToken = null;
     await _refreshSub?.cancel();
     await _tapSub?.cancel();
     _refreshSub = null;
     _tapSub = null;
+    String? t = registeredToken;
+    try {
+      t ??= await source.token();
+    } on Object {
+      t = null;
+    }
+    if (t != null) {
+      try {
+        await agora.unregisterDevice(t);
+      } on Object catch (e) {
+        debugPrint('Agora push: unregister failed ($e)');
+      }
+    }
+    registeredToken = null;
+    await source.deleteToken();
+    lastTap.value = null;
   }
+
 }

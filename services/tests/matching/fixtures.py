@@ -69,7 +69,12 @@ def world(monkeypatch) -> FakeWorld:
     w = FakeWorld()
     monkeypatch.setattr(deps, "get_profile", lambda db, uid: w.profiles.get(uid))
     monkeypatch.setattr(deps, "profile_text", lambda db, uid: _text(w.profiles[uid]) if uid in w.profiles else "")
-    monkeypatch.setattr(deps, "visible_profile", lambda db, uid, viewer: w.visible.get(uid))
+    # Unset visibility = everything the fixture profile has is visible (the explicit `None` still means "unknown").
+    monkeypatch.setattr(deps, "visible_profile", lambda db, uid, viewer: w.visible.get(uid, w.profiles.get(uid)))
+    monkeypatch.setattr(deps, "matchable_profile", lambda db, uid: w.profiles.get(uid))
+    monkeypatch.setattr(deps, "hidden_from_matching", lambda db, uid: False)
+    monkeypatch.setattr(deps, "public_profile_text",
+                        lambda db, uid: _text(w.visible.get(uid, w.profiles.get(uid)) or {}) if uid in w.profiles else "")
     monkeypatch.setattr(deps, "works_for", lambda db, uid: w.works.get(uid, []))
     monkeypatch.setattr(deps, "blocked_ids", lambda db, uid: {b for a, b in w.blocks if a == uid})
     monkeypatch.setattr(deps, "is_blocked", lambda db, a, b: (a, b) in w.blocks or (b, a) in w.blocks)

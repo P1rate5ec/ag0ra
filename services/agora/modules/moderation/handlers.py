@@ -1,10 +1,11 @@
-"""Event subscriptions: auto-flag chat/feed content, erase data of deleted users."""
+"""Event subscriptions (auto-flag chat/feed content, erase data of deleted users) and side-effect outbox handlers."""
 from __future__ import annotations
 
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from agora.core import sideeffects
 from agora.core.events import subscribe
 
 from . import service
@@ -33,3 +34,24 @@ def on_feed_status(db: Session, payload: dict[str, Any]) -> None:
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
         service.erase_user(db, payload["user_id"])
+
+
+# ---- side-effect outbox handlers (engine calls after commit; state-based, so idempotent and retry-safe)
+@sideeffects.handler(service.CHAT_BLOCK)
+def _chat_block(db: Session, payload: dict[str, Any]) -> None:
+    service.apply_chat_block(db, payload["blocker_id"], payload["blocked_id"])
+
+
+@sideeffects.handler(service.FEED_BLOCK)
+def _feed_block(db: Session, payload: dict[str, Any]) -> None:
+    service.apply_feed_block(db, payload["blocker_id"], payload["blocked_id"])
+
+
+@sideeffects.handler(service.CHAT_DEACTIVATE)
+def _chat_deactivate(db: Session, payload: dict[str, Any]) -> None:
+    service.apply_chat_deactivate(db, payload["user_id"])
+
+
+@sideeffects.handler(service.FEED_SUSPEND)
+def _feed_suspend(db: Session, payload: dict[str, Any]) -> None:
+    service.apply_feed_suspend(db, payload["user_id"])

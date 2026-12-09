@@ -1,0 +1,22 @@
+Source code of the Agora feed service
+=====================================
+
+The Agora feed runs Mastodon, free software under the GNU Affero General Public License, version 3 (AGPL-3.0).
+
+Upstream release, unmodified:
+  Mastodon v4.7.3
+  https://github.com/mastodon/mastodon/tree/v4.7.3
+  Container images: ghcr.io/mastodon/mastodon:v4.7.3 and ghcr.io/mastodon/mastodon-streaming:v4.7.3
+  (digests pinned in Agora's deployment file).
+
+Files Agora places over that release (served next to this notice, in feed-engine/):
+  feed-engine/zz-agora.en.yml       -> config/locales/zz-agora.en.yml    (English texts naming "Agora")
+  feed-engine/mailer.html.haml      -> app/views/layouts/mailer.html.haml (e-mail layout without the logo)
+  feed-engine/welcome.html.haml     -> app/views/user_mailer/welcome.html.haml
+  feed-engine/welcome.text.erb      -> app/views/user_mailer/welcome.text.erb
+
+No other engine file is changed. The service is otherwise configured through the engine's documented settings,
+its admin settings (site title, custom style sheet) and a proxy in front of it that adds a style sheet and a
+script to pages; none of these change the engine's program files. That style sheet and script are public at /agora-engine/feed.css and /agora-engine/rewrite.js.
+
+Questions: see the contact page of the Agora app.

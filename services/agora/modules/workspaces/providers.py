@@ -66,6 +66,13 @@ class VpsProvider(ABC):
         """Create a server from cloud-init `user_data`; return the provider's instance id."""
 
     @abstractmethod
+    def find_by_label(self, label: str) -> str | None:
+        """The id of a live instance created with exactly this `label`, or None. Labels are deterministic per
+        workspace (`agora-ws-<workspace id>`), so a retry after a crash or a rolled-back transaction adopts the
+        server it already rented instead of renting a second one. Raises ProviderError if the lookup fails (the
+        caller must then NOT create)."""
+
+    @abstractmethod
     def get_status(self, instance_id: str) -> InstanceStatus: ...
 
     @abstractmethod
@@ -133,6 +140,10 @@ class FakeVpsProvider(VpsProvider):
         self.instances[iid] = {"region": region, "plan": plan, "user_data": user_data, "label": label,
                                "status": "pending", "polls": 0, "ip": f"203.0.113.{len(self.instances) + 10}"}
         return iid
+
+    def find_by_label(self, label: str) -> str | None:
+        self.calls.append(("find_by_label", label))
+        return next((iid for iid, inst in self.instances.items() if inst["label"] == label), None)
 
     def _get(self, instance_id: str) -> dict:
         inst = self.instances.get(instance_id)
@@ -214,6 +225,15 @@ class ManualProvider(VpsProvider):
         # The operator pastes user_data into the provider's panel; it contains no secrets (see templates.py).
         task_id = self._task("create", {"region": region, "plan": plan, "label": label, "user_data": user_data})
         return f"manual:{task_id}"
+
+    def find_by_label(self, label: str) -> str | None:
+        from sqlalchemy import select
+
+        from .models import OperatorTask
+
+        rows = self.db.execute(select(OperatorTask).where(OperatorTask.workspace_id == (self.workspace_id or ""),
+                                                          OperatorTask.action == "create")).scalars().all()
+        return next((f"manual:{t.id}" for t in rows if (t.details or {}).get("label") == label), None)
 
     def get_status(self, instance_id: str) -> InstanceStatus:
         from .models import OperatorTask

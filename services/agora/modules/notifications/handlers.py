@@ -35,13 +35,14 @@ def on_chat_message(db: Session, p: dict[str, Any]) -> None:
     name = ""
     if sender and (u := db.get(User, sender)):
         name = u.display_name
-    text = str(p.get("text") or "")
     for rid in dict.fromkeys(p.get("recipient_user_ids") or []):
         if rid == sender or (sender and _blocked(db, rid, sender)):
             continue
         ref = f"chat:{p['message_id']}" if p.get("message_id") else None
+        # Audit N12: a reference, never the text: the app shows the message from the chat engine after unlock.
         service.deliver(db, rid, "chat.message", f"New message from {name}" if name else "New message",
-                        text[:200], {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} | {"sender_id": sender},
+                        "", {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p}
+                        | {k: p[k] for k in ("conversation_id", "channel_id") if p.get(k)} | {"sender_id": sender},
                         source="chat", ref=ref)
 
 
@@ -56,7 +57,7 @@ def on_feed_notification(db: Session, p: dict[str, Any]) -> None:
         return
     typ = str(p.get("type") or "update")
     title = p.get("title") or {"follow": "New follower", "mention": "You were mentioned",
-                               "favourite": "Someone liked your post", "reblog": "Someone boosted your post"}.get(typ, "New activity")
+                               "favourite": "Someone liked your post", "reblog": "Someone reposted your post"}.get(typ, "New activity")
     ref = f"feed:{p['id']}" if p.get("id") else None
     service.deliver(db, uid, f"feed.{typ}", title, str(p.get("text") or p.get("body") or "")[:200],
                     {k: p[k] for k in ("status_id", "url", "id") if k in p}, source="feed", ref=ref)

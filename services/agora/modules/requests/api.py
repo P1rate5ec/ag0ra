@@ -32,3 +32,10 @@ def accept_request(db: Session, request_id: str, user_id: str) -> str:
     """Accept as the recipient (human-approved). Opens the DM; returns the interview id."""
     _req, iv = service.accept(db, request_id, user_id)
     return iv.id
+
+
+def reconcile_intro_dms(db: Session) -> int:
+    """Nightly reconciliation (reconcile module): re-queue intro DMs that never opened. Returns rows queued."""
+    from . import intro
+
+    return intro.reconcile_intro_dms(db)

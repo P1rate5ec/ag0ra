@@ -39,7 +39,7 @@ SSH_HEADER = "-----BEGIN OPENSSH PRIVATE KEY-----"
 DECOY_PREFIXES = ("agt_", "agk_", "AKIA", "whsec_", SSH_HEADER)
 MAX_TOKEN_LEN = 8192
 AUTOFREEZE_ENV = "AGORA_TRIPWIRE_AUTOFREEZE"
-FREEZE_ON_HIT = ("agent_grants", "exports")
+FREEZE_ON_HIT = ("agent_grants", "exports", "agents")  # agents also stops third-party bot webhooks (N15)
 DEDUPE_WINDOW = timedelta(minutes=10)
 MAX_EXTRA_AGENTS = 20
 _B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"

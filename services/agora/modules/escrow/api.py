@@ -145,12 +145,12 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
 
 def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str = "check_failed") -> dict:
     """System refund of an unreleased milestone (e.g. an orchestrator's failed check). Buyer gets it all back."""
-    from . import rules
+    from . import payout, rules
     from .settlement import SETTLED
 
-    deal = service.get_deal(db, deal_id)
+    deal = payout.lock_deal(db, service.get_deal(db, deal_id).id)
     ms = service.get_milestone(db, deal, milestone_id)
-    if ms.state not in SETTLED and ms.state != "releasing":
+    if ms.state not in SETTLED and ms.state not in ("releasing", "payout_failed"):
         if deal.state not in ("funded", "in_progress"):
             from agora.core.errors import Conflict
 

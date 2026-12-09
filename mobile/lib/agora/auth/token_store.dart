@@ -5,6 +5,9 @@ abstract class TokenStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+
+  /// Every key in the store (used to wipe a member's data on sign-out, see auth/device_wipe.dart).
+  Future<Set<String>> keys();
 }
 
 /// In-memory store for tests and dev mode.
@@ -19,6 +22,9 @@ class MemoryTokenStore implements TokenStore {
 
   @override
   Future<void> delete(String key) async => values.remove(key);
+
+  @override
+  Future<Set<String>> keys() async => values.keys.toSet();
 }
 
 /// flutter_secure_storage: iOS Keychain (this device only, after first unlock),
@@ -38,4 +44,7 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<void> delete(String key) => _s.delete(key: key);
+
+  @override
+  Future<Set<String>> keys() async => (await _s.readAll()).keys.toSet();
 }

@@ -75,7 +75,7 @@ light-purple `#bb9af7` accent, green focus ring), light variant, JetBrains Mono 
   field renamed at the edge so the engine never receives it.
 - **Seen live 2026-12-06** in the harness (Mastodon 4.7.3 behind `edge/test-mastodon-edge.conf` on :58191; Zulip 11.6
   behind the harness chat edge on :58100 with the includes from this folder), Playwright screenshots in
-  `./shots/agora-theme/engines/`: feed sign-in/about/home (dark, light), feed settings, feed home with an
+  `/mnt/project-files/agora-theme/engines/`: feed sign-in/about/home (dark, light), feed settings, feed home with an
   explicit "light" choice on a dark system, chat login (dark, light), chat first-login page, chat inbox and message
   feed (dark, light), chat app with an explicit "dark" choice on a light system. `document.fonts.check()` confirmed
   JetBrains Mono loaded on both engines.

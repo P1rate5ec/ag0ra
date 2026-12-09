@@ -40,7 +40,7 @@ def test_decoy_agent_token_at_mcp_is_401_records_hit_and_freezes(client, db, mak
     assert r.status_code == 401 and 'error="invalid_token"' in r.headers["www-authenticate"]
     hits = _hits(db)
     assert len(hits) == 1 and hits[0].path == "/v1/byoagent/mcp" and hits[0].user_agent == "evil/1.0"
-    assert sorted(hits[0].response["frozen"]) == ["agent_grants", "exports"]
+    assert sorted(hits[0].response["frozen"]) == ["agent_grants", "agents", "exports"]  # N15: agents too
     assert tw.switch_on(db, "agent_grants") and tw.switch_on(db, "exports")
     assert decoy not in str([hits[0].path, hits[0].response])
 

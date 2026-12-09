@@ -6,7 +6,7 @@ and the default is an in-memory fake. Vultr is never called unless a human sets 
 `AGORA_WORKSPACES_ENABLE_REAL_PROVIDER=1`.
 
 ## Files
-- `providers.py`: the `VpsProvider` interface (list regions, list plans with `monthly_price_minor`, create
+- `providers.py`: the `VpsProvider` interface (`find_by_label` for idempotent creation; list regions, list plans with `monthly_price_minor`, create
   instance from cloud-init user-data, get status, snapshot, halt, resume, destroy, list/delete snapshots),
   `FakeVpsProvider` (default), `ManualProvider` (FlokiNET-style: each action becomes an `OperatorTask` for a
   human operator), `get_provider(name, db)` and `set_provider()` for tests.
@@ -52,6 +52,14 @@ on retry). Every change is a `WorkspaceEvent` row (append-only audit trail) and 
 
 `tick(db, now)` (run hourly by a scheduler; also `POST /v1/workspaces/admin/tick` for staff):
 - requested/awaiting_funds: charge the first 30-day period from the group wallet, then create the server.
+  **Exactly one server per workspace (audit H3):** the charge and the `provisioning` state (no `instance_id` yet,
+  label `agora-ws-<workspace id>`) commit first; only then is the provider called (`ensure_instance`, from the
+  side-effect outbox `workspaces.create_instance` right after the route's commit, or from the next tick), under a
+  row lock (Postgres `FOR UPDATE`), and it first asks `provider.find_by_label(label)` and adopts a server it
+  already rented. A failed lookup never creates blind. The tick commits per workspace with a savepoint per
+  workspace (`jobs.each_item`), so a database error in one workspace cannot roll back another's `instance_id`.
+  `wipe` also finds an unrecorded server by its label. Because the server is rented after commit, the create route
+  answers `provisioning`; a provider refusal shows as `failed` on the next read.
 - provisioning: poll the provider; when running, go `active` and post the URL into the group chat (once).
 - active: 7 days before renewal with too little in the wallet, one `low_balance` reminder per period.
 - due date: charge the next period (idempotency key `workspace:<id>:period:<n>` plus a unique

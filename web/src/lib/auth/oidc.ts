@@ -5,6 +5,7 @@
 import { config } from "@/lib/config";
 import { codeChallenge, randomString } from "./pkce";
 import { setSession, type Session } from "./session";
+import { sessionFromTokens, tokenEndpoint } from "./tokens";
 
 const PENDING = "agora.oidc.pending";
 
@@ -51,7 +52,7 @@ export async function completeLogin(search: URLSearchParams, fetchImpl: typeof f
   if (search.get("state") !== pending.state) throw new Error("Sign-in state mismatch.");
   const code = search.get("code");
   if (!code) throw new Error("Missing authorization code.");
-  const res = await fetchImpl(`${config.oidcIssuer}/protocol/openid-connect/token`, {
+  const res = await fetchImpl(tokenEndpoint(), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -63,14 +64,11 @@ export async function completeLogin(search: URLSearchParams, fetchImpl: typeof f
     }).toString(),
   });
   if (!res.ok) throw new Error("Token exchange failed.");
-  const tok = (await res.json()) as { access_token: string; expires_in?: number; id_token?: string };
-  const session: Session = {
-    accessToken: tok.access_token,
-    kind: "oidc",
-    userId: decodeJwtSub(tok.access_token),
-    expiresAt: tok.expires_in ? Date.now() + tok.expires_in * 1000 : undefined,
-    idToken: tok.id_token,
+  const tok = (await res.json()) as {
+    access_token: string; expires_in?: number; id_token?: string; refresh_token?: string; refresh_expires_in?: number;
   };
+  // Keep the refresh token (audit H7): access tokens last 5 minutes and auth/tokens.ts renews them.
+  const session: Session = sessionFromTokens(tok, decodeJwtSub(tok.access_token));
   setSession(session);
   return session;
 }

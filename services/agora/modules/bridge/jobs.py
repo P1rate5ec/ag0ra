@@ -8,6 +8,8 @@ from agora.core.models import Group
 
 from .feed_poll import poll_feed_notifications
 from .inbound import poll_chat
+from .realm_policy import JOB_SECONDS
+from .realm_policy import job as chat_realm_policy
 
 
 def subscribe_webhook_bot(db: Session) -> int:
@@ -26,4 +28,5 @@ PERIODIC_JOBS = [
     ("bridge.poll_chat", poll_chat, 0),  # every worker pass (default 30 s)
     ("bridge.poll_feed_notifications", poll_feed_notifications, 60),
     ("bridge.subscribe_webhook_bot", subscribe_webhook_bot, 3600),
+    ("bridge.chat_realm_policy", chat_realm_policy, JOB_SECONDS),  # re-check, re-apply, alert staff (audit C3)
 ]

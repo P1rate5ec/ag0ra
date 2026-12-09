@@ -25,7 +25,7 @@ def start(client, user) -> dict[str, str]:
 
 
 def test_new_user_feed_is_not_linked(client, db, chat, social):
-    u = User(display_name="Ann", email="ann@x.org", status="active")
+    u = User(display_name="Ann", email="ann@x.org", status="active", age_checked=True)  # third-pass N5: provisioning follows the age check
     db.add(u)
     db.flush()
     events.publish(db, "user.created", {"user_id": u.id})

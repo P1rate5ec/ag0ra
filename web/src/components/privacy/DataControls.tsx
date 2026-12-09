@@ -9,6 +9,8 @@ import { Async } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
+import { isReauthRequired, startReauth } from "@/lib/vault/keyChange";
+import { forgetWrappedIdentity } from "@/lib/vault/crypto";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -26,12 +28,23 @@ export function DataControlsSection() {
 }
 
 function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle) => void }) {
-  const { signOut } = useAuth();
+  const { signOut, session } = useAuth();
   const [msg, setMsg] = useState<string | null>(null);
+  const [reauth, setReauth] = useState(false);
   const [typed, setTyped] = useState("");
   const t = useT();
   const word = t("settings.data.confirmWord");
-  const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  const fail = (e: unknown) => {
+    // Export and instant delete need a sign-in from the last few minutes (audit N16). Ask before leaving the page
+    // (review R4): the member may want to finish something here first; sign-in brings them back to this page.
+    setReauth(false);
+    if (isReauthRequired(e)) {
+      setMsg("For your safety, please sign in again, then repeat this.");
+      setReauth(true);
+      return;
+    }
+    setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  };
 
   async function download() {
     setMsg("Preparing your data…");
@@ -110,7 +123,12 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
       <form className="stack" onSubmit={async (e) => {
         e.preventDefault();
         if (typed !== word) return;
-        try { await privacy.deleteNow(); signOut(); } catch (err) { fail(err); }
+        try {
+          await privacy.deleteNow();
+          // The account is gone: its vault key copy in this browser goes too (review R2).
+          if (session?.userId) await forgetWrappedIdentity(session.userId).catch(() => undefined);
+          signOut();
+        } catch (err) { fail(err); }
       }}>
         <div className="field">
           <label htmlFor="del-now-confirm">{t("settings.data.deleteLabel", { word })}</label>
@@ -120,6 +138,12 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
         <div className="row"><button className="btn btn-danger btn-sm" type="submit" disabled={typed !== word}>{t("settings.data.delete")}</button></div>
       </form>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
+      {reauth && (
+        <div className="row">
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => void startReauth()}>Sign in again</button>
+          <button type="button" className="btn btn-sm" onClick={() => { setReauth(false); setMsg(null); }}>Not now</button>
+        </div>
+      )}
     </>
   );
 }

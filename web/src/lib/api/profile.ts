@@ -27,11 +27,35 @@ export interface Profile {
   mastodon_acct?: string | null;
 }
 
+export const CHAPTERS = ["you", "intent", "connect"] as const;
+export type Chapter = (typeof CHAPTERS)[number];
+
+export interface ChapterState {
+  chapter: Chapter;
+  fields: string[];
+  saved: boolean;
+  skipped: boolean;
+  saved_at: string | null;
+}
+
 export interface OnboardingState {
   steps: { step: string; complete: boolean; skipped: boolean; optional: boolean }[];
   next_step: string | null;
   completed: boolean;
   completeness: number;
+  // Chapter flow (services/agora/modules/profile/onboarding.py). Optional: older servers do not send them.
+  chapters?: ChapterState[];
+  resume_chapter?: Chapter | null;
+  current_chapter?: Chapter | null;
+  finished?: boolean;
+  deferred?: boolean;
+  minimum_met?: boolean;
+  needs_onboarding?: boolean;
+}
+
+export type Audience = "signed_out" | "member" | "group_member" | "follower" | "connection";
+export interface ProfilePreview {
+  audiences: { audience: Audience; profile: (Partial<Profile> & { user_id: string }) | null }[];
 }
 
 export type ProfileIn = Partial<Omit<Profile, "user_id" | "mastodon_acct">>;
@@ -84,6 +108,15 @@ export const profile = {
     }
     return state;
   },
+  /** Save one chapter (only its fields); the server records it, so a reload or a new sign-in resumes after it. */
+  saveChapter: (chapter: Chapter, data: ProfileIn, skip = false) =>
+    http.put<OnboardingState>(`/profile/onboarding/chapter/${chapter}`, { data: skip ? {} : data, skip }),
+  finish: () => http.post<OnboardingState>("/profile/onboarding/finish", {}),
+  /** "I'll finish this later": keeps what is saved and stops the redirect to /onboarding. */
+  later: () => http.post<OnboardingState>("/profile/onboarding/later", {}),
+  /** What each kind of viewer sees, with unsaved visibility choices applied (nothing is saved). */
+  preview: (visibility?: ProfileIn["visibility"]) =>
+    http.post<ProfilePreview>("/profile/onboarding/preview", visibility ? { visibility } : {}),
   taxonomy: (kind: "fields" | "methods" | "topics", q = "") =>
     http.get<{ kind: string; items: string[] }>("/profile/taxonomy", { kind, q }),
 };

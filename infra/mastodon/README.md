@@ -35,8 +35,26 @@ Client `mastodon` (confidential) is in `infra/keycloak/agora-realm.json`; redire
 `https://social.<DOMAIN>/auth/auth/openid_connect/callback` (verified on 4.7.3 in the live-local harness, together
 with the account creation at first sign-in and the OAuth consent; `services/tests/live/test_feed_sso_live.py`).
 
-## AGPL
-Mastodon is AGPL-3.0. We run it unmodified. If we ever patch it, the patch must be published to users.
+## AGPL (third-pass N20)
+Mastodon is AGPL-3.0. The images are upstream and unpatched, but Agora mounts four files over the release (the
+English locale override and three mailer views, `infra/engine-brand/mastodon/`). That counts as a modified version
+for section 13, so Agora offers the source to every user:
+- the engine's own "View source code" footer link points at `https://app.<DOMAIN>/licences/feed` (`SOURCE_BASE_URL`
+  in `infra/docker-compose.yml`) and is no longer hidden by `infra/engine-brand/static/feed.css`;
+- the web app's footer has a "Source code" link to `/licences`, which names the exact release (upstream source link)
+  and links the offer at `https://social.<DOMAIN>/agora-engine/source/` (`SOURCE-NOTICE.txt` plus the mounted files,
+  served by the engine edge);
+- after an engine upgrade, update the version in `web/src/content/legal/licences.ts` and
+  `infra/engine-brand/SOURCE-NOTICE.txt` (tests compare them with the compose file).
+The /licences page is the only member-visible place that names the engine (licence notice). Lawyer review is in
+`docs/NEEDS_HUMAN.md`.
+
+## Members-only edge (third-pass N1)
+Caddy answers 404 to `/.well-known/webfinger`, host-meta and nodeinfo, and to `/api/v1|v2/instance` without a bearer
+token or session cookie (no outside membership probing, no engine/version fingerprint). Sign-in itself is gated in
+Keycloak (role `agora-member`, `infra/keycloak/README.md` "Engine gate"). For younger members (13-17) Agora sets the
+feed account to locked and not discoverable and removes followers that fail the teen rule (daily job
+`account.reconcile_feed_privacy`).
 
 ## Not covered
 Search (Elasticsearch/OpenSearch) is not deployed: Mastodon runs without it, full-text search is off.

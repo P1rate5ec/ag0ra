@@ -18,8 +18,17 @@ group's BTCPay store, not by Agora."
 - Integer minor units only (`amount_minor`), never floats; non-positive / non-integer / bool amounts -> HTTP 400.
 - Double-entry: every posting (`payments_transactions`) has entries (`payments_ledger_entries`) summing to 0.
   Accounts: `wallet:<id>`, `external:<provider>`, `spend:<what>`. Append-only; balances = sum of entries.
-- Every write needs an idempotency key (unique). Replay -> no second posting. Same key with another
-  operation or amount -> `IdempotencyConflict` (a `ValueError`).
+- Every write needs an idempotency key, unique per operation kind and wallet (`scope` = `<kind>:<wallet id>`, the
+  paying wallet for a transfer): the same key on two wallets is two independent operations. Kimi audit C1: within
+  its scope a key is replayed only for the IDENTICAL request.
+  Each transaction stores a sha256 fingerprint of the whole request (kind, currency, amount, memo, every posted
+  line: source and destination accounts, optional `operation`). A replay recomputes it from the stored entries
+  (proof money moved for that request) and compares; any difference (other wallet, deal memo, amount, currency,
+  spend account, direction, operation) -> `IdempotencyConflict` (HTTP 409 `Conflict`, also a `ValueError`),
+  never a silent "already done". Concurrent inserts of one key are resolved the same way (replay or 409).
+- `operation="<type>:<id>"` (optional on every write) names the owning operation: at most one transaction per
+  (kind, operation), whatever key a retry uses. Checkouts use `checkout:<id>`, pool covers `contribution:<id>`.
+  Callers should also namespace keys with their own ids (escrow: deal id).
 - Concurrency: a write first `UPDATE`s the wallet's `version` (row lock on Postgres, write lock on SQLite),
   so two concurrent charges cannot both pass the balance check.
 
@@ -27,9 +36,10 @@ group's BTCPay store, not by Agora."
 ```python
 get_or_create_wallet(db, owner_kind, owner_id, currency="USD") -> dict  # {"wallet_id","balance_minor","currency"}; owner_kind group|user|pool
 wallet_balance(db, wallet_id) -> int
-charge_wallet(db, wallet_id, amount_minor, memo, idempotency_key) -> bool   # False if insufficient (nothing recorded)
-credit_wallet(db, wallet_id, amount_minor, memo, idempotency_key, source="manual") -> None
-transfer_between_wallets(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key) -> bool
+charge_wallet(db, wallet_id, amount_minor, memo, idempotency_key, operation=None) -> bool   # False if insufficient (nothing recorded)
+charge_wallet_result(db, wallet_id, amount_minor, memo, idempotency_key, operation=None) -> dict  # {ok, replayed, transaction_id, entry_ids}: the actual (original, on replay) ledger rows
+credit_wallet(db, wallet_id, amount_minor, memo, idempotency_key, source="manual", operation=None) -> None
+transfer_between_wallets(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation=None) -> bool
 create_checkout(db, wallet_id, payer_user_id, amount_minor, method="card"|"crypto") -> dict  # {"checkout_id","url","status",...}
 set_low_balance(db, wallet_id, threshold_minor, grace_days=7) -> None
 export_user_data(db, user_id) -> dict
@@ -53,6 +63,23 @@ The pay-it-forward pool is `get_or_create_wallet(db, "pool", "pay_it_forward")`.
 | POST | `/contributions/{id}/checkout` `{method}` | humans; the member or any group member as sponsor |
 | POST | `/contributions/{id}/cover-from-pool` | group admin, humans only |
 | POST | `/webhooks/{fake|stripe|btcpay}` | provider (signature verified over raw body) |
+| GET | `/admin/webhooks?status=dead|held|pending|processed|ignored` | admins: the webhook inbox (dead letters by default) |
+| POST | `/admin/webhooks/{id}/retry` | admins: retry a dead-lettered or held webhook after fixing its cause |
+
+### Webhook inbox (Kimi audit C5, `inbox.py`)
+A verified webhook is written to `payments_webhook_inbox` (unique per provider + event id) and COMMITTED before it
+is processed. Answers: 200 once applied / ignored / held / dead-lettered; **503** while it cannot be applied yet (checkout
+not committed yet, refund before payment, processing error), so the provider retries too. Pending rows are
+retried by the checkout's own commit (side effect `payments.reconcile_checkout`), by redeliveries and by the
+worker job `payments.process_webhook_inbox` (every minute); after 3 days (Stripe's retry window) they become
+`dead`, listed for staff. Underpayment/overpayment, wrong currency and refunds larger than the top-up are `held`
+at once for staff review (nothing posted, answered 200 `held_for_review`). Duplicate, late and out-of-order
+events apply once: a late "paid" after a refund does nothing; "paid" after "expired" still credits.
+Refund events carry the CUMULATIVE refunded amount (Stripe `amount_refunded`): `payments_checkouts.refunded_minor`
+keeps what was debited so far, each event debits only the increase (key/operation `refund:{checkout}:{cumulative}`),
+duplicates and late smaller totals debit nothing, the checkout stays `paid` until fully refunded, and a total above
+the top-up is held for staff. Card top-ups (`POST /wallets/{id}/checkout`) go to the caller's own/group wallets or the
+pay-it-forward pool only, never into deal escrow wallets or `escrow_fees`.
 
 Checkout/pay routes use `require_human`. Plan changes go to a governance vote when the group's charter
 money rule (`governance.api.charter_rules(db, group_id)["money"]`) mentions a vote/agreement/consent: the route

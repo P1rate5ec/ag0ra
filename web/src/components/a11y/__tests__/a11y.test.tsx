@@ -8,6 +8,7 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import SettingsPage from "@/app/(app)/settings/page";
 import { AppShell } from "@/components/AppShell";
+import { setMockFeatures } from "@/lib/api/mock/features";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { devSession, setSession } from "@/lib/auth/session";
 import { LANG_KEY } from "@/lib/i18n";
@@ -144,6 +145,7 @@ describe("keyboard shortcuts", () => {
 describe("settings and shell", () => {
   it("settings still renders every section, with language and accessibility cards", async () => {
     setSession(devSession("u_ada"));
+    setMockFeatures({ agents: "labs", vault: "labs", seal: "labs", reputation: "beta" }); // the AI card needs agents
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Privacy and visibility" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "AI" })).toBeInTheDocument();
@@ -178,7 +180,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><AppShell><p>contenu</p></AppShell></AuthProvider>);
     await screen.findByText("contenu");
     expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
-    expect(screen.getByRole("link", { name: "Clavardage et groupes" })).toBeInTheDocument();
+    // The Chats item may carry its unread badge ("… 3 non lues"), part of its accessible name.
+    expect(screen.getByRole("link", { name: /^Clavardage et groupes/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
   });
 });

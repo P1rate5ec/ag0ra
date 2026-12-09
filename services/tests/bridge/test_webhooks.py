@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime
 
 from agora.core.config import get_settings
 from agora.core.events import subscribe
@@ -54,8 +55,9 @@ def test_mastodon_webhook_dedicated_secret(client, monkeypatch):
 def test_mastodon_webhook(client, make_user):
     GOT.clear()
     u = make_user(mastodon_account_id="3")
-    body = json.dumps({"event": "status.created", "object": {"id": "10", "content": "<p>yo</p>", "account": {"id": "3"},
-                                                              "visibility": "public", "url": "u"}}).encode()
+    body = json.dumps({"event": "status.created", "created_at": datetime.now(UTC).isoformat(),
+                       "object": {"id": "10", "content": "<p>yo</p>", "account": {"id": "3"},
+                                  "visibility": "public", "url": "u"}}).encode()
     sig = "sha256=" + hmac.new(get_settings().internal_webhook_secret.encode(), body, hashlib.sha256).hexdigest()
     assert client.post("/v1/bridge/mastodon/events", content=body, headers={"X-Hub-Signature": "sha256=bad"}).status_code == 401
     r = client.post("/v1/bridge/mastodon/events", content=body, headers={"X-Hub-Signature": sig})

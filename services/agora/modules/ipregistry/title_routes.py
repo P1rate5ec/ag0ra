@@ -12,6 +12,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.groups import is_member
+from agora.modules.tripwire.api import exports_open
 
 from . import terms as T
 from . import titles as TT
@@ -166,7 +167,7 @@ def trail(item_id: str, p: Me, db: DB) -> dict:
     return {"trail": TR.trail_for(db, item_id), "statement": TR.TRAIL_STATEMENT}
 
 
-@router.get("/items/{item_id}/trail/export")
+@router.get("/items/{item_id}/trail/export", dependencies=[Depends(exports_open)])
 def trail_export(item_id: str, p: Me, db: DB) -> dict:
     _viewable_any(db, item_id, p)
     return TR.export_trail(db, item_id)

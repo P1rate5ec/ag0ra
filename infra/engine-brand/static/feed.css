@@ -10,7 +10,12 @@ a[href^="https://joinmastodon.org"],
 a[href^="https://github.com/mastodon"],
 a[href^="https://docs.joinmastodon.org"],
 a[href*="apps.apple.com/app/mastodon"],
-a[href*="play.google.com/store/apps/details?id=org.joinmastodon"],
-.link-footer p:has(a[href^="https://joinmastodon.org"]) {
+a[href*="play.google.com/store/apps/details?id=org.joinmastodon"] {
   display: none !important;
+}
+/* AGPL source link (third-pass N20): the footer paragraph that holds the engine's "View source code" link stays
+ * visible (its engine-site links are hidden one by one above, and rewrite.js renames the product word). The link
+ * itself points at Agora's source page (SOURCE_BASE_URL in infra/docker-compose.yml), never hidden. */
+.link-footer a[href*="/licences"] {
+  display: inline !important;
 }

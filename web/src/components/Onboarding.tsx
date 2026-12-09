@@ -1,168 +1,216 @@
 "use client";
+/** Short onboarding (Kimi V1 plan phase 2 item 9; ui-redesign §8): three parts instead of ten steps. Each part is
+ * saved on the server when the member moves on, so a reload, closing the tab or signing out and back in resumes at
+ * the first part not saved yet. "I'll finish this later" keeps what is saved and lets the member into the app. The
+ * last part previews what other people see and offers an optional, verified-only works import. */
 import { useEffect, useState } from "react";
 import { FeedLinkCard } from "./FeedLink";
-import { profile, ONBOARDING_STEPS, type OnboardingStep, type ProfileField, type ProfileIn } from "@/lib/api/profile";
-import { integrations, type ImportConsent } from "@/lib/api/integrations";
-import { account } from "@/lib/api/account";
-
-const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
+import { CHAPTERS, profile, type Chapter, type Profile, type ProfileField, type ProfileIn } from "@/lib/api/profile";
 import type { Visibility } from "@/lib/api/types";
 import { ListInput } from "./ListInput";
 import { VisibilitySelect } from "./VisibilitySelect";
-import { BlindSpotCard } from "./Wave2Cards";
+import { VerifiedImportCard, VisibilityPreview } from "./OnboardingParts";
+import { UnverifiedImportCard } from "./UnverifiedImport";
+import { invalidate } from "@/lib/queryCache";
 import { useT, type MessageKey } from "@/lib/i18n";
 
-const title = (step: OnboardingStep) => `ob.title.${step}` as MessageKey;
 const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
 const VIS_FIELDS: ProfileField[] = ["bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "availability"];
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+interface Draft {
+  display_name: string; bio: string; fields: string[]; methods: string[]; topics: string[]; career_stage: string;
+  goals: string[]; open_questions: string[]; availability: string; visibility: Partial<Record<ProfileField, Visibility>>;
+}
+
+function draftFrom(p: Profile): Draft {
+  return {
+    display_name: p.display_name ?? "", bio: p.bio ?? "", fields: p.fields, methods: p.methods, topics: p.topics,
+    career_stage: p.career_stage ?? "", goals: p.goals, open_questions: p.open_questions, availability: p.availability ?? "",
+    visibility: Object.fromEntries(VIS_FIELDS.map((f) => [f, p.visibility?.[f] ?? (f === "open_questions" || f === "availability" ? "matches" : "public")])),
+  };
+}
+
+function payload(chapter: Chapter, d: Draft): ProfileIn {
+  if (chapter === "you") {
+    return { ...(d.display_name.trim() ? { display_name: d.display_name.trim() } : {}), bio: d.bio, fields: d.fields,
+      methods: d.methods, topics: d.topics, ...(d.career_stage ? { career_stage: d.career_stage } : {}) };
+  }
+  if (chapter === "intent") return { goals: d.goals, open_questions: d.open_questions, availability: d.availability };
+  return { visibility: d.visibility };
+}
+
+export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: () => void }) {
   const t = useT();
-  const [i, setI] = useState(0);
-  const step = ONBOARDING_STEPS[i]!;
-  const [data, setData] = useState<Required<Pick<ProfileIn, "fields" | "methods" | "topics" | "goals" | "open_questions">> & ProfileIn>({
-    display_name: "", bio: "",
-    fields: [], methods: [], topics: [], goals: [], open_questions: [], career_stage: null, availability: "",
-    visibility: Object.fromEntries(VIS_FIELDS.map((f) => [f, f === "open_questions" || f === "availability" ? "matches" : "public"])),
-  });
-  const [consent, setConsent] = useState<ImportConsent>({ orcid: false, openalex: false, orcid_id: "" });
-  const [hasOrcid, setHasOrcid] = useState(false);  // signed in with ORCID: the iD is already on the account
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [chapter, setChapter] = useState<Chapter>("you");
+  const [saved, setSaved] = useState<Set<Chapter>>(new Set());
+  const [resumed, setResumed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (patch: ProfileIn) => setData((d) => ({ ...d, ...patch }));
-  useEffect(() => {  // start from the name the member already has (sign-in name or an earlier attempt)
-    let live = true;
+  const i = CHAPTERS.indexOf(chapter);
+  const last = i === CHAPTERS.length - 1;
+  const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+
+  useEffect(() => {  // start from what the server has: the sign-in name, and any part saved before a reload
+    const ctrl = new AbortController();
     profile.me().then((p) => {
-      if (live && p.display_name) setData((d) => (d.display_name ? d : { ...d, display_name: p.display_name, bio: d.bio || p.bio || "" }));
-    }).catch(() => undefined);
-    account.me().then((a) => { if (live) setHasOrcid(Boolean(a.orcid)); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
+      if (ctrl.signal.aborted) return;
+      setDraft(draftFrom(p));
+      const ob = (p as Profile & { onboarding?: { chapters?: { chapter: Chapter; saved: boolean }[]; resume_chapter?: Chapter | null } }).onboarding;
+      const done = new Set((ob?.chapters ?? []).filter((c) => c.saved).map((c) => c.chapter));
+      setSaved(done);
+      if (done.size > 0) {
+        setResumed(true);
+        setChapter(ob?.resume_chapter ?? "connect");
+      }
+    }).catch((e: unknown) => {
+      if (!ctrl.signal.aborted) {
+        setError(e instanceof Error ? e.message : t("ob.saveFailed"));
+        setDraft(draftFrom({ visibility: {}, fields: [], methods: [], topics: [], goals: [], open_questions: [] } as unknown as Profile));
+      }
+    });
+    return () => ctrl.abort();
+  }, [t]);
 
-  function payload(): ProfileIn {
-    if (step === "visibility") return { visibility: data.visibility };
-    if (step === "basics") return { ...(data.display_name?.trim() ? { display_name: data.display_name.trim() } : {}), bio: data.bio };
-    if (step === "import") return {};
-    return { [step]: data[step as keyof ProfileIn] } as ProfileIn;
-  }
-
-  async function next(skip = false) {
+  async function save(): Promise<boolean> {
+    if (!draft) return false;
     setBusy(true);
     setError(null);
     try {
-      if (step === "import" && !skip) {
-        const id = consent.orcid_id?.trim() ?? "";
-        if ((consent.orcid || consent.openalex) && !hasOrcid && !ORCID_RE.test(id)) {
-          setError(t("ob.orcidError"));
-          return;
-        }
-        await integrations.setConsent({ ...consent, orcid_id: id || undefined });
-        if (consent.orcid || consent.openalex) await integrations.runImport(consent);
-      }
-      await profile.onboardingStep(step, skip ? {} : payload(), skip);
-      if (i === ONBOARDING_STEPS.length - 1) {
-        await profile.finishOnboarding();
-        onDone();
-      }
-      else setI(i + 1);
+      await profile.saveChapter(chapter, payload(chapter, draft));
+      setSaved((s) => new Set([...s, chapter]));
+      invalidate(["profile"], ["account"]);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("ob.saveFailed"));
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
+  /** Moving to another part saves this one first, so the preview and a resume never miss what was typed. */
+  async function go(to: Chapter) {
+    if (to !== chapter && (await save())) setChapter(to);
+  }
+
+  async function next() {
+    if (!(await save())) return;
+    if (!last) {
+      setChapter(CHAPTERS[i + 1]!);
+      return;
+    }
+    try {
+      await profile.finish();
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("ob.saveFailed"));
+    }
+  }
+
+  async function later() {
+    if (!(await save())) return;
+    try {
+      await profile.later();
+      (onLater ?? onDone)();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("ob.saveFailed"));
+    }
+  }
+
+  const progress = Math.round(((i + 1) / CHAPTERS.length) * 100);
   return (
     <form className="card narrow stack" onSubmit={(e) => { e.preventDefault(); void next(); }} aria-labelledby="ob-title">
-      <div className="progress" role="progressbar" aria-valuemin={1} aria-valuemax={ONBOARDING_STEPS.length} aria-valuenow={i + 1}
-        aria-label={t("ob.step", { i: i + 1, n: ONBOARDING_STEPS.length })}>
-        <div style={{ width: `${((i + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
+      {resumed && <p role="status" className="alert">{t("ob.resumed")}</p>}
+      <nav aria-label={t("ob.chapters")}>
+        <ol className="ob-chapters row" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {CHAPTERS.map((c, k) => (
+            <li key={c}>
+              <button type="button" className={c === chapter ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost"}
+                aria-current={c === chapter ? "step" : undefined} disabled={busy || !draft} onClick={() => void go(c)}>
+                {k + 1}. {t(`ob.ch.${c}` as MessageKey)}{saved.has(c) ? <span className="small"> ✓<span className="sr-only"> {t("ob.savedMark")}</span></span> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
+        aria-label={t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}>
+        <div style={{ width: `${progress}%` }} />
       </div>
-      <p className="small muted">{t("ob.step", { i: i + 1, n: ONBOARDING_STEPS.length })}</p>
-      <h1 id="ob-title">{t(title(step))}</h1>
-      {i === ONBOARDING_STEPS.length - 1 && <BlindSpotCard />}
-
-      {step === "basics" && (
+      <p className="small muted">{t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}</p>
+      <h1 id="ob-title">{t(`ob.ch.${chapter}` as MessageKey)}</h1>
+      {!draft ? <p className="muted" aria-live="polite">…</p> : (
         <>
-          <div className="field">
-            <label htmlFor="ob-name">{t("ob.displayName")}</label>
-            <input id="ob-name" type="text" maxLength={200} value={data.display_name ?? ""} onChange={(e) => set({ display_name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="ob-bio">{t("ob.bio")}</label>
-            <textarea id="ob-bio" maxLength={3000} value={data.bio ?? ""} onChange={(e) => set({ bio: e.target.value })} />
-          </div>
+          {chapter === "you" && (
+            <>
+              <p className="small muted">{t("ob.minHint")}</p>
+              <div className="field">
+                <label htmlFor="ob-name">{t("ob.displayName")}</label>
+                <input id="ob-name" type="text" maxLength={200} value={draft.display_name} onChange={(e) => set({ display_name: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="ob-bio">{t("ob.bio")}</label>
+                <textarea id="ob-bio" maxLength={3000} value={draft.bio} onChange={(e) => set({ bio: e.target.value })} />
+              </div>
+              <ListInput id="fields" label={t("field.fields")} hint={t("ob.fieldsHint")} value={draft.fields} onChange={(v) => set({ fields: v })} />
+              <ListInput id="methods" label={t("field.methods")} hint={t("ob.methodsHint")} value={draft.methods} onChange={(v) => set({ methods: v })} />
+              <ListInput id="topics" label={t("field.topics")} value={draft.topics} onChange={(v) => set({ topics: v })} />
+              <div className="field">
+                <label htmlFor="career">{t("field.career_stage")}</label>
+                <select id="career" value={draft.career_stage} onChange={(e) => set({ career_stage: e.target.value })}>
+                  <option value="">{t("ob.choose")}</option>
+                  {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as MessageKey)}</option>)}
+                </select>
+              </div>
+            </>
+          )}
+          {chapter === "intent" && (
+            <>
+              <fieldset className="stack">
+                <legend>{t("ob.lookingFor")}</legend>
+                {GOALS.map((g) => (
+                  <label key={g} className="check">
+                    <input type="checkbox" checked={draft.goals.includes(g)}
+                      onChange={(e) => set({ goals: e.target.checked ? [...draft.goals, g] : draft.goals.filter((x) => x !== g) })} />
+                    <span>{t(`ob.goal.${g}` as MessageKey)}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <ListInput id="questions" label={t("ob.questions")} max={10} hint={t("ob.questionsHint")} value={draft.open_questions} onChange={(v) => set({ open_questions: v })} />
+              <div className="field">
+                <label htmlFor="availability">{t("ob.availability")}</label>
+                <textarea id="availability" maxLength={500} value={draft.availability} onChange={(e) => set({ availability: e.target.value })} />
+              </div>
+            </>
+          )}
+          {chapter === "connect" && (
+            <>
+              <fieldset className="stack">
+                <legend>{t("ob.title.visibility")}</legend>
+                <p className="small muted">{t("ob.visIntro")}</p>
+                {VIS_FIELDS.map((f) => (
+                  <VisibilitySelect key={f} id={`vis-${f}`} label={t(`field.${f}` as MessageKey)}
+                    value={(draft.visibility[f] ?? "public") as Visibility}
+                    onChange={(v) => set({ visibility: { ...draft.visibility, [f]: v } })} />
+                ))}
+              </fieldset>
+              <VisibilityPreview visibility={draft.visibility} />
+              <VerifiedImportCard />
+              <UnverifiedImportCard />
+              <FeedLinkCard />
+            </>
+          )}
         </>
       )}
-      {step === "fields" && <ListInput id="fields" label={t("field.fields")} hint={t("ob.fieldsHint")} value={data.fields} onChange={(v) => set({ fields: v })} />}
-      {step === "methods" && <ListInput id="methods" label={t("field.methods")} hint={t("ob.methodsHint")} value={data.methods} onChange={(v) => set({ methods: v })} />}
-      {step === "topics" && <ListInput id="topics" label={t("field.topics")} value={data.topics} onChange={(v) => set({ topics: v })} />}
-      {step === "career_stage" && (
-        <div className="field">
-          <label htmlFor="career">{t("field.career_stage")}</label>
-          <select id="career" value={data.career_stage ?? ""} onChange={(e) => set({ career_stage: e.target.value || null })}>
-            <option value="">{t("ob.choose")}</option>
-            {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as MessageKey)}</option>)}
-          </select>
-        </div>
-      )}
-      {step === "goals" && (
-        <fieldset className="stack">
-          <legend>{t("ob.lookingFor")}</legend>
-          {GOALS.map((g) => (
-            <label key={g} className="check">
-              <input type="checkbox" checked={data.goals.includes(g)}
-                onChange={(e) => set({ goals: e.target.checked ? [...data.goals, g] : data.goals.filter((x) => x !== g) })} />
-              <span>{t(`ob.goal.${g}` as MessageKey)}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {step === "open_questions" && <ListInput id="questions" label={t("ob.questions")} max={10} hint={t("ob.questionsHint")} value={data.open_questions} onChange={(v) => set({ open_questions: v })} />}
-      {step === "availability" && (
-        <div className="field">
-          <label htmlFor="availability">{t("ob.availability")}</label>
-          <textarea id="availability" maxLength={500} value={data.availability ?? ""} onChange={(e) => set({ availability: e.target.value })} />
-        </div>
-      )}
-      {step === "visibility" && (
-        <div className="stack">
-          <p className="muted">{t("ob.visIntro")}</p>
-          {VIS_FIELDS.map((f) => (
-            <VisibilitySelect key={f} id={`vis-${f}`} label={t(`field.${f}` as MessageKey)}
-              value={(data.visibility?.[f] ?? "public") as Visibility}
-              onChange={(v) => set({ visibility: { ...data.visibility, [f]: v } })} />
-          ))}
-        </div>
-      )}
-      {step === "import" && (
-        <fieldset className="stack">
-          <legend>{t("ob.importLegend")}</legend>
-          <p className="small muted">{t("ob.importNote")}</p>
-          <label className="check"><input type="checkbox" checked={consent.orcid} onChange={(e) => setConsent({ ...consent, orcid: e.target.checked })} />
-            <span>{t("ob.importOrcid")}</span></label>
-          <label className="check"><input type="checkbox" checked={consent.openalex} onChange={(e) => setConsent({ ...consent, openalex: e.target.checked })} />
-            <span>{t("ob.importOpenalex")}</span></label>
-          {(consent.orcid || consent.openalex) && (
-            <div className="field">
-              <label htmlFor="ob-orcid">{t("ob.orcidLabel")}{hasOrcid ? t("ob.orcidOptional") : ""}</label>
-              <input id="ob-orcid" inputMode="text" autoComplete="off" placeholder="0000-0000-0000-0000"
-                value={consent.orcid_id ?? ""} onChange={(e) => setConsent({ ...consent, orcid_id: e.target.value })} />
-              <p className="small muted">{t("ob.orcidNote")}</p>
-            </div>
-          )}
-        </fieldset>
-      )}
-
-      {step === "import" && <FeedLinkCard />}
 
       {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <div className="spread">
-        <button type="button" className="btn btn-ghost" disabled={i === 0 || busy} onClick={() => setI(i - 1)}>{t("ob.back")}</button>
+      <div className="spread ob-actions">
+        <button type="button" className="btn btn-ghost" disabled={i === 0 || busy} onClick={() => void go(CHAPTERS[i - 1]!)}>{t("ob.back")}</button>
         <div className="row">
-          <button type="button" className="btn" disabled={busy} onClick={() => void next(true)}>{t("ob.skip")}</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{i === ONBOARDING_STEPS.length - 1 ? t("ob.finish") : t("ob.next")}</button>
+          <button type="button" className="btn" disabled={busy || !draft} onClick={() => void later()}>{t("ob.later")}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !draft}>{last ? t("ob.finish") : t("ob.saveContinue")}</button>
         </div>
       </div>
     </form>

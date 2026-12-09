@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 
+from agora.core import sideeffects
 from agora.core.errors import Conflict
 from agora.core.ids import utcnow
 from agora.modules.escrow import api, providers, service
@@ -33,7 +34,9 @@ def test_hash_check_releases_without_buyer(db, make_user):
     did2 = _funded(db, buyer, seller, [{"amount_minor": 1000, "condition": "hash_match", "params": {"sha256": H}}])
     mid2 = service.milestones(db, did2)[0].id
     api.deliver(db, did2, mid2, seller.id, [H])
-    out = api.release_on_check(db, did2, mid2)
+    api.release_on_check(db, did2, mid2)
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
+    out = api.deal_status(db, did2)
     assert out["state"] == "closed" and out["milestones"][0]["payout"]["outcome"] == "check_release"
 
 
@@ -57,7 +60,9 @@ def test_score_threshold_and_referee(db, make_user):
     with pytest.raises(Conflict):
         api.release_on_check(db, did, m2)
     api.record_referee_result(db, did, m2, {"answers": {"q1": "yes", "q2": "yes"}, "output_valid": True})
-    assert api.release_on_check(db, did, m2)["state"] == "closed"
+    api.release_on_check(db, did, m2)
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
+    assert api.deal_status(db, did)["state"] == "closed"
 
 
 def test_silent_buyer_auto_release_is_idempotent(db, make_user):
@@ -68,6 +73,7 @@ def test_silent_buyer_auto_release_is_idempotent(db, make_user):
     assert api.tick(db, utcnow() + timedelta(hours=23)) == []
     acts = api.tick(db, utcnow() + timedelta(hours=25))
     assert acts == [{"deal_id": did, "milestone_id": mid, "action": "timeout_release"}]
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     assert api.tick(db, utcnow() + timedelta(hours=50)) == []
     assert api.deal_status(db, did)["state"] == "closed"
     releases = [c for c in providers.get_card_provider().calls if c[0] == "release"]
@@ -90,9 +96,11 @@ def test_seller_misses_deadline_refund(db, make_user):
     m1, _m2 = [m.id for m in service.milestones(db, did)]
     api.deliver(db, did, m1, seller.id)
     api.approve_release(db, did, m1, buyer.id)
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     assert api.tick(db, utcnow() + timedelta(hours=21)) == []  # within grace
     acts = api.tick(db, utcnow() + timedelta(hours=23))
     assert [a["action"] for a in acts] == ["timeout_refund"]
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     st = api.deal_status(db, did)
     assert st["state"] == "closed" and st["outcome"] == "mixed"
     assert api.tick(db, utcnow() + timedelta(days=9)) == []

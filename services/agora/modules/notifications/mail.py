@@ -18,7 +18,7 @@ from agora.core.config import get_settings
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import emailer
+from . import claim, emailer
 from .models import EmailOutbox, NotificationItem, NotificationPreference
 
 log = logging.getLogger("agora.notifications.mail")
@@ -102,35 +102,53 @@ def _headers(user_id: str) -> dict[str, str]:
     return {"List-Unsubscribe": f"<{unsubscribe_url(user_id)}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
 
 
-def send_row(db: Session, row: EmailOutbox, now: datetime | None = None) -> str:
+def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable: bool = False) -> str:
+    """Claim the row (claim.py: one sender per row), send it, record the outcome. Returns the row's status, or
+    "claimed" when another sender holds it (or it is not due)."""
     now = now or utcnow()
+    got = claim.claim(db, EmailOutbox, row.id, now)
+    if got is None:
+        db.refresh(row)
+        return "claimed"
+    token = got.claimed_by
     user = db.get(User, row.user_id)
     if user is None or not user.email or user.status == "deleted":
-        row.status = "skipped"
-        db.flush()
+        claim.finish(db, EmailOutbox, row, token, status="skipped")
         return row.status
+    if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
+        claim.finish(db, EmailOutbox, row, token, status="failed", last_error="sender lease expired")
+        return row.status
+    claim.commit_point(db, durable)  # the claim is durable before the provider call (inside the worker)
     try:
-        emailer.get_email_sender().send(emailer.Email(user.email, row.subject, row.text, _headers(row.user_id)))
-        row.status = "sent"
+        emailer.get_email_sender().send(emailer.Email(user.email, row.subject, row.text, _headers(row.user_id),
+                                                      idempotency_key=row.id))
+        values: dict = {"status": "sent"}
     except Exception as exc:  # noqa: BLE001 - recorded and retried
-        row.attempts += 1
-        row.last_error = type(exc).__name__[:300]
+        err = type(exc).__name__[:300]
+        values = {"last_error": err}
         if row.attempts >= MAX_ATTEMPTS:
-            row.status = "failed"
+            values["status"] = "failed"
         else:
-            row.next_attempt_at = now + timedelta(seconds=60 * 2 ** (row.attempts - 1))
-        log.warning("e-mail send failed (%s)", row.last_error)
-    db.flush()
+            values.update(status="pending", next_attempt_at=now + timedelta(seconds=60 * 2 ** (row.attempts - 1)))
+        log.warning("e-mail send failed (%s)", err)
+    if not claim.finish(db, EmailOutbox, row, token, **values):
+        log.warning("e-mail outbox row lost its claim before finishing; the new owner decides")
+    claim.commit_point(db, durable)
     return row.status
 
 
-def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100) -> dict[str, int]:
+def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100,
+                         durable: bool = False) -> dict[str, int]:
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
-    due = db.execute(select(EmailOutbox).where(EmailOutbox.status == "pending", EmailOutbox.next_attempt_at <= now)
-                     .order_by(EmailOutbox.next_attempt_at).limit(limit)).scalars().all()
-    for row in due:
-        status = send_row(db, row, now)
+    clock = claim.pass_clock(now)
+    for row_id in claim.due_ids(db, EmailOutbox, now, limit):
+        row = db.get(EmailOutbox, row_id)
+        if row is None:
+            continue
+        status = send_row(db, row, clock(), durable)  # each row's lease runs from its own claim time
+        if status in ("claimed", "sending"):
+            continue
         stats["retry" if status == "pending" else status] += 1
     return stats
 

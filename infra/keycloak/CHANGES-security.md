@@ -113,6 +113,11 @@ $KC create clients -r $R -b '{"clientId":"agora-security","name":"Agora API: acc
   "enabled":true,"publicClient":false,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,
   "serviceAccountsEnabled":true,"secret":"'"$KC_AGORA_SECURITY_CLIENT_SECRET"'"}'
 $KC add-roles -r $R --uusername service-account-agora-security --cclientid realm-management --rolename view-users --rolename manage-users
+# Keycloak 26.x admin API only accepts tokens whose audience is the admin API: add the built-in client scope
+# kc-admin-api as a DEFAULT scope of the client (without it every admin call is 401 "Expected audience not available").
+CID=$($KC get clients -r $R -q clientId=agora-security --fields id --format csv --noquotes)
+SID=$($KC get client-scopes -r $R --fields id,name --format csv --noquotes | awk -F, '$2=="kc-admin-api"{print $1}')
+$KC update clients/$CID/default-client-scopes/$SID -r $R
 # REST: GET /clients?clientId=agora-security -> id; GET /clients/{id}/service-account-user -> user id;
 #       GET /clients?clientId=realm-management -> rm id; GET /clients/{rm id}/roles/view-users (and manage-users);
 #       POST /users/{user id}/role-mappings/clients/{rm id} [role reps]
@@ -133,21 +138,7 @@ is broad, so keep the secret only in the API's env. API env: `AGORA_KEYCLOAK_ADM
 
 ## If the admin API refuses the agora-security token (401)
 
-Seen on the test server (2026-12-07): `agora-security` gets a token, but every `/admin/realms/agora/...` call returns 401,
-while a master-realm admin token works. Before switching, capture the reason: decode the token (check `sub`, `azp`,
-`iss`, `typ`) and run Keycloak with `--log-level=INFO,org.keycloak.services:DEBUG` for one failing call.
-
-Fallback that avoids the realm's own service-account token: a confidential client in the **master** realm whose
-service account holds only the agora realm's management roles (`view-users`, `manage-users` on the master-realm
-client `agora-realm`).
-
-```bash
-kc() { /opt/keycloak/bin/kcadm.sh "$@"; }
-kc create clients -r master -s clientId=agora-security-admin -s publicClient=false -s serviceAccountsEnabled=true \
-  -s standardFlowEnabled=false -s directAccessGrantsEnabled=false -s secret="$KC_AGORA_SECURITY_CLIENT_SECRET"
-kc add-roles -r master --uusername service-account-agora-security-admin --cclientid agora-realm \
-  --rolename view-users --rolename manage-users
-```
-
-Then set `AGORA_KEYCLOAK_ADMIN_TOKEN_REALM=master` and `AGORA_KEYCLOAK_ADMIN_CLIENT_ID=agora-security-admin`
-(the admin calls still target `AGORA_KEYCLOAK_ADMIN_REALM`, default `agora`).
+Solved on the test server (2026-12-07): Keycloak logged "Failed to verify identity token: Expected audience not
+available in the token". The fix is the `kc-admin-api` default client scope in step 5 (already in agora-realm.json for
+fresh imports). A master-realm client is NOT needed: it failed the same way. `AGORA_KEYCLOAK_ADMIN_TOKEN_REALM` stays
+available but should be left empty.

@@ -9,18 +9,21 @@ from tests.conftest import auth
 
 
 def test_ban_records_audit_row_and_member_sees_role_not_identity(client, db, make_user):
-    mod, member, other = make_user("Mod"), make_user("Member"), make_user("Other")
+    mod, mod2, member, other = make_user("Mod"), make_user("Mod2"), make_user("Member"), make_user("Other")
+    r = client.post(f"/v1/account/admin/users/{member.id}/ban", json={"reason": "spam wave reported by Other"},
+                    headers=auth(mod2, "moderator"))  # proposes (two-person, review safety #3)
     r = client.post(f"/v1/account/admin/users/{member.id}/ban", json={"reason": "spam wave reported by Other"},
                     headers=auth(mod, "moderator"))
     assert r.status_code == 200, r.text
-    rows = db.execute(select(StaffAccess)).scalars().all()
+    rows = db.execute(select(StaffAccess).where(StaffAccess.staff_user_id == mod.id)).scalars().all()
     assert len(rows) == 1 and rows[0].action == "account.ban" and rows[0].staff_user_id == mod.id
     assert rows[0].subject_user_ids == [member.id] and rows[0].role == "moderator"
     db.commit()
     # the banned member cannot log in normally; unban then look
+    client.post(f"/v1/account/admin/users/{member.id}/unban", headers=auth(mod2, "moderator"))
     client.post(f"/v1/account/admin/users/{member.id}/unban", headers=auth(mod, "moderator"))
     me = client.get("/v1/staffaudit/me", headers=auth(member)).json()["accesses"]
-    assert {a["action"] for a in me} == {"account.ban", "account.unban"}
+    assert {a["action"] for a in me} == {"account.ban_proposed", "account.ban", "account.unban_proposed", "account.unban"}
     flat = str(me)
     assert mod.id not in flat and "Other" not in flat  # no staff identity, no free-text reason
     assert all(a["role"] == "moderator" for a in me) and me[0]["reason_given"] in (True, False)

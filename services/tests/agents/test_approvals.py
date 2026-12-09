@@ -36,7 +36,7 @@ def test_approve_binds_target_hash_policy(db, make_user, chat):
     personal.decide(db, owner.id, appr.id, True, edited_text="Edited by Ann")
     assert appr.status == "approved" and appr.target_id == g.id and appr.consumed_at is not None
     assert appr.params_hash == approvals.hash_of(appr) and appr.payload["text"] == "Edited by Ann"
-    assert len(chat.called("send_channel_message")) == 1
+    assert len(chat.called("send_as_user")) == 1
 
 
 def test_double_consume_fails(db, make_user, chat):
@@ -46,7 +46,7 @@ def test_double_consume_fails(db, make_user, chat):
         approvals.execute(db, owner.id, appr.id)
     with pytest.raises(Conflict):
         personal.decide(db, owner.id, appr.id, True)
-    assert len(chat.called("send_channel_message")) == 1
+    assert len(chat.called("send_as_user")) == 1
 
 
 def test_expired_fails(db, make_user, chat):
@@ -62,7 +62,7 @@ def test_expired_fails(db, make_user, chat):
     db.execute(update(Approval).where(Approval.id == appr2.id).values(expires_at=utcnow() - timedelta(seconds=1)))
     with pytest.raises(Conflict):
         approvals.execute(db, o2, appr2.id)
-    assert chat.called("send_channel_message") == []
+    assert chat.called("send_as_user") == []
 
 
 def test_tampered_params_fail(db, make_user, chat):
@@ -77,7 +77,7 @@ def test_tampered_params_fail(db, make_user, chat):
                .values(consumed_at=None, payload={"text": "Hello team", "group_id": other.id, "topic": "general"}))
     with pytest.raises(Conflict, match="changed"):
         approvals.execute(db, owner.id, appr.id)
-    assert chat.called("send_channel_message") == []
+    assert chat.called("send_as_user") == []
 
 
 def test_tampered_params_via_route_rolls_back_and_nothing_sent(client, db, make_user, chat, monkeypatch):
@@ -95,7 +95,7 @@ def test_tampered_params_via_route_rolls_back_and_nothing_sent(client, db, make_
     monkeypatch.setattr(approvals, "approve", approve_then_tamper)
     assert client.post(f"/v1/agents/approvals/{appr.id}/approve", headers=auth(owner)).status_code == 409
     db.expire_all()
-    assert db.get(Approval, appr.id).status == "pending" and chat.called("send_channel_message") == []
+    assert db.get(Approval, appr.id).status == "pending" and chat.called("send_as_user") == []
 
 
 def test_owner_removed_from_group_between_approve_and_execute(db, make_user, chat):
@@ -105,7 +105,7 @@ def test_owner_removed_from_group_between_approve_and_execute(db, make_user, cha
     groups.remove_member(db, g.id, owner.id)
     with pytest.raises(Forbidden, match="no longer a member"):
         approvals.execute(db, owner.id, appr.id)
-    assert chat.called("send_channel_message") == []
+    assert chat.called("send_as_user") == []
 
 
 def test_group_policy_and_opt_out_rechecked(db, make_user, chat):
@@ -146,7 +146,7 @@ def test_external_agent_grant_checked(db, make_user, chat, monkeypatch):
     fake.agent_has_group_grant = lambda db_, agent_id, group_id: True
     db.execute(update(Approval).where(Approval.id == appr.id).values(consumed_at=None))
     approvals.execute(db, owner.id, appr.id)
-    assert len(chat.called("send_channel_message")) == 1
+    assert len(chat.called("send_as_user")) == 1
 
 
 def test_kill_switch_refuses(db, make_user, chat, monkeypatch):
@@ -157,7 +157,7 @@ def test_kill_switch_refuses(db, make_user, chat, monkeypatch):
     monkeypatch.setitem(sys.modules, "agora.modules.tripwire", types.SimpleNamespace(api=fake))
     with pytest.raises(Paused):
         approvals.execute(db, owner.id, appr.id)
-    assert chat.called("send_channel_message") == []
+    assert chat.called("send_as_user") == []
 
 
 def test_interleaved_sessions_on_file_db(tmp_path, chat):
@@ -190,7 +190,8 @@ def test_interleaved_sessions_on_file_db(tmp_path, chat):
         s1.close()
         s2.close()
         engine.dispose()
-    assert len(chat.called("send_channel_message")) == 1
+    # owner without a chat account: sent by the bridge with the author named (audit N9)
+    assert len(chat.called("send_as_user")) + len(chat.called("send_channel_message")) == 1
 
 
 def _byo_approval(db, make_user, action: str, payload_extra: dict | None = None):

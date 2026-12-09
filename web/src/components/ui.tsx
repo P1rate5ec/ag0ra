@@ -102,11 +102,19 @@ export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: R
 
 /** Loading / error / empty wrapper for API-backed sections. */
 export function Async<T>({ state, empty, children }: {
-  state: { data: T | undefined; error: string | null; loading: boolean };
+  state: { data: T | undefined; error: string | null; loading: boolean; reload?: () => void };
   empty?: (d: T) => boolean;
   children: (d: T) => ReactNode;
 }) {
-  if (state.error) return <p role="alert" className="alert alert-error">{state.error}</p>;
+  if (state.error) {
+    // Every network surface needs a way back from an error (Kimi UI gate 6): a retry when the state can reload.
+    return (
+      <div role="alert" className="alert alert-error spread">
+        <span>{state.error}</span>
+        {state.reload && <button type="button" className="btn btn-sm" onClick={state.reload}>Try again</button>}
+      </div>
+    );
+  }
   if (state.loading || state.data === undefined) return <p className="muted" aria-live="polite">Loading…</p>;
   if (empty?.(state.data)) return <EmptyState />;
   return <>{children(state.data)}</>;

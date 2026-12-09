@@ -6,6 +6,9 @@ import logging
 log = logging.getLogger("agora.workspaces")
 
 
+from . import lifecycle as _lifecycle  # noqa: F401  (registers the workspaces.create_instance side effect)
+
+
 def _register() -> None:
     try:
         from agora.modules.governance import api as gov

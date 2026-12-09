@@ -35,7 +35,7 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
   return (
     <section id="vault-recovery" className="card stack" aria-labelledby="vault-recovery-h">
       <h2 id="vault-recovery-h" className="gh"><Glyph k="key" />Vault recovery</h2>
-      <p className="small muted">Your vault is end-to-end encrypted: Agora cannot read it or reset it for you. Set up a way back in
+      <p className="small muted">Your vault is encrypted on your device (not independently reviewed yet): Agora stores only ciphertext and cannot reset your key for you. Set up a way back in
         before you need it, in case you lose this device.</p>
       {foreignRequest && (
         <p role="alert" className="alert alert-error">A vault recovery request for your account is open. If you did not start it,

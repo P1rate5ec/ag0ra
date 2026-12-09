@@ -12,6 +12,8 @@ export interface Usage {
 export interface ConsentRequest {
   request_id: string; client_name: string; client_id: string; client_kind: "dcr" | "cimd"; client_host: string | null;
   redirect_host: string; loopback: boolean; scopes: ScopeInfo[]; optional_scopes: ScopeInfo[]; expires_at: string;
+  /** true only for apps identified by a domain-hosted metadata document; self-registered apps are unverified. */
+  verified?: boolean; redirect_uri?: string; warnings?: { code: string; text: string }[];
 }
 
 const MOCK_SCOPES: ScopeInfo[] = [
@@ -31,6 +33,8 @@ const mock = {
   request: (id: string): ConsentRequest => ({
     request_id: id, client_name: "Claude", client_id: "cli_mock", client_kind: "dcr", client_host: null, redirect_host: "claude.ai",
     loopback: false, scopes: MOCK_SCOPES.filter((s) => s.default), optional_scopes: MOCK_SCOPES.filter((s) => !s.default),
+    verified: false, redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    warnings: [{ code: "unverified", text: "This app registered itself. Agora cannot confirm who made it or that its name is true." }],
     expires_at: new Date(Date.now() + 600_000).toISOString(),
   }),
 };

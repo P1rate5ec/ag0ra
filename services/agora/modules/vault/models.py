@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -16,6 +16,29 @@ class VaultKey(Base, IdMixin, TimestampMixin):
     user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     public_key: Mapped[str] = mapped_column(String(64))  # base64 X25519 public key
     alg: Mapped[str] = mapped_column(String(64), default="x25519-hkdf-sha256-aes256gcm")
+    # set when the key replaced an earlier one (None for a first key); drives the "recently changed" warning
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VaultKeyHistory(Base, IdMixin):
+    """Every public key a member has registered. The current key has retired_at = None."""
+    __tablename__ = "vault_key_history"
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    public_key: Mapped[str] = mapped_column(String(64))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VaultKeyVerification(Base, IdMixin, TimestampMixin):
+    """The fingerprint `viewer_id` last compared out of band for `subject_id`'s key."""
+    __tablename__ = "vault_key_verifications"
+    __table_args__ = (UniqueConstraint("viewer_id", "subject_id", name="uq_vault_key_verifications_pair"),)
+
+    viewer_id: Mapped[str] = mapped_column(String(64), index=True)
+    subject_id: Mapped[str] = mapped_column(String(64), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
 
 
 class VaultEntry(Base, IdMixin, TimestampMixin):
@@ -27,7 +50,11 @@ class VaultEntry(Base, IdMixin, TimestampMixin):
     nonce: Mapped[str] = mapped_column(String(32))
     owner_wrapped_key: Mapped[dict] = mapped_column(JSONType)
     encrypted_meta: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # e.g. encrypted title
+    # The content commitment (column name kept for compatibility). Its meaning depends on commit_alg:
+    # "hmac-sha256-salted/v2" = HMAC-SHA256(key=random salt kept only inside encrypted_meta, plaintext) (Kimi H3);
+    # "sha256" = legacy unkeyed SHA-256(plaintext), dictionary-testable for guessable content. See README.
     sha256: Mapped[str] = mapped_column(String(64), index=True)
+    commit_alg: Mapped[str] = mapped_column(String(40), default="sha256", server_default="sha256")
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
@@ -42,6 +69,8 @@ class VaultShare(Base, IdMixin, TimestampMixin):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     watermark_id: Mapped[str] = mapped_column(String(64), index=True)
     view_only: Mapped[bool] = mapped_column(Boolean, default=True)
+    recipient_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)  # key it was wrapped to
+    recipient_key_retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class VaultAccess(Base, IdMixin):

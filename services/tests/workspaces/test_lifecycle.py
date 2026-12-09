@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from agora.core import sideeffects
 from agora.core.errors import BadRequest, Conflict
 from agora.modules.workspaces import lifecycle, service
 from agora.modules.workspaces.models import WorkspaceCharge, WorkspaceEvent
@@ -14,8 +15,11 @@ T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 def _create(db, team, **kw):
     a = team["admin"]
-    return service.create_workspace(db, team["group"].id, a.id, region="fra", plan="small-1c-2g", template="files",
-                                    admin_keys=[{"user_id": a.id, "public_key": pubkey()}], now=T0, **kw)
+    ws = service.create_workspace(db, team["group"].id, a.id, region="fra", plan="small-1c-2g", template="files",
+                                  admin_keys=[{"user_id": a.id, "public_key": pubkey()}], now=T0, **kw)
+    sideeffects.drain(db)  # what the route's commit does: the server is rented after commit (audit H3)
+    db.refresh(ws)
+    return ws
 
 
 def test_full_lifecycle(db, team, pay, vps, chat):

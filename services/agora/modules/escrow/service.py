@@ -21,7 +21,7 @@ from agora.core.ids import new_id, utcnow
 
 from . import bitcoin, compliance
 from .models import EscrowDeal, EscrowEvent, EscrowMilestone
-from .providers import get_card_provider, get_chain_watcher
+from .providers import get_card_provider
 
 log = logging.getLogger("agora.escrow")
 
@@ -78,17 +78,19 @@ def require_role(db: Session, deal: EscrowDeal, user_id: str, *roles: str) -> st
 
 
 def arbiter_deal_ids(db: Session, user_id: str) -> list[str]:
-    """Deals that currently name `user_id` as arbiter (nominated or accepted), newest nomination first."""
-    rows = db.execute(select(EscrowEvent.deal_id, EscrowEvent.data).where(EscrowEvent.action == "arbiter_nominated")
-                      .order_by(EscrowEvent.created_at.desc())).all()
-    out: list[str] = []
-    for deal_id, data in rows:
-        if (data or {}).get("arbiter_id") != user_id or deal_id in out:
-            continue
-        arb = (get_deal(db, deal_id).meta or {}).get("arbiter") or {}
-        if arb.get("user_id") == user_id and arb.get("status") in ("nominated", "accepted"):
-            out.append(deal_id)
-    return out
+    """Deals that currently name `user_id` as arbiter (nominated or accepted), newest nomination first.
+    Indexed on escrow_deals.arbiter_id; only this user's deals are read (audit M4)."""
+    deals = db.execute(select(EscrowDeal).where(EscrowDeal.arbiter_id == user_id)).scalars().all()
+    live = {d.id for d in deals if ((d.meta or {}).get("arbiter") or {}).get("user_id") == user_id
+            and ((d.meta or {}).get("arbiter") or {}).get("status") in ("nominated", "accepted")}
+    if not live:
+        return []
+    rows = db.execute(select(EscrowEvent.deal_id, EscrowEvent.created_at)
+                      .where(EscrowEvent.deal_id.in_(live), EscrowEvent.action == "arbiter_nominated")).all()
+    latest: dict[str, Any] = {}
+    for deal_id, at in rows:
+        latest[deal_id] = max(latest.get(deal_id, at), at)
+    return sorted(live, key=lambda i: (latest.get(i) is not None, latest.get(i) or 0), reverse=True)
 
 
 def already_done(db: Session, deal_id: str, idem_key: str | None) -> bool:
@@ -116,10 +118,14 @@ def _expect(deal: EscrowDeal, *states: str) -> None:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
+    """Fails closed (audit M13): without the moderation module no deal can be made, rather than ignoring blocks."""
     try:
         from agora.modules.moderation import api as moderation
-    except ImportError:
-        return False
+    except ImportError as exc:
+        from fastapi import HTTPException
+
+        log.error("moderation module unavailable: refusing the escrow deal (block check cannot run)")
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     return bool(moderation.is_blocked(db, a, b))
 
 
@@ -340,125 +346,6 @@ def cancel(db: Session, deal_id: str, user_id: str, reason: str = "") -> EscrowD
     return deal
 
 
-# --- funding ---------------------------------------------------------------------------------------
-def fund(db: Session, deal_id: str, user_id: str, client: str | None = None, idem_key: str | None = None,
-         vote_id: str | None = None) -> dict:
-    from .killswitch import require_payments_open
-
-    require_payments_open(db)
-    deal = get_deal(db, deal_id)
-    require_role(db, deal, user_id, "buyer")
-    key = idem_key or f"fund:{deal.id}"
-    if deal.state in ("funded", "in_progress") or already_done(db, deal.id, key):
-        return funding_status(deal)
-    _expect(deal, "accepted")
-    arb = (deal.meta or {}).get("arbiter")
-    if arb and arb.get("status") != "accepted":
-        raise Conflict("the named arbiter must accept the role before funding")
-    compliance.check_checkout_client(client)
-    compliance.check_limits(db, deal)
-    if deal.rail == "crypto" and compliance.kyc_required(deal) and not deal.kyc_cleared:
-        raise Conflict("this amount needs an identity check by a partner first; crypto deals above the threshold "
-                       "are not available yet")
-    if deal.buyer_group_id:
-        return _fund_from_group(db, deal, user_id, vote_id, key)
-    if deal.rail == "card":
-        try:
-            hold = get_card_provider().create_hold(deal.id, deal.total_minor, deal.currency, key,
-                                                   seller_account=deal.seller_account)
-        except ValueError as exc:  # e.g. the seller has not onboarded with the payment partner yet
-            raise Conflict(str(exc)) from exc
-        deal.provider, deal.hold_ref = getattr(get_card_provider(), "name", "card"), hold["ref"]
-        record(db, deal, user_id, "funding_started", None, idem_key=key, provider=deal.provider)
-        out = funding_status(deal)
-        out.update(checkout_url=hold.get("checkout_url"), client_secret=hold.get("client_secret"))
-        return out
-    if not deal.address:
-        raise Conflict("all three public keys (buyer, seller and the accepted arbiter) must be registered first")
-    record(db, deal, user_id, "funding_started", None, idem_key=key)
-    return funding_status(deal)
-
-
-def _fund_from_group(db: Session, deal: EscrowDeal, user_id: str, vote_id: str | None, key: str) -> dict:
-    if not _group_vote_passed(db, deal, vote_id):
-        raise Forbidden("spending from the group wallet needs a passed governance vote")
-    try:
-        from agora.modules.payments import api as payments
-    except ImportError as exc:
-        raise Conflict("group wallets are not available yet") from exc
-    getter = getattr(payments, "get_or_create_wallet", None)
-    wallet_id = (getter(db, "group", deal.buyer_group_id, deal.currency)["wallet_id"] if getter
-                 else f"group:{deal.buyer_group_id}")
-    ok = payments.charge_wallet(db, wallet_id, deal.total_minor, f"escrow {deal.id}: {deal.title}", key)
-    if not ok:
-        raise Conflict("group wallet charge failed")
-    deal.group_vote_id, deal.provider = vote_id, "group_wallet"
-    record(db, deal, user_id, "funded", "funded", idem_key=key, source="group_wallet", vote_id=vote_id)
-    return funding_status(deal)
-
-
-def _group_vote_passed(db: Session, deal: EscrowDeal, vote_id: str | None) -> bool:
-    if not vote_id:
-        return False
-    try:
-        from agora.modules.governance import api as governance
-    except ImportError:
-        return False  # fail closed: no governance module, no group spending
-    try:
-        res = governance.vote_result(db, vote_id)
-    except Exception:  # noqa: BLE001 - unknown vote: fail closed
-        return False
-    return bool(res.get("passed")) and res.get("group_id") == deal.buyer_group_id
-
-
-def mark_funded(db: Session, deal: EscrowDeal, source: str, amount_minor: int | None = None) -> EscrowDeal:
-    if deal.state in ("funded", "in_progress", "disputed", "released", "closed"):
-        return deal
-    _expect(deal, "accepted")
-    if amount_minor is not None and amount_minor < deal.total_minor:
-        raise Conflict("funding is below the deal total")
-    record(db, deal, None, "funded", "funded", source=source)
-    _notify(db, deal.seller_id, "escrow_funded", "Escrow funded: you can start", deal)
-    return deal
-
-
-def card_webhook(db: Session, body: bytes, signature: str) -> dict:
-    evt = get_card_provider().parse_webhook(body, signature)
-    if evt.get("type") == "account_ready" and evt.get("account"):  # partner finished the seller's KYC
-        deals = db.execute(select(EscrowDeal).where(EscrowDeal.seller_account == evt["account"])).scalars().all()
-        for d in deals:
-            d.kyc_cleared = True
-        return {"account": evt["account"], "deals": len(deals)}
-    deal = db.execute(select(EscrowDeal).where(EscrowDeal.hold_ref == evt.get("hold_ref"))).scalar_one_or_none()
-    if deal is None:
-        raise NotFound("unknown hold")
-    if evt["type"] == "funded":
-        mark_funded(db, deal, "card")
-    elif evt["type"] == "kyc_cleared":
-        deal.kyc_cleared = True
-    return {"deal_id": deal.id, "state": deal.state}
-
-
-def check_chain_funding(db: Session, deal_id: str, user_id: str) -> EscrowDeal:
-    deal = get_deal(db, deal_id)
-    require_role(db, deal, user_id)
-    if deal.rail != "crypto" or not deal.address:
-        raise BadRequest("no escrow address for this deal")
-    if deal.state == "accepted":
-        seen = get_chain_watcher().funded_amount(deal.address)
-        if seen >= deal.total_minor:
-            mark_funded(db, deal, "chain", seen)
-    return deal
-
-
-def funding_status(deal: EscrowDeal) -> dict:
-    return {"deal_id": deal.id, "state": deal.state, "rail": deal.rail, "amount_minor": deal.total_minor,
-            "currency": deal.currency, "address": deal.address, "kyc_required": compliance.kyc_required(deal),
-            "web_only_checkout": compliance.get_config().web_only_checkout,
-            "notice": "Agora never holds funds. Cards: payment on acceptance (the processor holds the money in the "
-                      "seller's own account; not escrow). Crypto: a 2-of-3 wallet Agora cannot spend."}
-
-
 # --- work ------------------------------------------------------------------------------------------
 def start(db: Session, deal_id: str, user_id: str) -> EscrowDeal:
     deal = get_deal(db, deal_id)
@@ -508,3 +395,14 @@ def _notify(db: Session, user_id: str | None, kind: str, title: str, deal: Escro
         notify(db, user_id, kind, title, deal.title, {"deal_id": deal.id})
     except Exception:
         log.exception("escrow notify failed")
+
+
+from .funding import (  # noqa: F401 - re-exported: the funding steps live in funding.py
+    _fund_from_group,
+    card_webhook,
+    check_chain_funding,
+    fund,
+    funding_key,
+    funding_status,
+    mark_funded,
+)

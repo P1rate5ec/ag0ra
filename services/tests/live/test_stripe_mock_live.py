@@ -62,7 +62,11 @@ def test_connect_flow_shapes_on_stripe_mock(stripe):
     hold = s.create_hold("deal_1", 12_345, "CAD", "fund:deal_1", seller_account=acct)
     assert hold["ref"].startswith("pi_") and hold["client_secret"]
     rel = s.release(hold["ref"], acct, 12_345, 370, "release:m1", currency="CAD")
-    assert rel["ref"].startswith("po_") and rel["status"] == "paid" and rel["fee_to_invoice"] == 370
+    assert rel["ref"].startswith("po_") and rel["fee_to_invoice"] == 370
+    # Kimi C4: the adapter reports Stripe's own payout status (paid only when Stripe says paid), never "paid" by default
+    from agora.modules.escrow.stripe_connect import PAYOUT_STATUS
+
+    assert rel["status"] == PAYOUT_STATUS.get(str(rel["payout_status"]), "pending")
     ref = s.refund(hold["ref"], 5_000, "refund:m2", seller_account=acct)
     assert ref["ref"].startswith("re_")
 

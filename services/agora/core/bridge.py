@@ -90,6 +90,7 @@ class FakeChatBridge:
     calls: list[tuple[str, tuple, dict]] = field(default_factory=list)
     messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     channels: dict[str, dict[str, Any]] = field(default_factory=dict)
+    mutes: dict[str, set[str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -154,6 +155,15 @@ class FakeChatBridge:
 
     def set_muted(self, zulip_user_id, muted_zulip_user_id, muted):
         self._rec("set_muted", zulip_user_id, muted_zulip_user_id, muted)
+        mine = self.mutes.setdefault(zulip_user_id, set())
+        (mine.add if muted else mine.discard)(muted_zulip_user_id)
+
+    # Optional reconciliation reads (not in the ChatBridge protocol; callers use getattr and skip when missing).
+    def list_channel_members(self, channel_id):
+        return list(self.channels.get(channel_id, {}).get("members", []))
+
+    def list_muted(self, zulip_user_id):
+        return sorted(self.mutes.get(zulip_user_id, set()))
 
     def reactivate_user(self, zulip_user_id):
         self._rec("reactivate_user", zulip_user_id)
@@ -179,6 +189,61 @@ class FakeChatBridge:
         out.sort(key=lambda m: m["timestamp"], reverse=True)
         return out[:limit]
 
+    # ---- conversation overview (optional; `agora.modules.chat` uses getattr). Mirrors ZulipBridge.recent_conversations:
+    # members in `member_scoped` read with their own key (read flags from `read_by`), others through the bot (read None).
+    member_scoped: set[str] = field(default_factory=set)
+    read_by: dict[str, set[str]] = field(default_factory=dict)
+    conversations_unreachable: bool = False
+
+    def dm_members(self, conversation_id):
+        ch = self.channels.get(conversation_id)
+        return list(ch["members"]) if ch and ch.get("kind") == "dm" else None
+
+    def recent_conversations(self, zulip_user_id, channel_ids, per_conversation=50, dm_window=300):
+        self._rec("recent_conversations", zulip_user_id, list(channel_ids))
+        if self.conversations_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        scoped, seen = zulip_user_id in self.member_scoped, self.read_by.get(zulip_user_id, set())
+        def msgs(cid):
+            return [{**m, "read": (m["id"] in seen) if scoped else None} for m in self.messages.get(cid, [])[-per_conversation:]]
+        out = [{"conversation_id": c, "kind": "channel", "name": self.channels[c].get("name", c), "messages": msgs(c)}
+               if c in self.channels else {"conversation_id": c, "kind": "channel", "messages": [], "error": "unavailable"}
+               for c in dict.fromkeys(channel_ids)]
+        out += [{"conversation_id": c, "kind": "dm", "member_ids": list(ch["members"]), "messages": msgs(c)}
+                for c, ch in self.channels.items() if ch.get("kind") == "dm" and zulip_user_id in ch["members"]]
+        return {"scope": "member" if scoped else "bridge", "conversations": out}
+
+    # ---- realm safety settings (optional; `agora.modules.bridge.realm_policy` uses getattr). The fake starts like a
+    # fresh engine: every member may start DMs, invite people and create channels (i.e. OPEN until bootstrapped).
+    realm_groups: list[dict[str, Any]] = field(default_factory=lambda: [
+        {"id": i, "name": n, "members": [], "direct_subgroup_ids": []} for i, n in enumerate(
+            ("role:internet", "role:owners", "role:administrators", "role:moderators", "role:fullmembers",
+             "role:members", "role:everyone", "role:nobody"), start=1)])
+    realm: dict[str, Any] = field(default_factory=lambda: {
+        "direct_message_initiator_group": 6, "direct_message_permission_group": 7, "invite_required": False,
+        "can_invite_users_group": 6, "create_multiuse_invite_group": 3, "enable_spectator_access": False,
+        "can_create_web_public_channel_group": 2, "can_create_public_channel_group": 6,
+        "can_create_private_channel_group": 6, "can_add_subscribers_group": 6})
+    realm_bot_id: int = 900  # the bridge bot (a realm administrator, as the real setup requires)
+    realm_unreachable: bool = False
+
+    def realm_state(self, keys):
+        self._rec("realm_state", list(keys))
+        if self.realm_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        groups = [dict(g) for g in self.realm_groups]
+        for g in groups:
+            if g["name"] == "role:administrators" and self.realm_bot_id not in g["members"]:
+                g["members"] = [*g["members"], self.realm_bot_id]
+        return {"settings": {k: self.realm.get(k) for k in keys}, "groups": groups, "bot_user_id": self.realm_bot_id}
+
+    def update_realm(self, changes):
+        self._rec("update_realm", dict(changes))
+        if self.realm_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        for k, v in changes.items():
+            self.realm[k] = v["new"] if isinstance(v, dict) and "new" in v else v
+
 
 @dataclass
 class FakeSocialBridge:
@@ -187,6 +252,8 @@ class FakeSocialBridge:
     follows: dict[str, set[str]] = field(default_factory=dict)
     # Consent codes the fake engine accepts: code -> {"email", optional "account_id", "username"}.
     link_identities: dict[str, dict[str, Any]] = field(default_factory=dict)
+    blocks: dict[str, set[str]] = field(default_factory=dict)
+    notification_policies: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -247,6 +314,7 @@ class FakeSocialBridge:
     def block(self, account_id, target_account_id):
         self._rec("block", account_id, target_account_id)
         self.follows.setdefault(account_id, set()).discard(target_account_id)
+        self.blocks.setdefault(account_id, set()).add(target_account_id)
 
     def following(self, account_id):
         return sorted(self.follows.get(account_id, set()))
@@ -266,6 +334,11 @@ class FakeSocialBridge:
 
     def unblock(self, account_id, target_account_id):
         self._rec("unblock", account_id, target_account_id)
+        self.blocks.setdefault(account_id, set()).discard(target_account_id)
+
+    # Optional reconciliation read (not in the SocialBridge protocol; callers use getattr and skip when missing).
+    def list_blocks(self, account_id):
+        return sorted(self.blocks.get(account_id, set()))
 
     def delete_status(self, status_id, account_id=None):
         self._rec("delete_status", status_id, account_id)
@@ -286,6 +359,106 @@ class FakeSocialBridge:
 
     def set_filters(self, account_id, words):
         self._rec("set_filters", account_id, list(words))
+
+    # ---- Home interactions (optional methods; the feed module uses getattr). Like the engine: a member acts with
+    # their own account and only on statuses they can see; counts follow each toggle.
+    favs: dict[str, set[str]] = field(default_factory=dict)  # status_id -> account ids
+    reblogged_by: dict[str, set[str]] = field(default_factory=dict)
+    bookmarked: dict[str, list[str]] = field(default_factory=dict)  # account_id -> status ids, newest last
+    media: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def _visible(self, s: dict[str, Any], account_id: str) -> bool:
+        vis = s.get("visibility", "public")
+        if vis in ("public", "unlisted") or s["account_id"] == account_id:
+            return True
+        if account_id in (s.get("mentions") or []):  # people mentioned always see it (direct, or a reply to them)
+            return True
+        return vis == "private" and s["account_id"] in self.follows.get(account_id, set())
+
+    def _as(self, s: dict[str, Any], account_id: str) -> dict[str, Any]:
+        sid = s["id"]
+        return {**s, "favourites": len(self.favs.get(sid, ())), "reblogs": len(self.reblogged_by.get(sid, ())),
+                "replies": sum(1 for x in self.statuses if x.get("in_reply_to") == sid),
+                "in_reply_to_id": s.get("in_reply_to"), "favourited": account_id in self.favs.get(sid, ()),
+                "reblogged": account_id in self.reblogged_by.get(sid, ()),
+                "bookmarked": sid in self.bookmarked.get(account_id, []),
+                "media": [{k: v for k, v in self.media[m].items() if k not in ("owner", "data")}
+                          for m in s.get("media_ids", []) if m in self.media]}
+
+    def status_as(self, account_id, status_id):
+        s = self.get_status(status_id)
+        return self._as(s, account_id) if s and self._visible(s, account_id) else None
+
+    def statuses_as(self, account_id, status_ids):
+        return [x for x in (self.status_as(account_id, i) for i in status_ids) if x]
+
+    def context(self, account_id, status_id):
+        s, anc = self.get_status(status_id), []
+        while s and s.get("in_reply_to"):
+            s = self.get_status(s["in_reply_to"])
+            if s and self._visible(s, account_id):
+                anc.insert(0, self._as(s, account_id))
+        desc, todo = [], [status_id]
+        while todo:
+            pid = todo.pop(0)
+            for x in self.statuses:
+                if x.get("in_reply_to") == pid and self._visible(x, account_id):
+                    desc.append(self._as(x, account_id))
+                    todo.append(x["id"])
+        return {"ancestors": anc, "descendants": desc}
+
+    def _toggle(self, name, account_id, status_id, on, store):
+        self._rec(name, account_id, status_id, on=on)
+        if self.status_as(account_id, status_id) is None:
+            raise ValueError("status not found")
+        (store.setdefault(status_id, set()).add if on else store.setdefault(status_id, set()).discard)(account_id)
+        return self.status_as(account_id, status_id)
+
+    def favourite(self, account_id, status_id, on=True):
+        return self._toggle("favourite", account_id, status_id, on, self.favs)
+
+    def reblog(self, account_id, status_id, on=True, visibility="public"):
+        s = self.get_status(status_id)
+        if on and s and s.get("visibility") not in ("public", "unlisted"):
+            raise ValueError("this post cannot be reposted")
+        return self._toggle("reblog", account_id, status_id, on, self.reblogged_by)
+
+    def bookmark(self, account_id, status_id, on=True):
+        self._rec("bookmark", account_id, status_id, on=on)
+        if self.status_as(account_id, status_id) is None:
+            raise ValueError("status not found")
+        mine = [x for x in self.bookmarked.get(account_id, []) if x != status_id]
+        self.bookmarked[account_id] = [*mine, status_id] if on else mine
+        return self.status_as(account_id, status_id)
+
+    def bookmarks(self, account_id, limit=40, max_id=None):
+        return self.statuses_as(account_id, list(reversed(self.bookmarked.get(account_id, []))))[:limit]
+
+    def upload_media(self, account_id, data, filename, mime, description):
+        self._rec("upload_media", account_id, filename, mime, description, size=len(data))
+        mid = new_id("md")
+        self.media[mid] = {"id": mid, "type": "image", "url": f"https://social.local/media/{mid}",
+                           "preview_url": f"https://social.local/media/{mid}/small", "description": description,
+                           "owner": account_id, "data": data}
+        return {k: v for k, v in self.media[mid].items() if k not in ("owner", "data")} | {"processing": False}
+
+    def post_rich(self, account_id, text, visibility="public", in_reply_to=None, media_ids=None, spoiler_text="",
+                  sensitive=False):
+        for m in media_ids or []:
+            if self.media.get(m, {}).get("owner") != account_id:
+                raise ValueError("unknown media")
+        sid = self.post_status(account_id, text, visibility, in_reply_to)
+        s = self.get_status(sid)
+        parent = self.get_status(in_reply_to) if in_reply_to else None
+        s.update(media_ids=list(media_ids or []), spoiler_text=spoiler_text, sensitive=bool(sensitive or spoiler_text),
+                 mentions=[parent["account_id"]] if parent else [])
+        return sid
+
+    def set_notification_policy(self, account_id, policy):
+        """Optional (getattr): the member's feed notification policy (Mastodon 4.3+ /api/v2/notifications/policy)."""
+        self._rec("set_notification_policy", account_id, dict(policy))
+        self.notification_policies[account_id] = {**self.notification_policies.get(account_id, {}), **policy}
+        return dict(self.notification_policies[account_id])
 
 
 _chat: ChatBridge | None = None

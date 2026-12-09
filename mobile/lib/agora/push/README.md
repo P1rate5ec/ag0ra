@@ -15,14 +15,18 @@
 ## How Zulip's own push path is replaced
 
 Upstream (`lib/notifications/receive.dart`, `lib/model/push_device.dart`, `lib/notifications/open.dart`):
-`NotificationService.start()` initialises Firebase with **Zulip's** project (`lib/firebase_options.dart`), gets the
+`NotificationService.start()` initialised Firebase with **Zulip's** project (`lib/firebase_options.dart`; removed, see below), gets the
 FCM token (Android) or APNs token (iOS), and registers it **with each Zulip server** (`POST users/me/android_gcm_reg_id`,
 `users/me/apns_device_token`, or the newer `mobile_push/register` E2EE flow). The Zulip server then sends to
 Zulip's push bouncer (push.zulipchat.com), which only holds credentials for the official Zulip apps.
 
 For Agora:
-1. Replace `lib/firebase_options.dart` with Agora's Firebase project (the founder) and ship Agora's APNs key/team
-   (the founder). The upstream code keeps registering the token with our Zulip server unchanged.
+1. `lib/firebase_options.dart` no longer carries Zulip's project (audit M9): Agora's Firebase options come from
+   `--dart-define`s at build time (`AGORA_FIREBASE_PROJECT_ID`, `_SENDER_ID`, `_API_KEY`, `_ANDROID_APP_ID`,
+   `_IOS_APP_ID`; that file's doc). Without them (every build until the founder creates Agora's Firebase + APNs project,
+   docs/NEEDS_HUMAN.md) `NotificationService.start()` skips Firebase and push registration and the app runs without
+   push (tested in `test/notifications/receive_test.dart`). With them, the upstream code registers the token with our
+   Zulip server unchanged.
 2. Our Zulip server's `PUSH_NOTIFICATION_BOUNCER_URL` points at Agora's API; `POST /v1/notifications/relay/zulip`
    accepts the bouncer-shaped request and delivers through our APNs/FCM providers. Zulip's own payload format
    (`zulip_flutter` Android data messages, iOS `notification_url`) is passed through, so upstream's

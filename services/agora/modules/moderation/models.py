@@ -35,6 +35,14 @@ class Report(Base, IdMixin, TimestampMixin):
     resolution_note: Mapped[str] = mapped_column(Text, default="")
     resolved_by: Mapped[str | None] = mapped_column(String(64))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Third-pass audit N11. target_user_id is derived on the server from the reported object; what the reporter named
+    # is kept apart (unverified, never acted on). A moderator may set the target of a report the server could not bind
+    # (target_set_by). Suspensions and bans are two-person: proposed by one staff member, confirmed by another.
+    claimed_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    target_set_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    proposed_action: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    proposed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    proposed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ModAction(Base, IdMixin, TimestampMixin):

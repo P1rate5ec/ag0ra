@@ -39,7 +39,8 @@ def test_patch_publishes_and_mirrors(client, make_user, db, chat, social):
     r = client.patch("/v1/profile/me", headers=auth(u), json={"bio": "Hello", "fields": ["Physics"], "visibility": {"bio": "private"}})
     assert r.status_code == 200 and seen and seen[0]["user_id"] == u.id
     (args, _), = chat.called("update_profile")
-    assert args[0] == u.zulip_user_id and "bio" not in args[1] and "research" not in args[1]  # research fields are not public by default
+    # Audit N13: non-public values are sent blank (so an earlier public value is cleared), never left out.
+    assert args[0] == u.zulip_user_id and args[1]["bio"] == "" and args[1]["research"] == ""
     (margs, _), = social.called("update_profile")
     assert margs[1]["note"] == ""
 

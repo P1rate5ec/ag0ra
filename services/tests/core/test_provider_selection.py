@@ -5,6 +5,14 @@ import pytest
 
 from agora.core.config import FAKE_KEYS, Settings, get_settings, selected_fakes
 
+
+@pytest.fixture(autouse=True)
+def _every_module_running(monkeypatch):
+    """These checks are about every provider: run them with every module on (core.release). Under the launch manifest
+    the fakes of switched-off modules are deliberately not refused (tests/release/test_registry.py)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
 SAFE = {"dev_auth": False, "secrets_key": "k", "internal_webhook_secret": "real-secret", "database_url": "postgresql+psycopg://x/y"}
 
 # Every feature switched to its real provider (placeholder credentials; nothing is contacted).
@@ -28,7 +36,7 @@ REAL = {
     # isolation checks (core/config.py isolation_problems)
     "key_dir": "/var/lib/agora-keys", "neutralground_image": "python@sha256:" + "a" * 64,
     "neutralground_executor": "remote", "neutralground_executor_url": "https://exec.internal",
-    "neutralground_job_signing_key": "x",
+    "neutralground_job_signing_key": "x", "jitsi_base_url": "https://meet.agora.example",
 }
 
 
@@ -167,10 +175,23 @@ def test_zulip_admin_from_core_settings(monkeypatch):
     ({"crossref_url": ""}, "AGORA_CROSSREF_URL"),
     ({"escrow_btc_network": "regtest"}, "AGORA_ESCROW_BTC_NETWORK"),
     ({"seal_tsa_url": "", "seal_timestamp_network": False}, "AGORA_SEAL_TSA_URL"),
+    # the dev default (public Jitsi) and its variants fail closed (test-server lesson, integration 2026-12-07)
+    ({"jitsi_base_url": "https://meet.jit.si"}, "AGORA_JITSI_BASE_URL"),
+    ({"jitsi_base_url": "https://MEET.JIT.SI/"}, "AGORA_JITSI_BASE_URL"),
+    ({"jitsi_base_url": "https://8x8.vc"}, "AGORA_JITSI_BASE_URL"),
+    ({"jitsi_base_url": ""}, "AGORA_JITSI_BASE_URL"),
 ])
 def test_production_refuses_dev_and_sandbox_defaults(change, needle):
     probs = Settings(env="production", **{**REAL, **change}).problems()
     assert any(needle in p for p in probs), probs
+
+
+def test_production_jitsi_default_is_refused_and_own_jitsi_is_fine():
+    assert any("AGORA_JITSI_BASE_URL" in p for p in Settings(env="production", **SAFE).problems())
+    for own in ("https://meet.agora.example", "https://notjit.si.example.org"):
+        probs = Settings(env="production", **{**REAL, "jitsi_base_url": own}).problems()
+        assert not any("AGORA_JITSI_BASE_URL" in p for p in probs), probs
+    assert Settings(env="dev").problems() == []  # dev keeps the public default
 
 
 def test_production_explicit_opt_outs_accept_no_push_and_self_attested_seals():

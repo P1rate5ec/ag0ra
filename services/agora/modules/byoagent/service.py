@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.auth import Principal
+from agora.core.auth import Principal, age_passed
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -23,8 +23,9 @@ SCOPES = ("people.search", "groups.read", "groups.post", "profile.read", "connec
           "notifications.read", "connections.read", "approvals.read", "drafts.write")
 # What an AI app asks for by default when a member connects it with "Connect your AI". Posting as an AI-labelled
 # member of a group (groups.post) and agent-to-agent pre-screening stay opt-in on the consent screen.
+# Audit N17: who the member is connected with (connections.read) is opt-in too.
 DEFAULT_SCOPES = ("people.search", "groups.read", "profile.read", "connect.draft", "terms.read", "notifications.read",
-                  "connections.read", "approvals.read", "drafts.write")
+                  "approvals.read", "drafts.write")
 SCOPE_TEXT = {
     "people.search": "Search public profiles to find people for you",
     "groups.read": "Read your groups that allow AI to read",
@@ -159,7 +160,10 @@ def authenticate(db: Session, token: str) -> AgentPrincipal | None:
     if agent is None or agent.status != "active":
         return None
     owner, user = db.get(User, agent.owner_id), db.get(User, agent.user_id)
-    if owner is None or owner.status in ("banned", "deleted") or user is None or user.status != "active":
+    # Audit N17: only an ACTIVE owner's agents work (deactivated, pending deletion, banned or deleted -> refused).
+    if owner is None or owner.status != "active" or user is None or user.status != "active":
+        return None
+    if not age_passed(owner):  # third-pass N5: an owner without a passed age check gets no agent access either
         return None
     scopes = frozenset(row.scopes or [])
     if row.oauth_grant_id:  # issued through "Connect your AI": only valid under the member's CURRENT consent

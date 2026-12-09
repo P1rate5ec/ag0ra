@@ -7,7 +7,7 @@ C: dict[str, tuple[str, str, str]] = {
     # ---- MVP (Phase 1) ----
     "test_ac_001_unauthenticated_is_rejected": ("AC-001", "mvp", "Every private route rejects an unauthenticated caller (401)."),
     "test_ac_002_me_returns_own_account": ("AC-002", "mvp", "A signed-in user can read their own account."),
-    "test_ac_003_adult_confirmation_required": ("AC-003", "mvp", "Agora is 18+: a user who has not confirmed adulthood cannot send connect requests."),
+    "test_ac_003_adult_confirmation_required": ("AC-003", "mvp", "A user who has not passed the sign-up age check cannot send connect requests."),
     "test_ac_004_export_own_data": ("AC-004", "mvp", "A user can export their own data at any time."),
     "test_ac_005_delete_account_locks_out": ("AC-005", "mvp", "After deleting their account the user's token no longer works."),
     "test_ac_006_banned_user_locked_out": ("AC-006", "mvp", "A banned user is locked out of every route."),

@@ -1,6 +1,7 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
 import { http } from "./http";
 import { FEATURES } from "../features";
+import { chatsHref } from "../chatLinks";
 
 export interface Notification {
   id: string;
@@ -52,6 +53,9 @@ export function notificationLink(n: Notification): string | null {
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
+  // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).
+  const conversation = n.source === "chat" ? str(d.conversation_id) ?? str(d.channel_id) : null;
+  if (conversation) return chatsHref(conversation);
   const group = str(d.group_id);
   if (group && (n.source === "chat" || prefix === "groups" || n.kind.startsWith("group_") || n.kind.startsWith("club_"))) {
     return `/chats/${e(group)}`;

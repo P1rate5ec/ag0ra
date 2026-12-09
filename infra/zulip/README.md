@@ -8,15 +8,40 @@ docker-zulip's own `compose.yaml` (verified). Settings that are dicts live in `s
 compose now uses `secrets:` files; switch to those if env secrets are rejected), and every setting tagged
 `[UNVERIFIED]`. Nothing was started or tested.
 
-## Realm settings applied after first start (via the admin UI or REST API)
+## Realm safety settings: applied and checked by Agora (no manual step)
+
+Agora sets these through the engine's API and checks them at API/worker start and every 5 minutes
+(`services/agora/modules/bridge/realm_policy.py`; details in `services/agora/modules/bridge/README.md`). In production the
+API and the worker refuse to start while any of them is open; the worker re-applies drift (e.g. after an upgrade) and
+notifies Agora's admins. Staff check: `GET /v1/bridge/chat-safety` (admin), or
+`docker compose exec agora-api python -m agora.modules.bridge.realm_policy [--apply]`.
+
+| Need | Realm setting -> value |
+|---|---|
+| Members cannot start DMs; every DM must include an administrator (the bridge bot is one). Agora opens all DMs (intro DMs after a connect request, outreach, agents' private replies) as the bridge bot, so members reply in those. | `direct_message_initiator_group`, `direct_message_permission_group` -> `role:administrators` |
+| Invite-only organization, only admins invite (members arrive only through Agora's sign-up, which runs the age check; the Account module pre-creates them) | `invite_required` -> true, `can_invite_users_group`, `create_multiuse_invite_group` -> `role:administrators` |
+| No public web access; only admins create channels or add people to them (Agora creates group channels as the bridge bot, which is subscribed to all of them, so the chat filter sees every channel) | `enable_spectator_access` -> false, `can_create_web_public_channel_group`, `can_create_public_channel_group`, `can_create_private_channel_group`, `can_add_subscribers_group` -> `role:administrators` |
+
+Requirements: the bridge bot (`ZULIP_BOT_*` / `AGORA_ZULIP_BOT_*`) must be a realm **administrator**; the human
+provisioning account (`AGORA_ZULIP_ADMIN_EMAIL` / `AGORA_ZULIP_ADMIN_API_KEY`) must be an organization **owner**, because
+the engine lets only owners change `invite_required`. Env: `AGORA_ZULIP_REALM_APPLY` (default 1; 0 = check only),
+`AGORA_CHAT_SAFETY_ENFORCE` (default strict; `warn` only for the very first bootstrap, never left on).
+
+**Unverified against a real engine** (tested only with an in-memory fake and a mocked HTTP transport): the `POST /register`
+keys (`realm_<setting>`, `realm_user_groups` with system groups and their `members`), `PATCH /realm` accepting
+`{"new": <group id>}` for every setting above on 12.3 (the code retries with bare ids), and that a member can reply in a
+DM the bridge bot started while `direct_message_initiator_group` is administrators-only. Run
+`services/tests/live/test_chat_realm_live.py` (changes the realm: test engine only) against the live-local engine to check.
+Existing channels (e.g. the engine's default `#general`) are not changed: remove members' access to any channel the
+bridge bot is not subscribed to, or archive it, at first start.
+
+## Other engine settings (admin UI or REST API)
 
 | Need | Where | Doc |
 |---|---|---|
-| Restricted DMs: only the bridge bot (and staff) may open DMs; users cannot DM strangers | Organization settings > Organization permissions > "Who can send direct messages" (realm setting `direct_message_permission_group`; older servers: `private_message_policy`). Set to "Administrators"/a group containing only the bridge bot and admins. [UNVERIFIED exact name in 12.x] | https://zulip.com/help/restrict-direct-messages |
-| Bridge bot opens DMs | Create bot `agora-bridge` (Generic bot) in the admin UI; its api key goes to `infra/.env` (`ZULIP_BOT_API_KEY`). Add the bot to the group allowed to initiate DMs. | https://zulip.com/help/bots-overview |
-| Outgoing webhook to Agora | Create a bot of type "Outgoing webhook" (REST: `POST /api/v1/bots` with `bot_type=3`, `payload_url=https://api.<DOMAIN>/v1/bridge/zulip/events`, `interface_type=1`). Zulip posts a `token` in each payload: set it to `ZULIP_WEBHOOK_TOKEN`; the API verifies it. | https://zulip.com/api/outgoing-webhooks |
+| Bridge bot opens DMs | Create bot `agora-bridge` (Generic bot) in the admin UI and make it an administrator; its api key goes to `infra/.env` (`ZULIP_BOT_API_KEY`). | https://zulip.com/help/bots-overview |
+| Outgoing webhook to Agora | Create a bot of type "Outgoing webhook" (REST: `POST /api/v1/bots` with `bot_type=3`, `payload_url=https://api.<DOMAIN>/v1/bridge/zulip/events`, `interface_type=1`). Zulip posts a `token` in each payload: set it to `AGORA_ZULIP_WEBHOOK_TOKEN` and the bot's e-mail to `AGORA_ZULIP_WEBHOOK_BOT_EMAIL`; the API verifies the token. | https://zulip.com/api/outgoing-webhooks |
 | Jitsi as video provider | Organization settings > Organization settings > "Call provider" = Jitsi Meet; server URL from `JITSI_SERVER_URL`. | https://zulip.com/help/configure-call-provider |
-| Invite-only org, no public signup | Organization settings > "Who can join" = invite only; users arrive through OIDC with existing accounts, which the Account module pre-creates through the API. | https://zulip.com/help/restrict-account-creation |
 | Mobile push | Needs our own push keys (docs/NEEDS_HUMAN.md). Until then the official bouncer cannot serve a branded app. | https://zulip.readthedocs.io/en/latest/production/mobile-push-notifications.html |
 
 Secrets: `zulip_secret_key`, DB/RabbitMQ/Redis/memcached passwords are generated by `infra/scripts/gen-secrets.sh`.

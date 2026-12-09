@@ -875,13 +875,13 @@ abstract class ZulipLocalizations {
   /// Error title on failing to handle a Zulip server event.
   ///
   /// In en, this message translates to:
-  /// **'Error handling a Agora event. Retrying connection…'**
+  /// **'Error handling an Agora event. Retrying connection…'**
   String get errorHandlingEventTitle;
 
   /// Error details on failing to handle a Zulip server event.
   ///
   /// In en, this message translates to:
-  /// **'Error handling a Agora event from {serverUrl}; will retry.\n\nError: {error}\n\nEvent: {event}'**
+  /// **'Error handling an Agora event from {serverUrl}; will retry.\n\nError: {error}\n\nEvent: {event}'**
   String errorHandlingEventDetails(
     String serverUrl,
     String error,

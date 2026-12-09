@@ -5,14 +5,23 @@
  * with the device's non-extractable key in IndexedDB (src/lib/keystore). Once unlocked it is held only as a
  * non-extractable CryptoKey, so page script can use it but cannot export it. Older copies in localStorage are moved
  * to IndexedDB on first load and deleted.
+ *
+ * Content commitment (`hmac-sha256-salted/v2`, Kimi H3): each entry gets a fresh 32-byte salt, and the sealed value
+ * is HMAC-SHA256(key = salt, "agora-vault/v2|commit|" || plaintext). The salt is stored only inside the entry's
+ * encrypted_meta (under K), so the seal the server keeps cannot be tested against guessed content. To prove content
+ * to someone, reveal the plaintext and that entry's salt (verifyCommitment). The old unkeyed SHA-256 is "sha256".
  */
-import { getSecretJson, migrateFromLocalStorage, putSecretJson } from "@/lib/keystore/keystore";
+import { deleteSecret, getSecretJson, migrateFromLocalStorage, putSecretJson } from "@/lib/keystore/keystore";
 
 export const ALG = "x25519-hkdf-sha256-aes256gcm";
 const enc = new TextEncoder();
 const CONTENT_AAD = enc.encode("agora-vault/v1|content");
 const META_AAD = enc.encode("agora-vault/v1|meta");
 const WRAP_INFO = enc.encode("agora-vault/v1|wrap");
+export const COMMIT_V2 = "hmac-sha256-salted/v2";
+export const COMMIT_LEGACY = "sha256";
+const COMMIT_DOMAIN = enc.encode("agora-vault/v2|commit|");
+const SALT_LEN = 32;
 
 export interface Envelope {
   v: 1;
@@ -59,6 +68,24 @@ function concat(a: Uint8Array, b: Uint8Array): Bytes {
 export async function sha256Hex(data: Uint8Array): Promise<string> {
   const h = new Uint8Array(await subtle().digest("SHA-256", data as Bytes));
   return Array.from(h, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+/** v2 content commitment: hex HMAC-SHA256 keyed with the entry's secret 32-byte salt. */
+export async function commitment(plaintext: Uint8Array, salt: Uint8Array): Promise<string> {
+  if (salt.length !== SALT_LEN) throw new Error("commit salt must be 32 bytes");
+  const key = await subtle().importKey("raw", salt as Bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return toHex(new Uint8Array(await subtle().sign("HMAC", key, concat(COMMIT_DOMAIN, plaintext))));
+}
+
+/** Check revealed content (and, for v2, its salt) against a sealed commitment. */
+export async function verifyCommitment(commitHex: string, plaintext: Uint8Array, salt: Uint8Array | null, alg: string = COMMIT_V2): Promise<boolean> {
+  let expected: string;
+  if (alg === COMMIT_LEGACY) expected = await sha256Hex(plaintext);
+  else if (alg === COMMIT_V2 && salt && salt.length === SALT_LEN) expected = await commitment(plaintext, salt);
+  else return false;
+  return expected === commitHex.toLowerCase();
 }
 
 async function rawPublic(pub: CryptoKey): Promise<Bytes> {
@@ -126,10 +153,13 @@ export async function unwrapKey(env: Envelope, id: Identity): Promise<Bytes> {
 export interface EntryBody {
   ciphertext: string;
   nonce: string;
+  /** The content commitment (field name kept for API compatibility); see commit_alg. */
   sha256: string;
+  commit_alg: typeof COMMIT_V2;
   owner_wrapped_key: Envelope;
   kind: string;
-  encrypted_meta?: { nonce: string; ct: string };
+  /** Always present: carries the commitment salt (and the title, if any). */
+  encrypted_meta: { nonce: string; ct: string };
 }
 
 /** Encrypt a new entry for POST /v1/vault/entries. Returns the body and K (keep K only in memory). */
@@ -138,18 +168,25 @@ export async function encryptEntry(plaintext: string, ownerPubB64: string, opts:
   const key = randomBytes(32);
   const ak = await aesKey(key);
   const nonce = randomBytes(12);
+  const salt = randomBytes(SALT_LEN);
+  const meta: Record<string, string> = { commit_salt: b64e(salt) };
+  if (opts.title) meta.title = opts.title;
+  const mn = randomBytes(12);
   const body: EntryBody = {
     ciphertext: b64e(await gcmEncrypt(ak, nonce, pt, CONTENT_AAD)),
     nonce: b64e(nonce),
-    sha256: await sha256Hex(pt),
+    sha256: await commitment(pt, salt),
+    commit_alg: COMMIT_V2,
     owner_wrapped_key: await wrapKey(key, ownerPubB64),
     kind: opts.kind ?? "idea",
+    encrypted_meta: { nonce: b64e(mn), ct: b64e(await gcmEncrypt(ak, mn, enc.encode(JSON.stringify(meta)), META_AAD)) },
   };
-  if (opts.title) {
-    const mn = randomBytes(12);
-    body.encrypted_meta = { nonce: b64e(mn), ct: b64e(await gcmEncrypt(ak, mn, enc.encode(JSON.stringify({ title: opts.title })), META_AAD)) };
-  }
   return { body, key };
+}
+
+/** The entry's commitment salt from its decrypted meta (null for legacy entries, which have none). */
+export function commitSalt(meta: Record<string, unknown>): Bytes | null {
+  return typeof meta.commit_salt === "string" ? b64d(meta.commit_salt) : null;
 }
 
 export async function decryptEntry(ciphertextB64: string, nonceB64: string, key: Bytes): Promise<string> {
@@ -214,6 +251,12 @@ const secretName = (userId: string) => `vault/identity/${userId}`;
 
 export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): Promise<void> {
   await putSecretJson(secretName(userId), w);
+  try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
+}
+/** Remove this browser's copy of the member's key (review R2: only on the member's explicit request or on account
+ * deletion; a normal sign-out keeps it, as on the phone). The registered public key on the server is untouched. */
+export async function forgetWrappedIdentity(userId: string): Promise<void> {
+  await deleteSecret(secretName(userId));
   try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
 }
 export async function loadWrappedIdentity(userId: string): Promise<WrappedIdentity | null> {

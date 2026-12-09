@@ -1,0 +1,49 @@
+name: nightly
+on:
+  schedule:
+    - cron: "17 3 * * *"  # 03:17 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # One live browser walk (web/e2e/mvp.live.mjs) against REAL Keycloak, chat and feed engines and the Agora API, all in
+  # throwaway containers on the runner (scripts/live_local.sh + scripts/live_web.sh). Test-only data and passwords;
+  # nothing leaves the runner. Same command locally: scripts/ci_local.sh e2e-live.
+  e2e-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The harness scripts use services/.venv; build it from the hashed lock.
+      - name: services venv (hashed lock)
+        working-directory: services
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --require-hashes -r requirements-dev.lock
+          .venv/bin/pip install --no-deps -e .
+      - name: API image for the harness
+        run: docker build -t agora-api:dev services
+      - name: web dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: live walk
+        env:
+          LIVE_WEB_SHOTS: /tmp/agora-ci/live-shots
+        run: scripts/ci_local.sh e2e-live
+      - name: screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-live-shots
+          path: /tmp/agora-ci/live-shots
+          retention-days: 14

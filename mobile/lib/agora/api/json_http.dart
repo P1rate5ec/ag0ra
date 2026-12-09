@@ -6,10 +6,17 @@ import '../auth/token_provider.dart';
 
 /// Error from an Agora or Mastodon HTTP call.
 class AgoraApiException implements Exception {
-  AgoraApiException(this.statusCode, this.message);
+  AgoraApiException(this.statusCode, this.message, [this.detail]);
 
   final int statusCode;
   final String message;
+
+  /// The server's `detail` when it is structured (a JSON object), e.g.
+  /// `{"code": "reauth_required", ...}`; null otherwise.
+  final Json? detail;
+
+  /// `detail.code` when the server sent one.
+  String? get code => detail?['code'] is String ? detail!['code'] as String : null;
 
   bool get isUnauthorized => statusCode == 401;
 
@@ -58,7 +65,7 @@ class JsonHttp {
       resp = await _once(method, path, body, query);
     }
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw AgoraApiException(resp.statusCode, _errorMessage(resp));
+      throw AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
     }
     if (resp.body.isEmpty) return null;
     return jsonDecode(utf8.decode(resp.bodyBytes));
@@ -77,11 +84,22 @@ class JsonHttp {
     return http.Response.fromStream(await _client.send(req));
   }
 
+  static Json? _errorDetail(http.Response resp) {
+    try {
+      final decoded = jsonDecode(resp.body);
+      final d = decoded is Map ? decoded['detail'] : null;
+      return d is Map ? d.cast<String, Object?>() : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   static String _errorMessage(http.Response resp) {
     try {
       final decoded = jsonDecode(resp.body);
       if (decoded is Map) {
         final d = decoded['detail'] ?? decoded['error'] ?? decoded['message'];
+        if (d is Map && d['message'] is String) return d['message'] as String;
         if (d != null) return '$d';
       }
     } on FormatException {

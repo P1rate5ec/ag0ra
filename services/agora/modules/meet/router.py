@@ -10,6 +10,8 @@ from agora.core.auth import Principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
+from . import chat_calls  # noqa: F401  (registers the `chat` kind: the chat engine's call button)
+
 router = APIRouter(prefix="/meet", tags=["meet"])
 
 

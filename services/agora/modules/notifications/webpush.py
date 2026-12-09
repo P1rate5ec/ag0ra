@@ -11,6 +11,7 @@ AGORA_WEBPUSH_SUBJECT (mailto: or https: contact), AGORA_WEBPUSH_ALLOWED_HOSTS (
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import secrets
@@ -155,9 +156,11 @@ class WebPushProvider(PushProvider):
             body = encrypt(self.payload(msg), b64u_dec(sub["keys"]["p256dh"]), b64u_dec(sub["keys"]["auth"]))
         except (ValueError, KeyError, TypeError):
             return SendResult(UNREGISTERED, "bad subscription")
-        req = HttpRequest("POST", sub["endpoint"], {
-            "authorization": self.vapid_header(sub["endpoint"]), "ttl": str(self.ttl), "urgency": "normal",
-            "content-encoding": "aes128gcm", "content-type": "application/octet-stream"}, body)
+        headers = {"authorization": self.vapid_header(sub["endpoint"]), "ttl": str(self.ttl), "urgency": "normal",
+                   "content-encoding": "aes128gcm", "content-type": "application/octet-stream"}
+        if msg.collapse_id:  # RFC 8030 Topic (<= 32 base64url chars): a resend replaces the queued copy
+            headers["topic"] = b64u(hashlib.sha256(msg.collapse_id.encode()).digest()[:24])
+        req = HttpRequest("POST", sub["endpoint"], headers, body)
         try:
             resp = self.transport(req)
         except Exception as exc:  # noqa: BLE001

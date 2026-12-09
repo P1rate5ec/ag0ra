@@ -29,6 +29,8 @@ def _prod_app(monkeypatch, key_dir: str | None = None):
     monkeypatch.setenv("AGORA_OIDC_ISSUER", "https://id.agora.example/realms/agora")
     monkeypatch.setenv("AGORA_PUSH_DISABLED", "true")
     monkeypatch.setenv("AGORA_SEAL_ALLOW_SELF_ATTESTED", "true")
+    monkeypatch.setenv("AGORA_JITSI_BASE_URL", "https://meet.agora.example")  # the public default is refused
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "launch")  # production refuses "all" (core.release, docs/RELEASE.md)
     monkeypatch.setenv("AGORA_ALLOW_FAKE_PROVIDERS", ",".join(__import__("agora.core.config", fromlist=["FAKE_KEYS"]).FAKE_KEYS))
     get_settings.cache_clear()
     try:
@@ -54,7 +56,9 @@ def test_agent_cannot_join_or_read_default_group(db, make_user):
         core.add_member(db, g.id, agent.id)
 
 
-def test_agent_tools_see_no_default_group(client, make_user, db):
+def test_agent_tools_see_no_default_group(client, make_user, db, monkeypatch):
+    # Needs the byoagent module on (core.release): at launch it is off and its routes answer 404 (tests/release).
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     from agora.core import groups as cg
 
     o = make_user()

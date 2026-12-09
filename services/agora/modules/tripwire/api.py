@@ -13,7 +13,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import Depends
 from sqlalchemy.orm import Session
+
+from agora.core.db import get_db
 
 from . import decoys, honeytokens, switches
 from .switches import PAUSED_DETAIL, SWITCHES  # noqa: F401  (re-exported)
@@ -59,3 +62,11 @@ def is_decoy_group(db: Session, group_id: str | None) -> bool:
 def record_decoy_access(db: Session, group_id: str, action: str, context: dict[str, Any] | None = None) -> bool:
     """Call on reads/exports of group content: records a hit (and alerts) when the group is a decoy."""
     return decoys.record_access(db, group_id, action, context)
+
+
+def exports_open(db: Session = Depends(get_db)) -> None:
+    """Route dependency for EVERY route that hands out a bulk copy of data (account export, module exports, export
+    downloads): 503 "paused by operator" while the "exports" switch is on (third-pass audit N15). A honeytoken hit
+    turns that switch on (honeytokens.FREEZE_ON_HIT). tests/tripwire/test_switch_coverage.py fails on a route whose
+    path says "export" without it."""
+    switches.require_off(db, "exports")

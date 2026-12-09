@@ -79,20 +79,21 @@ def test_sync_failure_is_502(client, make_user):
 
     cm.set_client("openalex", Boom())
     h = auth(make_user())
-    client.post("/v1/integrations/openalex/connect", json={"consent": True, "account_id": "A1"}, headers=h)
+    client.post("/v1/integrations/openalex/connect", json={"consent": True, "account_id": "A123"}, headers=h)
     assert client.post("/v1/integrations/openalex/sync", headers=h).status_code == 502
 
 
 def test_api_functions(db, make_user):
-    a, b, c = make_user(), make_user(), make_user()
+    me = "0000-0001-2345-6789"
+    a, b, c = make_user(orcid=me), make_user(orcid=me), make_user()
     cm.set_client("openalex", cm.FakeClient({"*": [W("W1", "10.5/abc", abstract="long abstract here", coauthor_keys=["A9", "A8"], references=["W77"])]}))
     cm.set_client("orcid", cm.FakeClient({"*": [W("o1", "10.5/ABC", coauthor_keys=["0000-1"])]}))
     for u in (a, b):
         for s in ("openalex", "orcid"):
-            service.connect(db, u.id, s, True, "x")
+            service.connect(db, u.id, s, True, me)
             service.sync(db, u.id, s)
     cm.set_client("openalex", cm.FakeClient({"*": [W("W2", "10.9/zzz", references=["W1"])]}))
-    service.connect(db, c.id, "openalex", True, "y")
+    service.connect(db, c.id, "openalex", True, "A123")
     service.sync(db, c.id, "openalex")
     ws = api.works_for(db, a.id)
     assert len(ws) == 1 and ws[0]["abstract"] == "long abstract here" and ws[0]["coauthor_keys"] == ["0000-1", "A8", "A9"]
@@ -106,7 +107,7 @@ def test_api_functions(db, make_user):
 def test_user_deleted_handler(db, make_user):
     a = make_user()
     cm.set_client("orcid", cm.FakeClient({"*": [W("o1")]}))
-    service.connect(db, a.id, "orcid", True, "x")
+    service.connect(db, a.id, "orcid", True, "0000-0002-1825-0097")
     service.sync(db, a.id, "orcid")
     events.publish(db, "user.deleted", {"user_id": a.id})
     assert api.works_for(db, a.id) == [] and api.export_user_data(db, a.id)["connections"] == []
@@ -178,7 +179,7 @@ def test_orcid_and_crossref_clients():
     orcid = {"group": [{"work-summary": [{"put-code": 5, "title": {"title": {"value": "My paper"}},
              "external-ids": {"external-id": [{"external-id-type": "doi", "external-id-value": "10.1/Q"}]},
              "publication-date": {"year": {"value": "2019"}}, "url": None}]}]}
-    w = OrcidClient(transport=mock(lambda r: httpx.Response(200, json=orcid))).fetch_works("0000-0001")[0]
+    w = OrcidClient(transport=mock(lambda r: httpx.Response(200, json=orcid))).fetch_works("0000-0002-1825-0097")[0]
     assert (w["title"], w["doi"], w["year"], w["external_id"]) == ("My paper", "10.1/q", 2019, "orcid:5")
     cr = {"message": {"DOI": "10.1/Q", "title": ["X"], "abstract": "<jats:p>Hi there</jats:p>", "URL": "u",
           "issued": {"date-parts": [[2018, 3]]}, "author": [{"given": "A", "family": "B"}]}}

@@ -11,7 +11,7 @@ import { DeviceSetup } from "@/components/securemsg/DeviceSetup";
 import { SecureInbox } from "@/components/securemsg/SecureInbox";
 
 const NOTICES = [
-  "End-to-end encrypted: messages are encrypted in this browser and only your recipients' devices can open them. Agora stores ciphertext until it is picked up, then deletes it.",
+  "Encrypted on your device: messages are encrypted in this browser and only your recipients' devices can open them. Agora stores ciphertext until it is picked up, then deletes it.",
   "Agora can still see who messages whom and when, and roughly how long a message is. Prototype: not yet reviewed by outside cryptographers.",
 ];
 

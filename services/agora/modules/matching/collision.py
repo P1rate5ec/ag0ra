@@ -71,19 +71,13 @@ def current(db: Session, user_id: str) -> dict:
     return out
 
 
-def _visible_set(visible: dict | None, key: str) -> set[str] | None:
-    if visible is None:
-        return None
-    return {" ".join(str(x).lower().split()) for x in visible.get(key) or []}
-
-
-def bridge_line(a: Fingerprint, b: Fingerprint, feats: dict, visible: dict | None = None) -> str:
+def bridge_line(a: Fingerprint, b: Fingerprint, feats: dict, visible: dict | None) -> str:
     """Explain the bridge from data only (shared methods/topics/keywords across the two fields), as seen by a.
-    `visible` is b's profile as a may see it (None: no visibility info, use stored labels)."""
-    vm, vt, vf = (_visible_set(visible, k) for k in ("methods", "topics", "fields"))
-    methods = [m for m in feats["_shared_methods"] if vm is None or m in vm]
-    topics = [t for t in feats["_shared_topics"] if vt is None or t in vt]
-    b_fields = [f for f in (b.fields or []) if vf is None or f in vf]
+    `visible` is b's profile as a may see it; None names nothing of b's (fail closed, audit N4)."""
+    t = ranking.visible_terms(visible)
+    shown = ranking.shown_features(feats, visible)
+    methods, topics = shown["methods"], shown["topics"]
+    b_fields = [f for f in (b.fields or []) if f in t["fields"]]
     fa = a.fields[0] if a.fields else "your field"
     fb = b_fields[0] if b_fields else "another field"
     if methods:
@@ -91,7 +85,7 @@ def bridge_line(a: Fingerprint, b: Fingerprint, feats: dict, visible: dict | Non
     elif topics:
         what = f"you both work on {ranking._list(topics)}"
     else:
-        kw = [k for k in (a.keywords or []) if k in set(b.keywords or [])]
+        kw = [k for k in (a.keywords or []) if k in set(b.keywords or []) and k in t["tokens"]]
         what = f"your work shares the ideas {ranking._list(kw, 3)}" if kw else "your research descriptions overlap"
     return f"{fa.capitalize()} meets {fb}: {what}."
 
@@ -143,7 +137,7 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
         fa, fb = get_fingerprint(db, a), get_fingerprint(db, b)
         assert fa is not None and fb is not None
         row = Collision(pair_key=pair_key(a, b), user_a=a, user_b=b, week=week, score=s,
-                        bridge=bridge_line(fa, fb, feats), created_at=now)
+                        bridge=bridge_line(fa, fb, feats, deps.visible_profile(db, b, a)), created_at=now)
         db.add(row)
         taken |= {a, b}
         created.append(row)

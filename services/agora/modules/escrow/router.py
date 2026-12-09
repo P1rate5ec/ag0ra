@@ -118,6 +118,20 @@ class ResolutionIn(BaseModel):
     seller_bps: int = Field(ge=0, le=10_000)
 
 
+def _commit_payouts(db: Session) -> None:
+    """Commit the claimed payouts now so the provider calls (outbox, after commit) run before the response is
+    built; the reply then shows 'released' when the partner answered, or 'releasing' while it retries (audit C2)."""
+    db.commit()
+
+
+def _settled(db: Session, out: dict) -> dict:
+    """A resolution result re-read after the payouts ran (state/outcome may have moved to closed)."""
+    if isinstance(out, dict) and out.get("deal_id"):
+        deal = service.get_deal(db, out["deal_id"])
+        out = {**out, "state": deal.state, "outcome": deal.outcome}
+    return out
+
+
 def _view(db: Session, deal_id: str, user_id: str) -> dict:
     deal = service.get_deal(db, deal_id)
     role = dealcard.viewer_role(db, deal, user_id)  # buyer, seller or the named arbiter; 404 for anyone else
@@ -187,18 +201,18 @@ def sign(deal_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/pubkey")
-def pubkey(deal_id: str, body: PubkeyIn, p: Human, db: DB) -> dict:
+def pubkey(deal_id: str, body: PubkeyIn, p: AdultHuman, db: DB) -> dict:
     service.set_pubkey(db, deal_id, p.user_id, body.pubkey, body.payout_address)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/seller-account")
-def seller_account(deal_id: str, body: SellerAccountIn, p: Human, db: DB) -> dict:
+def seller_account(deal_id: str, body: SellerAccountIn, p: AdultHuman, db: DB) -> dict:
     return service.onboard_seller(db, deal_id, p.user_id, body.country, body.return_url, body.refresh_url)
 
 
 @router.post("/deals/{deal_id}/cancel")
-def cancel(deal_id: str, p: Human, db: DB) -> dict:
+def cancel(deal_id: str, p: AdultHuman, db: DB) -> dict:
     service.cancel(db, deal_id, p.user_id)
     return _view(db, deal_id, p.user_id)
 
@@ -217,22 +231,23 @@ def check_funding(deal_id: str, p: Anyone, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/start")
-def start(deal_id: str, p: Human, db: DB) -> dict:
+def start(deal_id: str, p: AdultHuman, db: DB) -> dict:
     service.start(db, deal_id, p.user_id)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/deliver")
-def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: Human,
+def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: AdultHuman,
             db: DB) -> dict:
     service.deliver(db, deal_id, milestone_id, p.user_id, body.file_hashes, body.seal_id, body.note)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/approve")
-def approve(deal_id: str, milestone_id: str, p: Human, db: DB,
+def approve(deal_id: str, milestone_id: str, p: AdultHuman, db: DB,
             idempotency_key: Annotated[str | None, Header()] = None) -> dict:
     settlement.approve_release(db, deal_id, milestone_id, p.user_id, idempotency_key)
+    _commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
@@ -242,13 +257,13 @@ def psbt(deal_id: str, milestone_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/cosign")
-def cosign(deal_id: str, milestone_id: str, p: Human, db: DB, body: CosignIn | None = None) -> dict:
+def cosign(deal_id: str, milestone_id: str, p: AdultHuman, db: DB, body: CosignIn | None = None) -> dict:
     settlement.cosign(db, deal_id, milestone_id, p.user_id, body.psbt if body else None)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/dispute")
-def dispute(deal_id: str, body: DisputeIn, p: Human, db: DB) -> dict:
+def dispute(deal_id: str, body: DisputeIn, p: AdultHuman, db: DB) -> dict:
     return settlement.open_dispute(db, deal_id, p.user_id, body.statement)
 
 
@@ -261,10 +276,13 @@ def mediator(dispute_id: str, body: MediatorIn, p: Moderator,
 
 
 @router.post("/disputes/{dispute_id}/resolve")
-def resolve(dispute_id: str, body: ResolutionIn, p: Human,
+def resolve(dispute_id: str, body: ResolutionIn, p: AdultHuman,
             db: DB) -> dict:
     out = settlement.resolve_local(db, dispute_id, p.user_id, p.is_moderator, body.buyer_bps, body.seller_bps)
-    return staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id)) if p.is_moderator else out
+    if p.is_moderator:
+        staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id))
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/disputes/{dispute_id}/apply-split")
@@ -273,8 +291,10 @@ def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
     """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
     if p.is_agent:
         raise BadRequest("a human must apply a resolution")
-    return staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, body.model_dump(),
-                              actor=p.user_id), ("escrow_dispute", dispute_id))
+    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, body.model_dump(),
+                             actor=p.user_id), ("escrow_dispute", dispute_id))
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/webhooks/card")
@@ -301,19 +321,19 @@ def deal_card(deal_id: str, p: Anyone, db: DB) -> dict:
 
 
 @router.patch("/deals/{deal_id}/card")
-def edit_card(deal_id: str, body: CardIn, p: Human, db: DB) -> dict:
+def edit_card(deal_id: str, body: CardIn, p: AdultHuman, db: DB) -> dict:
     dealcard.update_card(db, deal_id, p.user_id, body.model_dump(exclude_none=True))
     return dealcard.build_card(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/arbiter")
-def name_arbiter(deal_id: str, body: ArbiterIn, p: Human, db: DB) -> dict:
+def name_arbiter(deal_id: str, body: ArbiterIn, p: AdultHuman, db: DB) -> dict:
     dealcard.nominate_arbiter(db, deal_id, p.user_id, body.arbiter_id)
     return dealcard.build_card(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/arbiter/respond")
-def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: Human, db: DB) -> dict:
+def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: AdultHuman, db: DB) -> dict:
     dealcard.respond_arbiter(db, deal_id, p.user_id, body.accept, body.pubkey)
     if not body.accept:  # a declined arbiter no longer sees the card
         return {"deal_id": deal_id, "your_role": None, "arbiter": {"user_id": p.user_id, "status": "declined"}}
@@ -321,14 +341,17 @@ def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: Human, db: DB) -> d
 
 
 @router.post("/deals/{deal_id}/arbiter/decide")
-def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: Human, db: DB) -> dict:
-    return dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
+def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: AdultHuman, db: DB) -> dict:
+    out = dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/release-on-check")
 def release_on_check(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
     """Moves money (a passed check pays the seller): a human only, never an AI agent (review round 2, finding 6)."""
     rules.release_on_check(db, deal_id, milestone_id, p.user_id)
+    _commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
@@ -337,15 +360,63 @@ class StrikeIn(BaseModel):
 
 
 @router.post("/deals/{deal_id}/arbiter/draw")
-def arbiter_draw(deal_id: str, p: Human, db: DB) -> dict:
+def arbiter_draw(deal_id: str, p: AdultHuman, db: DB) -> dict:
     return {"candidates": arbiterdraw.propose_candidates(db, deal_id, p.user_id)}
 
 
 @router.post("/deals/{deal_id}/arbiter/strike")
-def arbiter_strike(deal_id: str, body: StrikeIn, p: Human, db: DB) -> dict:
+def arbiter_strike(deal_id: str, body: StrikeIn, p: AdultHuman, db: DB) -> dict:
     return arbiterdraw.strike(db, deal_id, p.user_id, body.candidate_id)
 
 
 @router.get("/deals/{deal_id}/evidence-pack")
 def evidence_pack(deal_id: str, p: Anyone, db: DB) -> dict:
     return arbiterdraw.evidence_pack(db, deal_id, p.user_id)
+
+
+# --- group funding vote, payout retries, held funding (Kimi audit C2/C4/H11) ----------------------------------
+@router.post("/deals/{deal_id}/funding-vote", status_code=201)
+def funding_vote(deal_id: str, p: AdultHuman, db: DB) -> dict:
+    """A buyer-group admin opens the group's `escrow_fund` vote on this deal's exact terms; fund with its id."""
+    from . import fundingvote
+
+    return fundingvote.propose_vote(db, deal_id, p.user_id)
+
+
+@router.post("/deals/{deal_id}/milestones/{milestone_id}/retry-payout")
+def retry_payout(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
+    """A payout/refund the partner failed or the bank returned is sent again (same destination, new key)."""
+    from . import payout
+
+    staff = p.is_moderator and dealcard_role(db, deal_id, p.user_id) is None
+    payout.retry(db, deal_id, milestone_id, p.user_id, is_moderator=p.is_moderator)
+    if staff:
+        staffaudit.record(db, p, "escrow.retry_payout", [], ("escrow_deal", deal_id))
+    _commit_payouts(db)
+    return api.deal_status(db, deal_id) if staff else _view(db, deal_id, p.user_id)
+
+
+class FundingReviewIn(BaseModel):
+    accept: bool
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/deals/{deal_id}/funding-review")
+def funding_review(deal_id: str, body: FundingReviewIn, p: Moderator, db: DB) -> dict:
+    """Staff decide a funding the partner reported with a different amount/currency/account (held, not funded)."""
+    from . import webhooks
+
+    if p.is_agent:
+        raise BadRequest("a human must review funding")
+    out = staffaudit.audited(db, p, "escrow.funding_review",
+                             webhooks.review_funding(db, deal_id, p.user_id, body.accept, body.note),
+                             ("escrow_deal", deal_id))
+    _commit_payouts(db)
+    return out
+
+
+def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
+    try:
+        return dealcard.viewer_role(db, service.get_deal(db, deal_id), user_id)
+    except NotFound:
+        return None

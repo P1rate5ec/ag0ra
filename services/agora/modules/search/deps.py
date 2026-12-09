@@ -23,16 +23,48 @@ def lazy(path: str) -> ModuleType | None:
         return None
 
 
-def blocked(db: Session, user_id: str) -> set[str]:
-    """Users blocked by, or blocking, `user_id` (both directions)."""
+class Unavailable(Exception):
+    """This source cannot be searched here; the message is shown to the member."""
+
+
+def blocked(db: Session, user_id: str, strict: bool = False) -> set[str]:
+    """Users blocked by, or blocking, `user_id` (both directions). `strict` (groups, posts, papers, messages): when
+    blocks cannot be read the source is reported unavailable instead of showing results that may include blocked
+    people (fail closed). People search keeps its own handling (owned by the matching/people-search lane)."""
     mod = lazy("moderation.api")
     if mod is None:
+        if strict:
+            raise Unavailable("Search is not available right now. Try again later.")
         return set()
     try:
         return set(mod.blocked_ids(db, user_id))
-    except Exception:  # noqa: BLE001
+    except Exception as exc:
         log.warning("search: block lookup failed")
+        if strict:
+            raise Unavailable("Search is not available right now. Try again later.") from exc
         return set()
+
+
+def teen_hidden(db: Session, viewer_id: str, author_ids: set[str]) -> set[str]:
+    """Authors who are 13 to 17 and whom the viewer may not reach under the teen rule (moderation.teen_pair_allowed).
+    Fails closed: without the moderation module every younger author is hidden; on error the source is unavailable."""
+    mod = lazy("moderation.api")
+    out: set[str] = set()
+    try:
+        for uid in author_ids:
+            if uid == viewer_id:
+                continue
+            if mod is None:
+                acct = lazy("account.api")
+                if acct is not None and _flag(acct, "is_member", db, uid) and not _flag(acct, "is_adult", db, uid):
+                    out.add(uid)
+                continue
+            if mod.is_minor(db, uid) and not mod.teen_pair_allowed(db, viewer_id, uid):
+                out.add(uid)
+    except Exception as exc:
+        log.warning("search: teen check failed")
+        raise Unavailable("Search is not available right now. Try again later.") from exc
+    return out
 
 
 def users_by(db: Session, column: Any, values: set[str]) -> dict[str, User]:

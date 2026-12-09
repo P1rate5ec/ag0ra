@@ -19,12 +19,18 @@ import httpx
 from agora.core.config import get_settings
 
 from .http import BridgeError, error_detail
+from .zulip_conversations import ConversationReads
 
 log = logging.getLogger("agora.bridge.zulip")
 
 CHANNEL_NAME_MAX = 60  # the engine's limit on channel names
 CHANNEL_DESCRIPTION_MAX = 1024
 _NON_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def tombstone_email(zulip_user_id: str) -> str:
+    """Address a deleted member's chat account moves to, so their real email is free again."""
+    return f"deleted-{zulip_user_id}-{secrets.token_hex(4)}@users.agora.invalid"
 
 
 def channel_name(group_name: str, suffix: str | None = None) -> str:
@@ -36,7 +42,7 @@ def channel_name(group_name: str, suffix: str | None = None) -> str:
     return slug + tail
 
 
-class ZulipBridge:
+class ZulipBridge(ConversationReads):
     def __init__(self, base_url: str, bot_email: str, api_key: str, transport: httpx.BaseTransport | None = None,
                  admin_auth: tuple[str, str] | None = None):
         self.base_url = base_url.rstrip("/")
@@ -80,15 +86,72 @@ class ZulipBridge:
     # ---- users
     def create_user(self, email: str, full_name: str) -> str:
         # Users sign in through Keycloak OIDC, so the password is random and never shown to anyone.
-        resp = self._call("POST", "/users", data={"email": email, "full_name": full_name, "password": secrets.token_urlsafe(32)},
-                          ok_codes=(400,))
+        resp = self._post_user(email, full_name)
         if resp.get("result") == "success":
             return str(resp["user_id"])
         # Retry-safe: the user may exist already (a previous attempt succeeded but we lost the reply).
         found = self._call("GET", f"/users/{email}", ok_codes=(400, 404))
         if found.get("result") == "success":
-            return str(found["user"]["user_id"])
+            user = found.get("user") or {}
+            if user.get("is_active", True):
+                return str(user["user_id"])
+            return self._replace_deactivated(email, full_name, str(user["user_id"]))
         raise BridgeError("zulip create_user", 400, str(resp.get("msg", ""))[:200])
+
+    def _post_user(self, email: str, full_name: str) -> dict[str, Any]:
+        return self._call("POST", "/users", data={"email": email, "full_name": full_name,
+                                                  "password": secrets.token_urlsafe(32)}, ok_codes=(400,))
+
+    def _replace_deactivated(self, email: str, full_name: str, old_id: str) -> str:
+        """The email belongs to a DEACTIVATED chat user (a deleted member's old account whose scrub did not run).
+        Never link a new member to it (audit H4): free the email by moving the old account to a tombstone address,
+        then create a fresh user. If the engine refuses the email change, create the fresh user under a plus-address
+        of the same mailbox instead (mail still arrives; chat single sign-on matching by email is then off for it)."""
+        if self._change_email(old_id, tombstone_email(old_id)):
+            resp = self._post_user(email, full_name)
+            if resp.get("result") == "success":
+                return str(resp["user_id"])
+        local, _, domain = email.partition("@")
+        resp = self._post_user(f"{local}+agora-{secrets.token_hex(4)}@{domain}", full_name)
+        if resp.get("result") == "success":
+            log.warning("chat email reused by a deactivated user: created a fresh user under a plus-address")
+            return str(resp["user_id"])
+        raise BridgeError("zulip create_user (email held by a deactivated user)", 400, str(resp.get("msg", ""))[:200])
+
+    def _change_email(self, zulip_user_id: str, new_email: str) -> bool:
+        """PATCH /users/{id} {email}: Zulip 10+ (admin with can_change_user_emails). [UNVERIFIED live]"""
+        resp = self._call("PATCH", f"/users/{zulip_user_id}", data={"email": new_email}, ok_codes=(400, 403))
+        return resp.get("result") == "success"
+
+    def scrub_user(self, zulip_user_id: str, *, tombstone: str | None = None, name: str = "Deleted user",
+                   delete_messages: bool = False, max_messages: int = 5000) -> dict[str, Any]:
+        """Account erasure (audit H4): rename, move the email to a tombstone address (frees it for re-registration),
+        optionally delete the user's messages the bot can see, then deactivate. Idempotent. Returns what was done."""
+        out: dict[str, Any] = {"renamed": False, "email_changed": False, "messages_deleted": 0}
+        self._call("PATCH", f"/users/{zulip_user_id}", data={"full_name": name}, ok_codes=(400,))
+        out["renamed"] = True
+        out["email_changed"] = self._change_email(zulip_user_id, tombstone or tombstone_email(zulip_user_id))
+        if delete_messages:
+            out["messages_deleted"] = self._delete_messages_by(zulip_user_id, max_messages)
+        self.deactivate_user(zulip_user_id)
+        return out
+
+    def _delete_messages_by(self, zulip_user_id: str, limit: int) -> int:
+        done = 0
+        while done < limit:
+            batch = self._call("GET", "/messages", params={
+                "anchor": "newest", "num_before": 100, "num_after": 0,
+                "narrow": json.dumps([{"operator": "sender", "operand": int(zulip_user_id)}])}).get("messages", [])
+            if not batch:
+                break
+            deleted = 0
+            for m in batch:
+                if self._call("DELETE", f"/messages/{m['id']}", ok_codes=(400, 404)).get("result") == "success":
+                    deleted += 1
+            if not deleted:  # the bot may not delete these (or cannot see others): stop instead of looping
+                break
+            done += deleted
+        return done
 
     def update_profile(self, zulip_user_id: str, fields: dict[str, Any]) -> None:
         data: dict[str, Any] = {}
@@ -308,3 +371,26 @@ class ZulipBridge:
         user's own client key is not available this is a logged no-op.
         """
         log.info("set_muted not applied on Zulip (no admin endpoint); enforced by Agora")
+
+    # ---- realm safety settings (chat safety lane; read by realm_policy.py). Kept separate from user calls.
+    def realm_state(self, keys: list[str]) -> dict[str, Any]:
+        """Current realm settings `keys` (without the `realm_` prefix), the user groups (system groups included) and
+        the bridge bot's id. Read with `POST /register` + `fetch_event_types` (the documented way to read realm
+        settings); the event queue it opens is deleted at once."""
+        body = self._call("POST", "/register", data={"fetch_event_types": ["realm", "realm_user_groups"],
+                                                     "event_types": ["realm"]})
+        if body.get("queue_id"):
+            try:
+                self._call("DELETE", "/events", params={"queue_id": body["queue_id"]}, ok_codes=(400, 404))
+            except BridgeError:
+                log.info("could not delete the settings-read event queue (it expires on its own)")
+        groups = [{"id": int(g["id"]), "name": str(g.get("name", "")), "members": [int(m) for m in g.get("members", [])],
+                   "direct_subgroup_ids": [int(s) for s in g.get("direct_subgroup_ids", g.get("subgroups", []))]}
+                  for g in body.get("realm_user_groups", []) if "id" in g]
+        return {"settings": {k: body.get(f"realm_{k}") for k in keys}, "groups": groups, "bot_user_id": int(self._my_id())}
+
+    def update_realm(self, changes: dict[str, Any]) -> None:
+        """`PATCH /realm` as the human realm admin (`admin_auth`; `invite_required` needs an organization owner).
+        Group settings are sent as given (`{"new": <group id>}` on current servers)."""
+        if changes:
+            self._call("PATCH", "/realm", data=changes, client=self._admin_client)

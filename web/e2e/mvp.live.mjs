@@ -313,7 +313,7 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
   await page.goto(`${WEB}/chats`);
   await page.getByRole("button", { name: "New group" }).click();
   state.groupName = `Fungal networks reading group ${RUN}`;
-  await page.getByLabel("Group name").fill(state.groupName);
+  await page.getByLabel("Group name", { exact: true }).fill(state.groupName);
   await page.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
   await page.getByLabel(BEA.name).check();
   await shot(page, "08-new-group");

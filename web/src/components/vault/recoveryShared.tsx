@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { ApiError } from "@/lib/api/http";
-import { vault } from "@/lib/api/vault";
+import { isReauthRequired, myRegisteredKey, registerKey } from "@/lib/vault/keyChange";
 import { exportIdentity, saveWrappedIdentity } from "@/lib/vault/crypto";
 import { identityFromBundle, type RecoveryBundle } from "@/lib/crypto/recovery";
 
@@ -65,10 +65,16 @@ export async function storeRecoveredIdentity(userId: string, bundle: RecoveryBun
   const id = await identityFromBundle(bundle);
   const w = await exportIdentity(id, passphrase, iterations);
   await saveWrappedIdentity(userId, w);
-  let registered: string | null = null;
-  try { registered = (await vault.getKey(userId)).public_key; } catch (e) { if (!isNotFound(e)) throw e; }
-  if (registered !== id.publicKeyB64) {
-    await vault.putMyKey(id.publicKeyB64);
+  const { key: registered } = await myRegisteredKey();
+  if (registered?.public_key !== id.publicKeyB64) {
+    // A different key is registered: replacing it needs its fingerprint and a fresh sign-in, and it is announced
+    // to the member and their connections (audit H8).
+    try {
+      await registerKey(id.publicKeyB64, registered);
+    } catch (e) {
+      if (!isReauthRequired(e)) throw e;
+      return "Vault key restored on this device, but it is not registered yet: replacing your registered key needs a fresh sign-in. Sign in again, open the vault, unlock it with your new passphrase and choose \"Register this browser's key\".";
+    }
     return "Vault key restored on this device and registered again. Entries made with a newer key on another device cannot be opened with it. Open the vault and unlock it with your new passphrase.";
   }
   return "Vault key restored on this device. Open the vault and unlock it with your new passphrase.";

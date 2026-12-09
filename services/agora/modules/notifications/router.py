@@ -5,7 +5,6 @@ import base64
 import hmac
 import json
 import os
-from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -46,11 +45,14 @@ def _prefs(p) -> dict:
 
 
 @router.get("")
-def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: datetime | None = None,
-                       p: Principal = CURRENT, db: Session = DB):
-    items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, before=before)
-    nxt = items[-1].created_at.isoformat() if len(items) == limit else None
-    return {"items": [_item(i) for i in items], "unread_count": service.unread_count(db, p.user_id), "next_before": nxt}
+def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: str | None = None,
+                       cursor: str | None = None, p: Principal = CURRENT, db: Session = DB):
+    """Newest first. Page with `cursor` = the previous page's `next_cursor`. `next_before` carries the same opaque
+    cursor and is accepted back as `before` (older clients); a bare ISO timestamp in `before` still works too."""
+    items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before)
+    nxt = service.encode_cursor(items[-1]) if len(items) == limit else None
+    return {"items": [_item(i) for i in items], "unread_count": service.unread_count(db, p.user_id),
+            "next_cursor": nxt, "next_before": nxt}
 
 
 @router.get("/unread-count")
@@ -214,12 +216,13 @@ def _relay_secret_ok(authorization: str | None, x_secret: str | None) -> bool:
 
 @router.post("/relay/zulip")
 def relay_zulip(payload: dict[str, Any], authorization: str | None = Header(default=None),
-                x_agora_relay_secret: str | None = Header(default=None)):
+                x_agora_relay_secret: str | None = Header(default=None), db: Session = Depends(get_db)):
     """Receives what a self-hosted Zulip server forwards to its push bouncer and delivers it to the tokens it lists.
 
     Expected body (unverified against a live server): {apple_devices: [token], android_devices: [token],
     apns_payload: {...}, gcm_payload: {...}, gcm_options: {...}}. Zulip applies the user's content-privacy
-    setting before forwarding, so the payload is passed through unchanged.
+    setting before forwarding (content redacted in infra); Apple alert text (stream, topic, sender) is replaced by a
+    generic line unless the device's member turned previews on (`service.relay_payload`, audit N12).
     """
     if not _relay_secret_ok(authorization, x_agora_relay_secret):
         raise HTTPException(401, "bad relay secret")
@@ -231,7 +234,8 @@ def relay_zulip(payload: dict[str, Any], authorization: str | None = Header(defa
         for token in (payload.get(key) or [])[:100]:
             if not isinstance(raw, dict) or not isinstance(token, str):
                 continue
-            res = providers.provider_for(platform).send(str(token), providers.PushMessage(title="", raw=raw))
+            out = service.relay_payload(db, platform, str(token), raw)  # audit N12: lock-screen text generic by default
+            res = providers.provider_for(platform).send(str(token), providers.PushMessage(title="", raw=out))
             if res.status == providers.OK:
                 counts[label] += 1
             elif res.status == providers.UNREGISTERED:

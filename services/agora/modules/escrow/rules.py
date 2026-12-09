@@ -18,9 +18,8 @@ from sqlalchemy.orm import Session
 from agora.core.errors import Conflict
 from agora.core.ids import utcnow
 
-from . import compliance, money
+from . import compliance, money, payout
 from .models import EscrowDeal, EscrowMilestone
-from .providers import get_card_provider
 
 log = logging.getLogger("agora.escrow")
 AUTOMATIC = ("hash_match", "seal_unsealed", "referee_check", "score_threshold")
@@ -87,37 +86,31 @@ def record_referee_result(db: Session, deal_id: str, milestone_id: str, result: 
 def _settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None, outcome: str) -> None:
     """Pay out (outcome check_release/timeout_release) or refund (timeout_refund) one milestone."""
     from .service import record
-    from .settlement import _maybe_finish
 
     key = f"{outcome}:{ms.id}"
     refund = outcome == "timeout_refund"
-    if deal.rail == "card" or deal.provider == "group_wallet":
-        prov = get_card_provider()
-        hold = deal.hold_ref or f"wallet:{deal.id}"
+    if payout.is_card(deal):  # claimed now, paid after commit with the server-only key (audit C2)
         if refund:
-            res = prov.refund(hold, ms.amount_minor, key, seller_account=deal.seller_account)
-            ms.payout = {"gross": ms.amount_minor, "buyer_refund": ms.amount_minor, "fee": 0, "seller_net": 0,
-                         "ref": res.get("ref"), "outcome": outcome}
-            ms.state = "refunded"
+            amounts = {"gross": ms.amount_minor, "buyer_refund": ms.amount_minor, "fee": 0, "seller_net": 0}
+            ops = [payout.op("refund", key, ms.amount_minor, "ref")]
         else:
-            br = money.release_breakdown(ms.amount_minor, deal.fee_bps)
-            res = prov.release(hold, deal.seller_account or f"seller:{deal.seller_id}", br["gross"], br["fee"], key,
-                               currency=deal.currency)
-            ms.payout, ms.state = {**br, "ref": res.get("ref"), "outcome": outcome}, "released"
-        record(db, deal, actor, "milestone_refunded" if refund else "milestone_released", None, idem_key=key,
-               milestone_id=ms.id, reason=outcome)
-        _maybe_finish(db, deal, actor)
+            amounts = money.release_breakdown(ms.amount_minor, deal.fee_bps)
+            ops = [payout.op("release", key, amounts["gross"], "ref", fee=amounts["fee"])]
+        payout.claim(db, deal, ms, (ms.state,), amounts=amounts, outcome=outcome,
+                     final_state="refunded" if refund else "released", ops=ops,
+                     event="milestone_refunded" if refund else "milestone_released", actor=actor,
+                     event_data={"reason": outcome})
         return
     if refund:
         outputs = {"buyer": ms.amount_minor}
-        payout = {"gross": ms.amount_minor, "buyer_refund": ms.amount_minor, "fee": 0, "seller_net": 0}
+        planned = {"gross": ms.amount_minor, "buyer_refund": ms.amount_minor, "fee": 0, "seller_net": 0}
     else:
-        payout = money.release_breakdown(ms.amount_minor, deal.fee_bps)
-        outputs = {"seller": payout["seller_net"], "agora_fee": payout["fee"]}
+        planned = money.release_breakdown(ms.amount_minor, deal.fee_bps)
+        outputs = {"seller": planned["seller_net"], "agora_fee": planned["fee"]}
     from .settlement import _build
 
     pid = _build(deal, outputs)
-    ms.payout, ms.state = {**payout, "psbt_id": pid, "outcome": outcome}, "releasing"
+    ms.payout, ms.state = {**planned, "psbt_id": pid, "outcome": outcome}, "releasing"
     record(db, deal, actor, "spend_prepared", None, idem_key=key, milestone_id=ms.id, reason=outcome)
 
 
@@ -131,6 +124,7 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
     deal = get_deal(db, deal_id)
     if user_id is not None:
         require_role(db, deal, user_id)
+    deal = payout.lock_deal(db, deal.id)
     ms = get_milestone(db, deal, milestone_id)
     if ms.state in ("released", "releasing"):
         return ms
@@ -163,6 +157,7 @@ def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     actions: list[dict[str, Any]] = []
     deals = db.execute(select(EscrowDeal).where(EscrowDeal.state.in_(("funded", "in_progress")))).scalars().all()
     for deal in deals:
+        deal = payout.lock_deal(db, deal.id)  # a concurrent approval/tick waits; states are re-read
         card = (deal.meta or {}).get("card") or {}
         window = timedelta(hours=int(card.get("review_window_hours") or cfg.default_review_window_hours))
         grace = timedelta(hours=int(card.get("grace_hours") if card.get("grace_hours") is not None
@@ -187,5 +182,6 @@ def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
                 if dl and now >= dl + grace:
                     _settle(db, deal, ms, None, "timeout_refund")
                     actions.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "timeout_refund"})
+    actions.extend(payout.reconcile(db, now))
     db.flush()
     return actions

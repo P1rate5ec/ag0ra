@@ -55,6 +55,9 @@ class PushMessage:
     body: str = ""  # empty unless the user opted in
     data: dict[str, str] = field(default_factory=dict)  # minimal: kind, item_id
     raw: dict | None = None  # pass-through payload (Zulip relay)
+    # Idempotency key of this delivery (the outbox row id): a resend after a crash replaces the first copy on the
+    # device instead of showing twice (APNs apns-collapse-id, FCM collapse_key + tag, Web Push Topic).
+    collapse_id: str = ""
 
 
 @dataclass
@@ -115,12 +118,11 @@ class APNsProvider(PushProvider):
         return {"aps": {"alert": alert, "sound": "default"}, **msg.data}
 
     def send(self, token: str, msg: PushMessage) -> SendResult:
-        req = HttpRequest(
-            "POST", f"{self.host}/3/device/{token}",
-            {"authorization": f"bearer {self.provider_token()}", "apns-topic": self.topic,
-             "apns-push-type": "alert", "content-type": "application/json"},
-            json.dumps(self.build_payload(msg)).encode(),
-        )
+        headers = {"authorization": f"bearer {self.provider_token()}", "apns-topic": self.topic,
+                   "apns-push-type": "alert", "content-type": "application/json"}
+        if msg.collapse_id:
+            headers["apns-collapse-id"] = msg.collapse_id[:64]
+        req = HttpRequest("POST", f"{self.host}/3/device/{token}", headers, json.dumps(self.build_payload(msg)).encode())
         try:
             resp = self.transport(req)
         except Exception as exc:  # noqa: BLE001
@@ -167,7 +169,10 @@ class FCMProvider(PushProvider):
             return {"message": {"token": token, "data": {k: str(v) for k, v in msg.raw.items()},
                                 "android": {"priority": "HIGH"}}}
         notif = {"title": msg.title, **({"body": msg.body} if msg.body else {})}
-        return {"message": {"token": token, "notification": notif, "data": msg.data}}
+        out: dict = {"token": token, "notification": notif, "data": msg.data}
+        if msg.collapse_id:
+            out["android"] = {"collapse_key": msg.collapse_id[:64], "notification": {"tag": msg.collapse_id[:64]}}
+        return {"message": out}
 
     def send(self, token: str, msg: PushMessage) -> SendResult:
         try:

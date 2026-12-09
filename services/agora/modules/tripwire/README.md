@@ -27,7 +27,7 @@ match: `TripwireHit` (token id, placement, IPv4 /24 or IPv6 /48 + keyed HMAC of 
 never the secret), event `tripwire.hit`, high-priority admin notification, then the safe response: revoke the
 presenting BYO agent via `byoagent.api.revoke_agent(db, agent_id, reason, actor_id)` (agent, tokens, OAuth grants, group
 grants; in a savepoint; an unknown agent id or a missing byoagent module records a recommendation instead), recommend a Keycloak session revoke for an attributable user, and if `AGORA_TRIPWIRE_AUTOFREEZE`
-(default on; `0/false/no/off` disables) turn on `agent_grants` and `exports`.
+(default on; `0/false/no/off` disables) turn on `agent_grants`, `exports` and `agents` (which also stops third-party bot webhooks; third-pass N15). Every export route depends on `api.exports_open`.
 
 Hook: `agora.core.auth._principal` calls it (own DB session, lazily imported, only when the bearer token was
 rejected as invalid and is decoy-shaped), so a decoy fails auth with the normal 401 and still fires.

@@ -4,7 +4,7 @@ The unmodified feed engine has no per-user webhook (its admin webhooks cover acc
 follows or mentions of a given member), and web push needs a browser-style subscription. Polling the member's
 notifications with the per-user token Agora already stores (DbTokenStore) needs nothing on the engine side.
 
-`feed.notification` payload: {id, user_id, type ("follow" | "mention"), from_user_id|None, from_account_id, from_acct,
+`feed.notification` payload: {id, user_id, type ("follow" | "mention" | "favourite" | "reblog"), from_user_id|None, from_account_id, from_acct,
 status_id|None, url, text (untrusted, mentions only), created_at}.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .inbound import cursor
 from .models import MastodonToken
 
 log = logging.getLogger("agora.bridge.feed_poll")
-TYPES = ("follow", "mention")
+TYPES = ("follow", "mention", "favourite", "reblog")  # likes and reposts of the member's posts too
 FIRST_POLL_WINDOW = timedelta(days=1)  # at a member's first poll, only recent notifications are replayed
 
 
@@ -73,7 +73,7 @@ def poll_member(db: Session, social: Any, user_id: str, account_id: str, now: da
 
 
 def poll_feed_notifications(db: Session, now: datetime | None = None) -> int:
-    """Job: publish `feed.notification` for new follows and mentions of every linked member. Returns the count.
+    """Job: publish `feed.notification` for new follows, mentions, likes and reposts of every linked member. Returns the count.
     Bridges without `notifications` (the in-memory fake) are skipped."""
     from agora.core.bridge import get_social_bridge
 

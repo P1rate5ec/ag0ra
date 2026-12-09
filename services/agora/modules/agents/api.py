@@ -9,6 +9,14 @@ from . import runtime as rt
 from .models import Agent, AgentMemory, AgentSettings, Approval, AuditLog, Prescreen, Usage
 
 
+def ai_visible_messages(db: Session, group, msgs: list[dict]) -> list[dict]:
+    """The chat messages AI may see in `group` (audit N9): posted after the group allowed AI, by senders who agreed.
+    Every AI reader of group chat (built-in or connected outside AI) must pass messages through this."""
+    from .consent import ai_visible
+
+    return ai_visible(db, group, msgs)
+
+
 def group_assistant_summarize(db: Session, group_id: str, topic: str | None = None) -> str:
     """Summary of a group's chat (optionally one topic) by its assistant. Raises 404 if the assistant is off."""
     return assistant.summarize(db, group_id, topic)

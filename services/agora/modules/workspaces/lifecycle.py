@@ -3,6 +3,13 @@
 requested -> awaiting_funds -> provisioning -> active -> low_balance -> grace -> paused -> (resumed) active
 any non-ended state -> ended (wipe, only after explicit confirmation). Every change is written to the audit trail.
 Billing charges the group wallet through `payments.api` once per 30-day period (idempotency key per period).
+
+Renting a server never happens twice for one workspace (audit H3): `start_provisioning` only records the intent
+(state `provisioning` with no `instance_id`, label `agora-ws-<workspace id>`) in the caller's transaction and
+queues a side effect. The provider is called after that commit (`ensure_instance`, from the side-effect outbox or
+the next tick), under a row lock, and always asks the provider for a server with that label first: a retry after
+a crash or a rolled-back transaction adopts the server already rented. `tick` commits per workspace with a
+savepoint per workspace (`jobs.each_item`), so one bad workspace never rolls back another's provider bookkeeping.
 """
 from __future__ import annotations
 
@@ -13,13 +20,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core import events
+from agora.core import events, sideeffects
 from agora.core.errors import Conflict
 from agora.core.notify import notify
 
 from .models import Workspace, WorkspaceCharge, WorkspaceEvent, WorkspaceKey
 from .providers import ProviderError, get_provider
 
+CREATE_EFFECT = "workspaces.create_instance"
+_IN_TICK = "workspaces.in_tick"  # db.info flag: `tick` calls ensure_instance itself after each item's commit
 log = logging.getLogger("agora.workspaces")
 
 PERIOD = timedelta(days=30)
@@ -154,25 +163,92 @@ def _catalog_url() -> str:
     return catalog_url(os.environ.get("AGORA_PUBLIC_URL") or get_settings().public_base_url)
 
 
-def start_provisioning(db: Session, ws: Workspace, now: datetime) -> None:
+def instance_label(ws: Workspace) -> str:
+    """Deterministic provider label (the idempotency key for renting this workspace's server)."""
+    return f"agora-ws-{ws.id}"
+
+
+def _user_data(db: Session, ws: Workspace) -> str:
     from .templates import render_cloud_init
 
     access, mesh = _mesh_for(db, ws)
-    user_data = render_cloud_init(workspace_id=ws.id, template=ws.template, hostname=ws.hostname,
-                                  recipients=_recipients(db, ws), upload_rules=list(ws.upload_rules or []),
-                                  access=access, mesh=mesh, installs=ws.installs or None,
-                                  catalog_url=_catalog_url())
-    provider = get_provider(ws.provider, db, ws.id)
-    try:
-        ws.instance_id = provider.create_instance(ws.region, ws.plan, user_data, f"agora-ws-{ws.id[:12]}")
-    except ProviderError as exc:
-        log.warning("workspace %s create failed: %s", ws.id, exc)
-        ws.billing_period -= 1  # the paid period is kept (charge row stays) and reused on retry
-        transition(db, ws, "provisioning", "provisioning_started")
-        transition(db, ws, "failed", "provision_failed", details={"error": str(exc)[:200]})
+    return render_cloud_init(workspace_id=ws.id, template=ws.template, hostname=ws.hostname,
+                             recipients=_recipients(db, ws), upload_rules=list(ws.upload_rules or []),
+                             access=access, mesh=mesh, installs=ws.installs or None, catalog_url=_catalog_url())
+
+
+def start_provisioning(db: Session, ws: Workspace, now: datetime) -> None:
+    """Record the intent to rent the server (state `provisioning`, no instance yet). Automatic providers are
+    called after this commits (side-effect outbox, or the next tick); the manual provider only writes an operator
+    task row, so it runs inline."""
+    transition(db, ws, "provisioning", "provisioning_started",
+               details={"provider": ws.provider, "label": instance_label(ws)})
+    if ws.provider == "manual":
+        ensure_instance(db, ws, now)
         return
+    if db.info.get(_IN_TICK):
+        # Not queued from inside the tick's savepoint: core.sideeffects' after_commit hook also fires when a
+        # SAVEPOINT is released, which would call the provider before the outer commit. The tick itself calls
+        # ensure_instance right after this workspace's commit.
+        return
+    # `since`: the paid period starts when it was charged (now), as before; not when the outbox gets to it.
+    sideeffects.enqueue(db, CREATE_EFFECT, {"workspace_id": ws.id, "since": _aware(now).isoformat()},
+                        key=f"workspaces:create:{ws.id}")
+
+
+def _lock(db: Session, ws: Workspace) -> None:
+    """Re-read the row (another session may have created the instance) and, on Postgres, lock it until commit so
+    the outbox and the tick never call the provider for the same workspace at the same time."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.refresh(ws, with_for_update=True)
+    else:
+        db.refresh(ws)
+
+
+def ensure_instance(db: Session, ws: Workspace, now: datetime) -> str | None:
+    """Give a `provisioning` workspace its server exactly once: adopt the one with our label if the provider has
+    it, else create it. Idempotent. A failed lookup raises ProviderError (never create blind); a failed create
+    moves the workspace to `failed` (the paid period is kept for the retry)."""
+    if ws.provider != "manual":
+        _lock(db, ws)
+    if ws.state != "provisioning" or ws.instance_id:
+        return ws.instance_id
+    try:
+        provider = get_provider(ws.provider, db, ws.id)  # a provider that is not configured fails the workspace
+    except ProviderError as exc:
+        return _provision_failed(db, ws, exc)
+    label = instance_label(ws)
+    iid = provider.find_by_label(label)
+    if iid:
+        audit(db, ws, "instance_adopted", details={"label": label})
+    else:
+        try:
+            iid = provider.create_instance(ws.region, ws.plan, _user_data(db, ws), label)
+        except ProviderError as exc:
+            return _provision_failed(db, ws, exc)
+        audit(db, ws, "instance_created", details={"label": label})
+    ws.instance_id = iid
     ws.paid_until = now + PERIOD
-    transition(db, ws, "provisioning", "provisioning_started", details={"provider": ws.provider})
+    db.flush()
+    return iid
+
+
+def _provision_failed(db: Session, ws: Workspace, exc: Exception) -> None:
+    log.warning("workspace %s create failed: %s", ws.id, exc)
+    ws.billing_period -= 1  # the paid period is kept (charge row stays) and reused on retry
+    transition(db, ws, "failed", "provision_failed", details={"error": str(exc)[:200]})
+
+
+@sideeffects.handler(CREATE_EFFECT)
+def _create_instance_effect(db: Session, payload: dict) -> None:
+    ws = db.get(Workspace, str(payload.get("workspace_id", "")))
+    if ws is None:
+        return
+    try:
+        since = _aware(datetime.fromisoformat(str(payload["since"])))
+    except (KeyError, ValueError):
+        since = None
+    ensure_instance(db, ws, since or datetime.now(UTC))
 
 
 def _members_notify(db: Session, ws: Workspace, kind: str, title: str, body: str) -> None:
@@ -244,6 +320,8 @@ def tick_one(db: Session, ws: Workspace, now: datetime) -> None:
         try_fund_and_start(db, ws, now)
         return
     if ws.state == "provisioning":
+        if not ws.instance_id:
+            return  # not rented yet: `tick` calls ensure_instance after this item's commit
         st = get_provider(ws.provider, db, ws.id).get_status(ws.instance_id or "")
         if st.status == "running":
             ws.main_ip = st.main_ip
@@ -285,13 +363,26 @@ def tick_one(db: Session, ws: Workspace, now: datetime) -> None:
 
 
 def tick(db: Session, now: datetime | None = None) -> int:
-    """Run billing and lifecycle for every live workspace. Safe to run as often as you like."""
+    """Run billing and lifecycle for every live workspace. Safe to run as often as you like.
+
+    Each workspace is its own unit: a savepoint, then a commit (inside the worker; elsewhere a flush). The provider
+    is only called for a workspace whose `provisioning` state is already committed."""
+    from agora.jobs import each_item
+
     now = now or datetime.now(UTC)
-    rows = db.execute(select(Workspace).where(Workspace.state.in_(LIVE_STATES))).scalars().all()
-    for ws in rows:
+    ids = list(db.execute(select(Workspace.id).where(Workspace.state.in_(LIVE_STATES))).scalars().all())
+    for wid in ids:
+        db.info[_IN_TICK] = True
         try:
-            tick_one(db, ws, now)
-        except Exception:
-            log.exception("workspace tick failed for %s", ws.id)
+            with each_item(db, f"workspace tick {wid}"):
+                ws = db.get(Workspace, wid)
+                if ws is not None and ws.state in LIVE_STATES:
+                    tick_one(db, ws, now)
+        finally:
+            db.info.pop(_IN_TICK, None)
+        ws = db.get(Workspace, wid)
+        if ws is not None and ws.state == "provisioning" and not ws.instance_id and ws.provider != "own_server":
+            with each_item(db, f"workspace create {wid}"):
+                ensure_instance(db, ws, now)
     db.flush()
-    return len(rows)
+    return len(ids)

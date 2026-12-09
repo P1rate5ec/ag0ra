@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../api/feed_models.dart';
 import '../api/mastodon.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/safety_menu.dart';
 
-/// Home feed: Mastodon home timeline (chronological; "For You" ranker later).
+/// Home feed, read only through Agora's API (`GET /v1/feed/home`, the same as the web), so
+/// the member's blocks, mutes and muted words apply on the phone too (audit N18). New posts
+/// go through `POST /v1/feed/posts` (Agora's text check). Like, boost and reply act on the
+/// feed engine directly with the member's own feed token, as before.
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
 
@@ -16,81 +21,102 @@ class HomeFeedScreen extends StatefulWidget {
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   Key _loaderKey = UniqueKey();
 
-  Future<void> _compose({MastodonStatus? replyTo}) async {
+  void _reload() => setState(() => _loaderKey = UniqueKey());
+
+  Future<void> _compose({FeedStatus? replyTo}) async {
     final posted = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
       builder: (_) => AgoraScope(services: AgoraScope.of(context),
         child: ComposeSheet(replyTo: replyTo)));
-    if (posted == true) setState(() => _loaderKey = UniqueKey());
+    if (posted == true) _reload();
   }
 
-  bool? _feedConnected;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final mt = AgoraScope.of(context).mastodonTokens;
-    if (_feedConnected == null) {
-      if (mt == null) {
-        _feedConnected = true;
-      } else {
-        mt.restore().then((ok) { if (mounted) setState(() => _feedConnected = ok); });
-      }
+  Future<void> _connect() async {
+    final api = AgoraScope.of(context).agora;
+    try {
+      final url = await api.startFeedLink();
+      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) showAgoraSnack(context, 'Could not open $url');
+    } catch (e) {
+      if (mounted) showAgoraSnack(context, 'Could not connect the feed: $e');
     }
   }
+
+  Widget _notLinked() => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+    mainAxisSize: MainAxisSize.min, children: [
+      const Text('Connect your feed to see posts from people you follow.', textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: _connect, child: const Text('Connect feed')),
+      TextButton(onPressed: _reload, child: const Text('I have connected it')),
+    ])));
 
   @override
   Widget build(BuildContext context) {
-    final services = AgoraScope.of(context);
-    final masto = services.mastodon;
-    if (_feedConnected == null) return const Center(child: CircularProgressIndicator());
-    if (_feedConnected == false) {
-      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
-        mainAxisSize: MainAxisSize.min, children: [
-          const Text('Connect your feed to see posts from people you follow.', textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: () async {
-            try {
-              await services.mastodonTokens!.signIn();
-              if (mounted) setState(() => _feedConnected = true);
-            } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Could not connect the feed: $e');
-            }
-          }, child: const Text('Connect feed')),
-        ])));
-    }
-    return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'New post', onPressed: _compose, child: const Icon(Icons.edit)),
-      body: AgoraLoader<List<MastodonStatus>>(
-        key: _loaderKey,
-        load: () => masto.homeTimeline(),
-        builder: (context, items, reload) => items.isEmpty
-          ? emptyList('Your feed is empty. Follow people you match with to fill it.')
-          : ListView.separated(
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, i) => StatusTile(
-                status: items[i], onReply: (s) => _compose(replyTo: s)))));
+    final api = AgoraScope.of(context).agora;
+    return AgoraLoader<FeedTimeline>(
+      key: _loaderKey,
+      load: () => api.homeFeed(),
+      builder: (context, timeline, reload) {
+        if (!timeline.feedLinked) return _notLinked();
+        final items = timeline.items;
+        return Scaffold(
+          floatingActionButton: FloatingActionButton(
+            tooltip: 'New post', onPressed: _compose, child: const Icon(Icons.edit)),
+          body: items.isEmpty
+            ? emptyList('Your feed is empty. Follow people you match with to fill it.')
+            : ListView.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, i) => StatusTile(
+                  key: ValueKey(items[i].id), status: items[i],
+                  onReply: (s) => _compose(replyTo: s), onBlocked: _reload)));
+      });
+  }
+}
+
+/// The member's own feed token, for actions on the feed engine (like, boost, reply).
+/// Keycloak mode asks them to connect it the first time; dev mode shares the Agora token.
+Future<bool> ensureFeedToken(BuildContext context) async {
+  final mt = AgoraScope.of(context).mastodonTokens;
+  if (mt == null) return true;
+  if (await mt.accessToken() != null || await mt.restore()) return true;
+  try {
+    await mt.signIn();
+    return true;
+  } catch (e) {
+    if (context.mounted) showAgoraSnack(context, 'Could not connect the feed: $e');
+    return false;
   }
 }
 
 class StatusTile extends StatefulWidget {
-  const StatusTile({super.key, required this.status, required this.onReply});
+  const StatusTile({super.key, required this.status, required this.onReply, this.onBlocked});
 
-  final MastodonStatus status;
-  final void Function(MastodonStatus) onReply;
+  final FeedStatus status;
+  final void Function(FeedStatus) onReply;
+  final VoidCallback? onBlocked;
 
   @override
   State<StatusTile> createState() => _StatusTileState();
 }
 
 class _StatusTileState extends State<StatusTile> {
-  late MastodonStatus _s = widget.status.reblog ?? widget.status;
+  late int _favourites = widget.status.favourites;
+  late int _reblogs = widget.status.reblogs;
+  bool _favourited = false;
+  bool _reblogged = false;
 
-  Future<void> _toggle(Future<MastodonStatus> Function() call) async {
+  Future<void> _act(Future<MastodonStatus> Function() call) async {
+    if (!await ensureFeedToken(context)) return;
     try {
-      final updated = await call();
-      if (mounted) setState(() => _s = updated);
+      final s = await call();
+      if (mounted) {
+        setState(() {
+          _favourited = s.favourited;
+          _reblogged = s.reblogged;
+          _favourites = s.favouritesCount;
+          _reblogs = s.reblogsCount;
+        });
+      }
     } catch (e) {
       if (mounted) showAgoraSnack(context, 'Failed: $e');
     }
@@ -100,42 +126,50 @@ class _StatusTileState extends State<StatusTile> {
   Widget build(BuildContext context) {
     final api = AgoraScope.of(context);
     final masto = api.mastodon;
-    final boostedBy = widget.status.reblog != null ? widget.status.account.label : null;
+    final s = widget.status;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (boostedBy != null) Text('$boostedBy boosted', style: Theme.of(context).textTheme.bodySmall),
-        Text('${_s.account.label}  @${_s.account.acct}', style: Theme.of(context).textTheme.titleSmall),
+        Text(s.label, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 4),
-        if (_s.spoilerText.isNotEmpty) Text('CW: ${_s.spoilerText}'),
-        Text(_s.plainText),
+        Text(s.text),
         Row(children: [
-          IconButton(tooltip: 'Reply', icon: const Icon(Icons.reply), onPressed: () => widget.onReply(_s)),
-          Text('${_s.repliesCount}'),
-          IconButton(tooltip: _s.reblogged ? 'Undo boost' : 'Boost',
-            icon: Icon(Icons.repeat, color: _s.reblogged ? Colors.green : null),
-            onPressed: () => _toggle(() => _s.reblogged ? masto.unboost(_s.id) : masto.boost(_s.id))),
-          Text('${_s.reblogsCount}'),
-          IconButton(tooltip: _s.favourited ? 'Unlike' : 'Like',
-            icon: Icon(_s.favourited ? Icons.star : Icons.star_border,
-              color: _s.favourited ? Colors.amber : null),
-            onPressed: () => _toggle(() =>
-              _s.favourited ? masto.unfavourite(_s.id) : masto.favourite(_s.id))),
-          Text('${_s.favouritesCount}'),
+          IconButton(tooltip: 'Reply', icon: const Icon(Icons.reply), onPressed: () => widget.onReply(s)),
+          Text('${s.replies}'),
+          IconButton(tooltip: _reblogged ? 'Undo boost' : 'Boost',
+            icon: Icon(Icons.repeat, color: _reblogged ? Colors.green : null),
+            onPressed: () => _act(() => _reblogged ? masto.unboost(s.id) : masto.boost(s.id))),
+          Text('$_reblogs'),
+          IconButton(tooltip: _favourited ? 'Unlike' : 'Like',
+            icon: Icon(_favourited ? Icons.star : Icons.star_border,
+              color: _favourited ? Colors.amber : null),
+            onPressed: () => _act(() =>
+              _favourited ? masto.unfavourite(s.id) : masto.favourite(s.id))),
+          Text('$_favourites'),
           const Spacer(),
           IconButton(tooltip: 'Discuss in a group', icon: const Icon(Icons.forum_outlined),
             onPressed: () async {
               try {
-                await api.agora.discussPost(_s.id);
+                await api.agora.discussPost(s.id);
                 if (context.mounted) showAgoraSnack(context, 'Discussion group opened in Chats');
               } catch (e) {
                 if (context.mounted) showAgoraSnack(context, 'Failed: $e');
               }
             }),
-          SafetyMenu(name: _s.account.label,
-            onReport: () => reportContent(context, kind: 'feed_status', targetId: _s.id),
-            onBlock: () => confirmBlock(context, _s.account.label,
-              () => masto.block(_s.account.id))),
+          SafetyMenu(name: s.label,
+            onReport: () => reportContent(context, kind: 'feed_status', targetId: s.id,
+              targetUserId: s.authorUserId),
+            // An Agora member is blocked through Agora (which mirrors it to chat and feed);
+            // an outside feed account only on the feed engine.
+            onBlock: () => confirmBlock(context, s.label, () async {
+              final uid = s.authorUserId;
+              if (uid != null) {
+                await api.agora.block(uid);
+              } else {
+                await masto.block(s.accountId);
+              }
+              widget.onBlocked?.call();
+            })),
         ]),
       ]));
   }
@@ -144,7 +178,7 @@ class _StatusTileState extends State<StatusTile> {
 class ComposeSheet extends StatefulWidget {
   const ComposeSheet({super.key, this.replyTo});
 
-  final MastodonStatus? replyTo;
+  final FeedStatus? replyTo;
 
   @override
   State<ComposeSheet> createState() => _ComposeSheetState();
@@ -164,10 +198,17 @@ class _ComposeSheetState extends State<ComposeSheet> {
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
     setState(() => _sending = true);
-    final masto = AgoraScope.of(context).mastodon;
+    final s = AgoraScope.of(context);
     try {
       final r = widget.replyTo;
-      await (r == null ? masto.post(text) : masto.reply(r, text));
+      if (r == null) {
+        await s.agora.createFeedPost(text);
+      } else if (await ensureFeedToken(context)) {
+        await s.mastodon.post(text, inReplyToId: r.id);
+      } else {
+        if (mounted) setState(() => _sending = false);
+        return;
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -181,7 +222,7 @@ class _ComposeSheetState extends State<ComposeSheet> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      if (widget.replyTo != null) Text('Replying to @${widget.replyTo!.account.acct}'),
+      if (widget.replyTo != null) Text('Replying to ${widget.replyTo!.label}'),
       TextField(controller: _ctrl, autofocus: true, maxLines: 5, maxLength: 500,
         decoration: const InputDecoration(hintText: 'Share a thought, a paper, a question')),
       Align(alignment: Alignment.centerRight, child: FilledButton(

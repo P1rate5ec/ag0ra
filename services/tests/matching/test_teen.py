@@ -1,7 +1,7 @@
 """Adults and younger members meet only through groups: suggestions, search and collisions honour it."""
-from agora.core import groups
 from agora.modules.matching import api, service
 from tests.matching.fixtures import BIOLOGIST, PHYSICIST
+from tests.moderation.teen_helpers import chosen_group
 
 
 def _pair(db, make_user, world, minor_name):
@@ -19,8 +19,7 @@ def test_suggestions_exclude_minor_for_adult_and_adult_for_minor_until_shared_gr
     adult, kid = _pair(db, make_user, world, "Kid")
     assert [i["user_id"] for i in service.suggestions(db, adult.id)] == []
     assert [i["user_id"] for i in service.suggestions(db, kid.id)] == []
-    groups.create_group(db, "Lab", adult.id, [adult.id, kid.id])
-    db.commit()
+    chosen_group(db, make_user, adult, kid)  # a group the younger member chose (N2)
     assert [i["user_id"] for i in service.suggestions(db, adult.id)] == [kid.id]
     assert [i["user_id"] for i in service.suggestions(db, kid.id)] == [adult.id]
 
@@ -42,8 +41,7 @@ def test_search_people_hides_minors_from_adults_and_from_viewerless_callers(db, 
     assert kid.id not in [h["user_id"] for h in api.search_people(db, q)]
     other_kid = make_user("K2", age_checked=True, adult_confirmed=False)
     assert kid.id in [h["user_id"] for h in api.search_people(db, q, viewer_id=other_kid.id)]
-    groups.create_group(db, "Lab", adult.id, [adult.id, kid.id])
-    db.commit()
+    chosen_group(db, make_user, adult, kid)  # a group the younger member chose (N2)
     assert kid.id in [h["user_id"] for h in api.search_people(db, q, exclude_user_ids=[adult.id], viewer_id=adult.id)]
     # a minor's search still finds adults (only suggestions are limited for them)
     assert adult.id in [h["user_id"] for h in api.search_people(db, "polymer dynamics light-sheet", viewer_id=kid.id)]

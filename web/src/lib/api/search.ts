@@ -1,5 +1,6 @@
 // Matches services/agora/modules/search/router.py.
 import { http } from "./http";
+import type { MembershipState } from "./groups";
 
 export const SEARCH_TYPES = ["all", "people", "groups", "posts", "papers", "messages"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -15,6 +16,8 @@ export interface SearchResult {
   url: string;
   score: number;
   member?: boolean;
+  /** Groups only: the viewer's own membership state (member, invited, pending, removed, none). */
+  state?: MembershipState;
   year?: number | null;
   doi?: string | null;
   mine?: boolean;

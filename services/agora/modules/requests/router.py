@@ -122,6 +122,12 @@ def decide(interview_id: str, body: DecideIn, p: Principal = Depends(require_mem
 @router.post("/{request_id}/accept")
 def accept(request_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     req, iv = service.accept(db, request_id, p.user_id)
+    # Commit here (not only in get_db) so the outbox opens the intro DM right after commit and the response can still
+    # carry its conversation_id, as before. If the chat engine is down it is null; the worker retries and
+    # GET /requests/interviews shows the link once the DM exists.
+    db.commit()
+    db.refresh(iv)
+    db.refresh(req)
     return {"request": _req(req), "interview": _iv(iv)}
 
 

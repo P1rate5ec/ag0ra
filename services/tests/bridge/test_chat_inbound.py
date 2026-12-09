@@ -12,6 +12,7 @@ from agora.modules.bots import service as bots
 from agora.modules.bridge import inbound
 from agora.modules.moderation.models import Report
 from agora.modules.notifications.models import NotificationItem
+from tests.agents.chat_helpers import post as chat_post
 
 TOKEN = "engine-generated-token"
 URL = "/v1/bridge/zulip/events"
@@ -113,14 +114,17 @@ def test_own_bot_and_duplicates_are_skipped(client, db, world):
     assert len(chat_events(db)) == 1 and len(persisted_chat_events(db)) == 1
 
 
-def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm):
+def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm, monkeypatch):
+    # Needs the agents module on (core.release): at launch it is off and the assistant does not answer (tests/release).
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     a, _b, g = world
     assistant.set_assistant(db, g.id, a.id, True)
     agent = assistant.get_assistant(db, g.id)
     bot_z = rt.agent_user(db, agent).zulip_user_id
     agent_name = rt.agent_user(db, agent).display_name
+    rt.get_settings_row(db, a.id).ai_opt_in = True  # review safety #5: AI reads only senders who opted in
     db.commit()
-    chat.send_channel_message(g.zulip_channel_id, "t1", "We read Smith 2020 today")
+    chat_post(chat, g.zulip_channel_id, "t1", a, "We read Smith 2020 today")  # a member's message (N9 consent)
     fake_llm.responses.append("Summary: Smith 2020")
     rendered = f'<p><span class="user-mention" data-user-id="{bot_z}">@{agent_name}</span> summarize</p>'
     post(client, zmsg(a, g.zulip_channel_id, content=f"@**{agent_name}** summarize", rendered=rendered, topic="t1"))
@@ -131,7 +135,9 @@ def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm):
     assert "42" in chat.called("send_channel_message")[-1][0][2]
 
 
-def test_command_reaches_bot(client, db, world, chat):
+def test_command_reaches_bot(client, db, world, chat, monkeypatch):
+    # Needs the bots module on (core.release): at launch it is off and bot commands are not handled (tests/release).
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     a, _b, g = world
     bots.install(db, g.id, a.id, None, "skill_swap", {})
     db.commit()
@@ -152,7 +158,7 @@ def test_mention_and_dm_become_notifications(client, db, world):
     rendered = '<p><span class="user-mention" data-user-id="12">@Bob</span> look</p>'
     post(client, zmsg(a, g.zulip_channel_id, content="@**Bob** look", rendered=rendered))
     items = db.query(NotificationItem).filter_by(user_id=b.id).all()
-    assert len(items) == 1 and items[0].kind == "chat.message" and items[0].body == "@Bob look"
+    assert len(items) == 1 and items[0].kind == "chat.message" and items[0].body == ""  # third-pass N12: reference only, no text
     assert not db.query(NotificationItem).filter_by(user_id=a.id).all()
 
 
@@ -214,12 +220,24 @@ def test_moderation_removal_deletes_engine_copies(client, db, world, chat, socia
     assert not any(m["id"] == mid for m in chat.messages[g.zulip_channel_id]) and social.get_status(sid) is None
 
 
-def test_removal_failure_is_published(db, world, monkeypatch, chat):
+def test_removal_failure_is_retried_until_the_engine_confirms(db, world, monkeypatch, chat):
+    """Audit M12: an engine outage leaves a pending outbox row (not a one-shot event); the next run converges."""
+    from agora.core import sideeffects
+    from agora.modules.bridge.handlers import REMOVE_CONTENT
+
     a, _b, _g = world
+    real = chat.delete_message
 
     def boom(_mid):
         raise RuntimeError("engine down")
 
     monkeypatch.setattr(chat, "delete_message", boom)
     events.publish(db, "moderation.content_removed", {"kind": "chat_message", "target_id": "5", "user_id": a.id})
-    assert db.query(EventLog).filter_by(type="bridge.removal_failed").count() == 1
+    events.publish(db, "moderation.content_removed", {"kind": "chat_message", "target_id": "5", "user_id": a.id})
+    assert sideeffects.drain(db)["retry"] == 1  # one row (deduplicated by key), failed once, still pending
+    row = db.query(sideeffects.SideEffect).filter_by(kind=REMOVE_CONTENT).one()
+    assert row.status == "pending" and row.attempts == 1 and row.last_error == "RuntimeError"
+    monkeypatch.setattr(chat, "delete_message", real)
+    assert sideeffects.drain(db)["done"] == 1
+    assert chat.called("delete_message") == [(("5",), {})]
+    assert db.query(sideeffects.SideEffect).filter_by(kind=REMOVE_CONTENT).one().status == "done"

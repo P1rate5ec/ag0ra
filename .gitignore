@@ -16,4 +16,3 @@ dist/
 !.env.example
 *.egg-info/
 .agent_team/heldout/
-.agent_team/

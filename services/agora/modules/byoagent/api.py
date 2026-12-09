@@ -66,3 +66,29 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
             "audit": [{"agent_id": a.agent_id, "action": a.action, "outcome": a.outcome, "at": a.created_at} for a in audit],
             "group_grants": [{"id": g.id, "agent_id": g.agent_id, "group_id": g.group_id, "scopes": g.scopes, "created_at": g.created_at,
                               "revoked_at": g.revoked_at} for g in gg]}
+
+
+def revoke_credentials_for_owner(db: Session, owner_id: str) -> dict[str, int]:
+    """"Sign out everywhere" (third-pass audit N6): withdraw every "Connect your AI" consent (OAuth grant: its refresh
+    families and access tokens stop working) and revoke every agt_ token the member's agents hold. The agents and
+    their group grants stay, so the member can mint a new token or reconnect an app; a thief's copies are dead."""
+    from sqlalchemy import update
+
+    from agora.core.ids import utcnow
+
+    from . import oauth_grants
+    from .models import OAuthGrant, OAuthRefresh
+
+    grants_ = db.execute(select(OAuthGrant).where(OAuthGrant.owner_id == owner_id, OAuthGrant.revoked_at.is_(None))).scalars().all()
+    for g in grants_:
+        oauth_grants.revoke_grant(db, g)
+    now = utcnow()
+    refresh = db.execute(update(OAuthRefresh).where(OAuthRefresh.owner_id == owner_id, OAuthRefresh.revoked_at.is_(None))
+                         .values(revoked_at=now).execution_options(synchronize_session=False)).rowcount or 0
+    tokens = db.execute(update(ByoToken).where(ByoToken.owner_id == owner_id, ByoToken.revoked_at.is_(None))
+                        .values(revoked_at=now).execution_options(synchronize_session=False)).rowcount or 0
+    db.flush()
+    if grants_ or tokens:
+        service.audit(db, None, owner_id, "owner.signed_out_everywhere",
+                      detail={"oauth_grants": len(grants_), "tokens": int(tokens), "refresh": int(refresh)})
+    return {"ai_connections": len(grants_), "agent_tokens": int(tokens)}

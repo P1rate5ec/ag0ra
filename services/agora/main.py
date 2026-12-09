@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 import agora.modules
+from agora.core import groups as _core_groups  # noqa: F401  (registers the chat side-effect handlers)
 from agora.core import models as _core_models  # noqa: F401
 from agora.core.config import get_settings
 from agora.core.db import init_db
@@ -61,18 +62,40 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
         if app is not None and router_mod is not None and hasattr(router_mod, "router"):
             app.include_router(router_mod.router, prefix="/v1")
         loaded.append(mod)
+    from agora.core.release_gate import guard_all
+
+    guard_all(loaded)  # calls into an `off` module's api.py raise FeatureUnavailable (third-pass N3)
     return loaded
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
+    if not init_db():
+        log.info("schema is managed by Alembic (create_all off; AGORA_DB_CREATE_ALL=1 enables it for local dev)")
+    chat_safety_gate("api")
     yield
+
+
+def chat_safety_gate(role: str) -> None:
+    """Audit C3: apply and check the chat engine's realm safety settings; in production an open realm stops startup.
+    No-op with the in-memory chat fake or when the bridge module is absent."""
+    try:
+        from agora.modules.bridge import realm_policy
+    except ModuleNotFoundError:
+        return
+    realm_policy.startup_gate(role)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    problems = settings.problems()
+    from agora.core import release
+    from agora.core.auth import dev_auth_problems
+
+    problems = settings.problems() + dev_auth_problems(settings)
+    if settings.is_production:  # fail closed: no manifest, an unknown module or channel, or "all" stops startup
+        problems += release.problems()
+    for p in release.state().warnings + (() if settings.is_production else release.state().problems):
+        log.warning("release: %s", p)
     if problems:  # e.g. dev_auth or the default webhook secret in production: refuse to start
         raise RuntimeError("unsafe settings: " + "; ".join(problems))
     docs = settings.docs_enabled
@@ -80,7 +103,13 @@ def create_app() -> FastAPI:
                   redoc_url="/redoc" if docs else None, openapi_url="/openapi.json" if docs else None)
     app.state.modules = load_modules(app)
     from agora.core.http import install_middleware
+    from agora.core.release_gate import ReleaseGateMiddleware
+    from agora.core.release_routes import router as release_router
 
+    app.include_router(release_router)
+    # Added before the hardening middleware, so it sits inside it: a denied request gets the same headers, rate
+    # limits and access log line as any other 404 (indistinguishable from a route that does not exist).
+    app.add_middleware(ReleaseGateMiddleware)
     install_middleware(app, settings)
 
     @app.get("/healthz", tags=["meta"])
@@ -91,7 +120,10 @@ def create_app() -> FastAPI:
 
     @app.get("/v1/admin/health", tags=["meta"])
     def admin_health(_: Principal = Depends(require_admin)):
-        return {"status": "ok", "env": get_settings().env, "modules": app.state.modules, "failed_modules": FAILED_MODULES}
+        from agora.core import release
+
+        return {"status": "ok", "env": get_settings().env, "modules": app.state.modules, "failed_modules": FAILED_MODULES,
+                "enabled_modules": sorted(n for n in app.state.modules if release.is_running(n))}
 
     @app.get("/readyz", tags=["meta"])
     def readyz():

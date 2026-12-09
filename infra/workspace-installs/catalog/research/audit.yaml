@@ -1,5 +1,5 @@
 # Agora workspace install catalogue: tools added from the field audit of 2026-12-06
-# Evidence: ./shots/workspace-audit/findings-*.md (handoff sections 3 and 4, the swap-table ids, and the paid link-outs).
+# Evidence: /mnt/project-files/workspace-audit/findings-*.md (handoff sections 3 and 4, the swap-table ids, and the paid link-outs).
 # Package names were checked on 2026-12-06 against conda-forge/bioconda channeldata, the Ubuntu noble archive, PyPI and npm.
 # Licences marked 'per conda-forge/bioconda metadata' come from that channeldata; others are from the audit or marked as background knowledge.
 # Install routes are UNVERIFIED (nothing was installed): every entry is verified: false.

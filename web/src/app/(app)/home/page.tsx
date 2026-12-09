@@ -4,22 +4,28 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { feed, groups as groupsApi } from "@/lib/api";
+import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
-import { StatusCard } from "@/components/StatusCard";
+import { Composer } from "@/components/feed/Composer";
+import { FeedList, OfflineNote } from "@/components/feed/FeedList";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
 
-type Tab = "following" | "foryou";
+type Tab = "following" | "foryou" | "saved";
 
 export default function HomePage() {
   const t = useT();
   const [tab, setTab] = useState<Tab>("following");
+  // Your own new posts, shown at once: the feed engine adds a post to timelines in a background job, so the reload
+  // right after posting can come back without it (seen on the test server under load).
+  const [fresh, setFresh] = useState<FeedStatus[]>([]);
   const timeline = useApi(() => feed.homeTimeline());
   const forYou = useApi(() => feed.forYouTimeline());
+  const saved = useApi(() => (tab === "saved" ? feed.bookmarks() : Promise.resolve({ items: [], feed_linked: true })), [tab]);
   const sugg = useApi(() => feed.suggestions());
-  const current = tab === "following" ? timeline : forYou;
+  const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
   // Posting needs a linked feed: show the one-click connect where the composer would be, instead of letting the
   // member write a post that can only fail.
   const unlinked = timeline.data?.feed_linked === false;
@@ -27,20 +33,24 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title={t("home.title")} subtitle={t("home.subtitle")} />
-      {unlinked ? <FeedLinkCard /> : <Composer onPosted={() => { timeline.reload(); setTab("following"); }} />}
+      <OfflineNote />
+      {unlinked ? <FeedLinkCard /> : <Composer onPosted={(_id, st) => {
+        if (st) setFresh((f) => [st, ...f.filter((x) => x.id !== st.id)]);
+        timeline.reload();
+        setTab("following");
+      }} />}
       <BlindSpotCard />
       <div className="tabs" role="tablist" aria-label={t("home.feedTabs")}>
         <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>{t("home.following")}</button>
         <button role="tab" id="tab-foryou" aria-controls="panel" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")}>{t("home.forYou")}</button>
+        <button role="tab" id="tab-saved" aria-controls="panel" aria-selected={tab === "saved"} onClick={() => setTab("saved")}>{t("post.savedTab")}</button>
       </div>
       <div className="stack">
         <section id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          {tab === "saved" && <p className="small muted">{t("post.savedPrivate")}</p>}
           {current.data?.feed_linked === false ? <p className="muted">{t("home.notLinked")}</p>
-            : (
-              <Async state={current} empty={(d) => d.items.length === 0}>
-                {(d) => d.items.map((s) => <StatusCard key={s.id} s={s} />)}
-              </Async>
-            )}
+            : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} empty={tab === "saved" ? t("post.savedEmpty") : t("post.empty")}
+                onReplied={tab === "following" ? timeline.reload : undefined} />}
         </section>
         <aside aria-label={t("home.suggestions")} className="card">
           <h2 className="gh"><Glyph k="bond" />{t("home.suggested")}</h2>
@@ -98,40 +108,5 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
       </span>
       {err && <span className="small muted" role="status">{err}</span>}
     </li>
-  );
-}
-
-function Composer({ onPosted }: { onPosted: () => void }) {
-  const t = useT();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMsg(null);
-    try {
-      await feed.post(text.trim());
-      setText("");
-      setMsg({ ok: true, text: t("home.posted") });
-      onPosted();
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : t("home.postFailed") });
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form className="card stack" onSubmit={submit} aria-labelledby="compose-h">
-      <h2 id="compose-h" className="gh flush"><Glyph k="write" />{t("home.compose")}</h2>
-      <label htmlFor="compose-text" className="sr-only">{t("home.yourPost")}</label>
-      <textarea id="compose-text" maxLength={500} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder={t("home.placeholder")} />
-      <div className="spread">
-        <span className="small muted">{t("home.charsLeft", { n: 500 - text.length })} <Link href="/settings">{t("home.settingsLink")}</Link></span>
-        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !text.trim()}>{busy ? t("home.posting") : t("home.post")}</button>
-      </div>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small muted" : "alert alert-error"}>{msg.text}</p>}
-    </form>
   );
 }

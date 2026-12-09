@@ -1,7 +1,8 @@
 # vault: Idea Vault with proof of priority
 
 A private space for unpublished ideas and data (spec: Standout 1; privacy promise, Encryption bullet).
-**End-to-end encrypted**: the server stores only client-encrypted ciphertext, wrapped keys and the SHA-256 the
+**Encrypted on the member's device** (not independently reviewed yet, so the copy must not say "end-to-end
+encrypted" until an outside review is done): the server stores only client-encrypted ciphertext, wrapped keys and the SHA-256 the
 client supplies. Each entry gets a hash-only seal (`seal.api.seal_hash`), so the timestamp proves the content
 existed no later than that time, without the server ever seeing it. Entries can be shared with one connection,
 view-only, watermarked and expiring.
@@ -10,7 +11,32 @@ view-only, watermarked and expiring.
 check that the supplied sha256 matches the plaintext (the owner can check, and a third party can check once the
 content is disclosed); "view-only" and the watermark are enforced by honest clients only (a recipient can always
 screenshot); no forward secrecy for identity keys; one identity key per user (multi-device key sync is TODO; lost-device recovery: see "Key recovery");
-public keys are trust-on-first-use (no key verification UI yet); revocation cannot un-see content already opened; replacing a key with `PUT /keys/me` makes envelopes wrapped to the old key unreadable, so clients must re-wrap their entry keys first.
+public keys are distributed by the server: members can compare fingerprints / safety numbers (see "Key changes"), but the web client
+itself is served by Agora, so a malicious server could still ship bad JavaScript; revocation cannot un-see content already opened;
+replacing a key with `PUT /keys/me` makes envelopes wrapped to the old key unreadable, so clients must re-wrap their entry keys first.
+
+## Key changes (audit H8)
+A key can no longer be replaced silently. `PUT /vault/keys/me`:
+- first key: just `{public_key}`. The same key again: no-op (another device, a restore).
+- a different key: needs `expected_fingerprint` = fingerprint of the current key (else 409 `{code: "key_exists",
+  current_fingerprint}`) AND a sign-in within the last 5 minutes (token `auth_time`, `iat` as fallback; else 401
+  `{code: "reauth_required", max_age: 300}`; the web client then re-runs the OIDC flow with `max_age=0&prompt=login`).
+- on replacement: history row kept (`vault_key_history`: fingerprint, created_at, retired_at), the member gets
+  `security.vault_key_changed`, every connection (not blocked) gets `vault.contact_key_changed`, owners whose recovery
+  shares this member holds get `security.vault_recovery_contact_key_changed`, event `vault.key_changed` is published,
+  and open shares to the member are marked `recipient_key_changed` (they were wrapped to the old key).
+- **Cool-down (warning, not a lock-out):** for 72 hours after a change, `POST /entries/{id}/shares` to that member
+  is refused (409) unless the sharer sends `acknowledge_key_change: true`; the web shows the warning and the safety
+  number first. A lock-out was not chosen because a member who really lost a device must be able to receive again
+  the same day; the alerts plus the explicit acknowledgement are the defence against a stolen session.
+- Shares may send `recipient_fingerprint` (the key the client wrapped to); a mismatch is a 409.
+
+**Fingerprint** = hex `SHA-256("agora-vault/v1|fingerprint" || raw 32-byte public key)`.
+**Safety number** = `SHA-512("agora-vault/v1|safety|" + fpLow + "|" + fpHigh)` (fingerprints sorted), 12 groups of 5
+digits: big-endian uint of bytes `[5i, 5i+5)` mod 100000. Web: `web/src/lib/vault/fingerprint.ts` (same vectors as
+Python). Clients compute both from the key they actually wrap to; the server's copies are a convenience. Per-viewer
+verification (`vault_key_verifications`) records the fingerprint a member compared out of band; status becomes
+`changed` when the contact's key no longer matches it.
 
 ## Crypto protocol `agora-vault/v1` (implement this byte-exact on web and mobile)
 Primitives: X25519, HKDF-SHA256, AES-256-GCM (12-byte nonce, 16-byte tag appended to ciphertext, as WebCrypto
@@ -22,8 +48,17 @@ Python reference implementation: `protocol.py` (used by the tests).
    base64): `PUT /v1/vault/keys/me {"public_key"}`.
 2. **Entry key** `K`: 32 random bytes per entry.
 3. **Content**: `nonce` = 12 random bytes; `ciphertext = AES-256-GCM(K, nonce, plaintext, aad="agora-vault/v1|content")`.
-   `sha256 = hex(SHA-256(plaintext))`, lowercase. Optional `encrypted_meta` (for example a title) is
-   `{"nonce": b64, "ct": b64}` with `AES-256-GCM(K, nonce, utf8 JSON, aad="agora-vault/v1|meta")`; the server stores it opaque.
+   Content commitment (sent in the `sha256` field, name kept for compatibility), `commit_alg`:
+   - `"hmac-sha256-salted/v2"` (current web client, Kimi H3): `salt` = 32 random bytes,
+     `sha256 = hex(HMAC-SHA256(key=salt, "agora-vault/v2|commit|" || plaintext))`. The salt goes ONLY inside
+     `encrypted_meta` as `commit_salt` (b64), so the sealed value cannot be dictionary-tested without K. To prove
+     content to a third party, reveal the plaintext and that entry's salt (`protocol.verify_commitment`).
+     `encrypted_meta` is required for v2.
+   - `"sha256"` (legacy, default when omitted; current mobile client): `hex(SHA-256(plaintext))`. Accepted so older
+     clients keep working, but guessable content can be tested offline against it; entries report
+     `commitment_legacy: true`. Rows created before migration `c4f2a8e6b1d3` are all `"sha256"`.
+   `encrypted_meta` (`{"commit_salt"?, "title"?}`) is `{"nonce": b64, "ct": b64}` with
+   `AES-256-GCM(K, nonce, utf8 JSON, aad="agora-vault/v1|meta")`; the server stores it opaque.
 4. **Wrap `K` to a public key `R`** (used for the owner's own copy and for each share):
    ```
    (e, E) = fresh ephemeral X25519 key pair          E, R = raw 32-byte public keys
@@ -34,7 +69,7 @@ Python reference implementation: `protocol.py` (used by the tests).
    envelope = {"v": 1, "alg": "x25519-hkdf-sha256-aes256gcm", "epk": b64(E), "nonce": b64(n), "ct": b64(ct)}
    ```
    Unwrap with the private key `r`: `ss = X25519(r, E)`, same HKDF and AES-GCM with `aad = E || R` (R = own public key).
-5. **Create**: `POST /v1/vault/entries {ciphertext, nonce, owner_wrapped_key: envelope-to-self, sha256, kind, encrypted_meta?}`.
+5. **Create**: `POST /v1/vault/entries {ciphertext, nonce, owner_wrapped_key: envelope-to-self, sha256, commit_alg?, kind, encrypted_meta?}`.
 6. **Share**: fetch the recipient's key `GET /v1/vault/keys/{user_id}` (only visible between connections), unwrap `K`
    locally, wrap it to the recipient, `POST /v1/vault/entries/{id}/shares {recipient_id, wrapped_key, expires_in_hours | expires_at}`.
 7. **Open a share**: `GET /v1/vault/shares/{id}/content` returns ciphertext, nonce, wrapped_key (to the recipient),
@@ -42,13 +77,20 @@ Python reference implementation: `protocol.py` (used by the tests).
    export/copy, and drop decrypted content from memory when closed.
 
 ## Routes (under /v1)
-- `PUT /vault/keys/me` (human) register/replace own X25519 public key
-- `GET /vault/keys/{user_id}` self or a connection (not blocked), else 404
+- `PUT /vault/keys/me` (human) register own X25519 public key; replacing needs `expected_fingerprint` + recent sign-in (see "Key changes")
+- `GET /vault/keys/me/history` my key history (fingerprints, created/retired)
+- `GET /vault/keys/{user_id}` self or a connection (not blocked), else 404; includes `fingerprint`, `changed_at`, `recently_changed`
+- `GET /vault/keys/{user_id}/fingerprint` the above + my `verified_fingerprint`, `status` verified | unverified | changed
+- `GET /vault/keys/{user_id}/safety-number` safety number for (my key, their key)
+- `POST /vault/keys/{user_id}/verify {fingerprint}` (human) record that I compared it (409 if not current); `DELETE` forgets it
 - `POST /vault/entries` create (returns id, sha256, seal_id, timestamp; no content echo)
 - `GET /vault/entries` own list (no content) / `GET /vault/entries/{id}` own entry with ciphertext
-- `DELETE /vault/entries/{id}` (human) delete entry and its shares; the seal (bare hash) remains as evidence
+- `DELETE /vault/entries/{id}` (human) delete entry and its shares; the seal (commitment + timestamp) remains as
+  evidence. A v2 commitment is useless without the salt, which is deleted with the entry; a legacy `sha256` seal
+  keeps its unkeyed hash (the append-only chain and external timestamps commit to it)
 - `GET /vault/entries/{id}/proof` seal proof bundle (offline-verifiable, see seal README)
-- `POST /vault/entries/{id}/shares` (human) share with a connection; max 90 days, default 72 h
+- `POST /vault/entries/{id}/shares` (human) share with a connection; max 90 days, default 72 h; optional
+  `recipient_fingerprint`, `acknowledge_key_change` (needed for 72 h after the recipient changed key)
 - `GET /vault/entries/{id}/shares`, `GET /vault/entries/{id}/access-log` owner only
 - `POST /vault/shares/{id}/revoke` owner only
 - `GET /vault/shared-with-me` active shares for me
@@ -111,18 +153,20 @@ Notifications: `security.vault_recovery_started|approved|declined|contact_left` 
 
 ## api.py
 - `public_key(db, user_id) -> str | None`
+- `key_fingerprint(db, user_id) -> str | None`
 - `has_recovery_backup(db, user_id) -> bool` (for security checklists)
 - `entry_seal_id(db, entry_id) -> str | None`
 - `entry_owner_id(db, entry_id) -> str | None` (read-only; lets a caller check ownership before citing an entry.
   A share is view-only and gives the recipient no right to cite the entry or see its seal)
-- `export_user_data(db, user_id) -> dict` (ciphertext as stored; only the user's client can decrypt; includes `recovery`: backup, trusted contacts, held shares, requests)
+- `export_user_data(db, user_id) -> dict` (ciphertext as stored; only the user's client can decrypt; includes `recovery`: backup, trusted contacts, held shares, requests; `key_history`, `verified_keys`)
 - `delete_user_data(db, user_id) -> None`
 
 ## Events
-Publishes `vault.entry_created` {entry_id, owner_id, seal_id}, `vault.shared` {share_id, entry_id, owner_id,
+Publishes `vault.key_changed` {user_id, fingerprint, previous_fingerprint} (+ notifications above),
+`vault.entry_created` {entry_id, owner_id, seal_id}, `vault.shared` {share_id, entry_id, owner_id,
 recipient_id} (+ notification `vault.shared` to the recipient). Consumes `user.deleted` (deletes entries,
 shares to/from the user, the key, the recovery backup, requests and shares held for others (owners are told); seals stay as anonymised hashes via the seal module).
 
 ## Depends on
-`seal.api.seal_hash/get_seal/proof_bundle`, `requests.api.are_connected` (fails closed if missing),
+`seal.api.seal_hash/get_seal/proof_bundle`, `requests.api.are_connected` (fails closed if missing), `requests.api.connections_of` (key-change notices),
 `moderation.api.is_blocked`.

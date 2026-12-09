@@ -26,7 +26,12 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
 - `GET /sessions` -> `{items: [{id, device, started_at, last_active_at, current}]}` newest activity first. `device` is
   built from the apps used in the session ("Agora on the web · Chat"); `current` from the caller's token `sid`. No IPs.
 - `DELETE /sessions/{id}` -> `{ended: true}`; 404 when the session is not the caller's.
-- `POST /sign-out-everywhere` -> `{ended: <count>}` (all sessions, including this one: the web app signs in again).
+- `POST /sign-out-everywhere` -> `{ended: <count|null>, sign_in: "queued"|"no_sign_in_account", revoked: {ai_connections,
+  agent_tokens, push_devices}, chat, feed}` (third-pass N6, `signout.py`): all Keycloak sessions (logout through the side-effect
+  outbox `security.keycloak_logout_all`, retried while Keycloak is down; `ended` is null then), every Connect-your-AI grant and
+  agt_ token, every push registration. `chat`/`feed`: `queued` when the bridge offers `end_user_sessions` /
+  `revoke_user_tokens` (outbox `security.engine_signout`), else `not_supported` (the engines have no such admin call today),
+  `no_account` when there is none. Never claims more than it did.
 - `GET /setup/{totp|passkey|recovery-codes|password}` -> `{method, action, url}`; action is `CONFIGURE_TOTP`,
   `webauthn-register-passwordless`, `CONFIGURE_RECOVERY_AUTHN_CODES` or `UPDATE_PASSWORD`. The URL has no PKCE values:
   the web app adds `kc_action` to its own PKCE sign-in request (see `web/src/components/security/`).
@@ -37,7 +42,8 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
 - `security_summary(db, user_id) -> {available, two_factor, passkeys, recovery_codes, sessions_count, open_items}`
   (never raises when sign-in is down: `available: false`).
 - `export_user_data(db, user_id) -> {known_sign_in_devices: [...]}` (account export).
-- `prune_fingerprints(db, now=None) -> int`; `PERIODIC_JOBS = [("security.prune_fingerprints", ..., 86400)]`.
+- `prune_fingerprints(db, now=None) -> int`; `poll_keycloak_events(db, now=None)`; `mark_webhook_ok(db)` (account calls it
+  after a verified webhook). `PERIODIC_JOBS`: `security.prune_fingerprints` (daily), `security.poll_keycloak_events` (60 s).
 
 ## Events
 Consumes `account.keycloak_event` (published by account's Keycloak webhook for user events it does not handle itself;
@@ -53,6 +59,9 @@ Consumes `user.deleted` (drops fingerprints). Publishes `security.session_ended 
 - Never run against a real Keycloak. Admin API paths and shapes are from the Keycloak docs; recovery codes left
   (`credentialData.remainingCodes`) is read if present, else null.
 - Keycloak's admin session list has no browser/OS, so device names come from the client apps in the session.
-- Sign-in alerts need a webhook event listener in Keycloak (not installed yet; see infra/keycloak/README.md). Keycloak's
+- Sign-in alerts (third-pass N16, `eventfeed.py`): the worker polls Keycloak's stored user events through the admin API
+  (needs realm-management view-events; docs/NEEDS_HUMAN.md) and hands each to account.api.handle_keycloak_event; a webhook
+  listener still works too. Table `security_event_feeds` (source poll|webhook, cursor_ms, seen_ids, last_ok_at, last_error).
+  `login_alerts` and the checkup item are true only while a feed worked recently (poll 15 min, webhook 30 days). Keycloak's
   standard events carry no user agent, so the label is often just "an unrecognised browser" unless the listener adds one;
   the IP prefix still separates places.

@@ -83,3 +83,14 @@ class PersonaIn(BaseModel):
     pen_name: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{2,59}$")
     enabled: bool = True
     show_badges: list[Literal["orcid", "career", "industry"]] = Field(default_factory=list)
+
+
+class ChapterIn(BaseModel):
+    data: ProfileIn = Field(default_factory=ProfileIn)
+    skip: bool = False
+
+
+class PreviewIn(BaseModel):
+    """Visibility choices not saved yet (empty: the saved ones)."""
+
+    visibility: dict[str, Level] | None = None

@@ -189,6 +189,7 @@ def nominate_arbiter(db: Session, deal_id: str, user_id: str, arbiter_id: str) -
         raise BadRequest("this arbiter is not at arm's length: " + "; ".join(ties))
     if expertise_ok(db, deal, arbiter_id) is False:
         raise BadRequest("this arbiter does not have the expertise named on the deal card")
+    deal.arbiter_id = arbiter_id  # indexed lookup for arbiter_deal_ids (audit M4)
     deal.meta = {**(deal.meta or {}), "arbiter": {"user_id": arbiter_id, "status": "nominated",
                                                   "nominated_by": user_id, "pubkey": None}}
     # a new arbiter changes the terms: both sides sign again
@@ -268,6 +269,8 @@ def decide(db: Session, deal_id: str, user_id: str, outcome: str, buyer_bps: int
     if deal.state != "disputed" or not deal.dispute_id:
         raise Conflict("the arbiter decides only on a disputed deal")
     d = db.get(EscrowDispute, deal.dispute_id)
+    if d is not None and d.status != "open":
+        raise Conflict(f"this dispute is already {d.status}")
     if d is not None:
         d.status, d.resolution = "resolved", {**split, "outcome": outcome, "by": "arbiter"}
     return apply_resolution(db, deal.dispute_id, split, actor=user_id)

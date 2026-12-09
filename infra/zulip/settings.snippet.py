@@ -32,10 +32,15 @@ SOCIAL_AUTH_OIDC_ENABLED_IDPS = {
 # https://zulip.readthedocs.io/en/latest/production/authentication-methods.html#openid-connect
 SOCIAL_AUTH_OIDC_FULL_NAME_VALIDATED = True
 
-# --- Video calls: our self-hosted Jitsi ----------------------------------------------------------------------------
+# --- Video calls: Agora's own Jitsi, through Agora's signed-link page -------------------------------------------
 # https://zulip.readthedocs.io/en/latest/production/video-calls.html#jitsi-meet  (server-wide default URL)
-# Realm choice "Jitsi Meet" is the Zulip default; with this setting the call button creates rooms on our server.
-JITSI_SERVER_URL = "https://meet.<DOMAIN>"
+# LIVE value: SETTING_JITSI_SERVER_URL in infra/docker-compose.yml (third-pass audit N7). NOT meet.<DOMAIN> directly:
+# Agora's Jitsi only admits a JWT that Agora signs, and the engine cannot sign one. The call button appends a random id
+# (https://app.<DOMAIN>/meet/chat/<id>); that page asks the API (meet module, kind "chat") for a short-lived signed
+# join link for the signed-in member. The organization's own value is pinned to the same URL by realm_policy.py.
+JITSI_SERVER_URL = "https://app.<DOMAIN>/meet/chat"
+# Server-side link previews off (they make the engine fetch any URL a member posts).
+INLINE_URL_EMBED_PREVIEW = False
 
 # --- Object storage: MinIO ---------------------------------------------------------------------------------------
 # https://zulip.readthedocs.io/en/latest/production/upload-backends.html#s3-backend-configuration

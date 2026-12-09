@@ -5,17 +5,29 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
-from agora.core import events
+from agora.core import events, sideeffects
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from . import safety
+from . import reports, safety
+
+# The engine side of blocks (outbox handler bodies, nightly reconcile) lives in engine_blocks.py; these names stay
+# importable from here (handlers.py, api.py, block/unblock below).
+from .engine_blocks import (  # noqa: F401
+    CHAT_BLOCK,
+    FEED_BLOCK,
+    _enqueue_engine_block,
+    apply_chat_block,
+    apply_feed_block,
+    engine_block_key,
+    reconcile_engine_blocks,
+)
 from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
@@ -44,6 +56,10 @@ def blocked_ids(db: Session, user_id: str) -> set[str]:
     return {b if a == user_id else a for a, b in rows}
 
 
+def blocked_by(db: Session, user_id: str) -> set[str]:
+    return set(db.execute(select(Block.blocker_id).where(Block.blocked_id == user_id)).scalars())
+
+
 def blocks_by(db: Session, user_id: str) -> list[Block]:
     return list(db.execute(select(Block).where(Block.blocker_id == user_id).order_by(Block.created_at)).scalars())
 
@@ -60,7 +76,7 @@ def block(db: Session, blocker_id: str, blocked_id: str) -> Block:
         row = Block(blocker_id=blocker_id, blocked_id=blocked_id)
         db.add(row)
         db.flush()
-        _bridge_block(me, target, True)
+        _enqueue_engine_block(db, blocker_id, blocked_id)
         audit(db, blocker_id, "block", "user", blocked_id)
         events.publish(db, "moderation.blocked", {"blocker_id": blocker_id, "blocked_id": blocked_id})
     return row
@@ -72,30 +88,11 @@ def unblock(db: Session, blocker_id: str, blocked_id: str) -> bool:
         return False
     db.delete(row)
     db.flush()
-    me, target = db.get(User, blocker_id), db.get(User, blocked_id)
-    if me and target:
-        _bridge_block(me, target, False, keep_chat=safety.is_muted(db, blocker_id, blocked_id))  # a mute keeps the chat mute
+    _enqueue_engine_block(db, blocker_id, blocked_id)  # the chat handler keeps the chat mute while a personal mute stands
     audit(db, blocker_id, "unblock", "user", blocked_id)
     events.publish(db, "moderation.unblocked", {"blocker_id": blocker_id, "blocked_id": blocked_id})
     return True
 
-
-def _bridge_block(me: User, target: User, on: bool, keep_chat: bool = False) -> None:
-    """Apply the block on Zulip (mute) and Mastodon (block). Bridge failures never undo the block in Agora."""
-    try:
-        if me.zulip_user_id and target.zulip_user_id and not keep_chat:
-            get_chat_bridge().set_muted(me.zulip_user_id, target.zulip_user_id, on)
-    except Exception:
-        log.exception("zulip mute failed")
-    try:
-        if me.mastodon_account_id and target.mastodon_account_id:
-            social = get_social_bridge()
-            if on:
-                social.block(me.mastodon_account_id, target.mastodon_account_id)
-            elif hasattr(social, "unblock"):
-                social.unblock(me.mastodon_account_id, target.mastodon_account_id)
-    except Exception:
-        log.exception("mastodon block failed")
 
 
 # ---------------------------------------------------------------- reports
@@ -107,12 +104,17 @@ def create_report(
         raise BadRequest(f"target kind must be one of {', '.join(TARGET_KINDS)}")
     if reason not in REASONS:
         raise BadRequest(f"reason must be one of {', '.join(REASONS)}")
-    if kind in _USER_KINDS:
+    claimed = None
+    if reporter_id is not None:  # a member's report: the target comes from the reported object (audit N11)
+        claimed = target_user_id if target_user_id and target_user_id != target_id else None
+        target_user_id = reports.bind_target(db, kind, target_id)
+    elif kind in _USER_KINDS:
         target_user_id = target_user_id or target_id
     if reporter_id and target_user_id == reporter_id:
         raise BadRequest("you cannot report yourself")
     rep = Report(
         reporter_id=reporter_id, source=source, target_kind=kind, target_id=target_id, target_user_id=target_user_id,
+        claimed_user_id=claimed,
         reason=reason, details=details[:2000], evidence_ids=list(evidence_ids or [])[:10],
     )
     db.add(rep)
@@ -123,6 +125,7 @@ def create_report(
 
 def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reasons: list[str]) -> Report | None:
     """Queue content that failed the filter (one open item per target). Stores reason codes, never the text."""
+    serialize(db, f"moderation.auto_flag:{kind}:{target_id}")
     dup = db.execute(select(Report.id).where(Report.target_kind == kind, Report.target_id == target_id, Report.source == "auto")).first()
     if dup:
         return None
@@ -132,8 +135,10 @@ def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reaso
 
 def queue(db: Session, status: str | None = "open", limit: int = 50, offset: int = 0) -> list[Report]:
     stmt = select(Report).order_by(Report.created_at).limit(min(limit, 200)).offset(offset)
-    if status == "pending":
+    if status == "pending":  # open, assigned and awaiting a second moderator
         stmt = stmt.where(Report.status != "resolved")
+    elif status == "open":  # needs action: new reports and bans waiting for a second moderator (audit N11)
+        stmt = stmt.where(Report.status.in_(("open", reports.AWAITING)))
     elif status:
         stmt = stmt.where(Report.status == status)
     return list(db.execute(stmt).scalars())
@@ -150,24 +155,27 @@ def assign(db: Session, report_id: str, moderator_id: str) -> Report:
     rep = _report(db, report_id)
     if rep.status == "resolved":
         raise Conflict("already resolved")
-    rep.status, rep.assigned_to = "assigned", moderator_id
+    rep.status, rep.assigned_to = ("assigned" if rep.status != reports.AWAITING else rep.status), moderator_id
     audit(db, moderator_id, "report.assign", "report", rep.id)
     return rep
 
 
-def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "") -> Report:
+def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "", actor_is_admin: bool = False,
+            target_user_id: str | None = None) -> Report:
+    """Rules in reports.py (audit N11): server-bound targets, no acting on your own report, two-person bans."""
     if action not in RESOLUTIONS:
         raise BadRequest(f"action must be one of {', '.join(RESOLUTIONS)}")
+    serialize(db, f"moderation.resolve:{report_id}")
     rep = _report(db, report_id)
-    if rep.status == "resolved":
-        raise Conflict("already resolved")
-    if action != "dismiss" and not rep.target_user_id:
-        raise BadRequest("this report has no target user to act on")
-    if action in ("suspend", "ban") and rep.target_user_id == moderator_id:
-        raise Forbidden("you cannot suspend or ban yourself")
+    db.refresh(rep)
+    return reports.resolve(db, rep, moderator_id, action, note, actor_is_admin, target_user_id)
+
+
+def apply_resolution(db: Session, rep: Report, moderator_id: str, action: str, note: str = "") -> Report:
     rep.status, rep.resolution, rep.resolution_note = "resolved", action, note[:2000]
     rep.resolved_by, rep.resolved_at = moderator_id, utcnow()
-    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id, {"target_user_id": rep.target_user_id})
+    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id,
+          {"target_user_id": rep.target_user_id, "proposed_by": rep.proposed_by})
     if action != "dismiss" and rep.target_user_id:
         act = ModAction(user_id=rep.target_user_id, kind=action, report_id=rep.id, reason=note[:2000], actor_id=moderator_id)
         db.add(act)
@@ -189,18 +197,26 @@ def _enforce(db: Session, user_id: str, kind: str, act: ModAction, actor_id: str
     if user is None:
         raise NotFound("user not found")
     user.status = "banned"  # suspend and ban both stop sign-in (auth rejects banned); the action row keeps the difference
-    try:
-        if user.zulip_user_id:
-            get_chat_bridge().deactivate_user(user.zulip_user_id)
-    except Exception:
-        log.exception("zulip deactivate failed")
-    try:
-        if user.mastodon_account_id:
-            get_social_bridge().suspend_account(user.mastodon_account_id)
-    except Exception:
-        log.exception("mastodon suspend failed")
+    # Engine side after commit, retried (outbox). The handlers re-check that the account is still banned.
+    sideeffects.enqueue(db, CHAT_DEACTIVATE, {"user_id": user_id}, key=f"{CHAT_DEACTIVATE}:{user_id}")
+    sideeffects.enqueue(db, FEED_SUSPEND, {"user_id": user_id}, key=f"{FEED_SUSPEND}:{user_id}")
     events.publish(db, "user.banned", {"user_id": user_id, "kind": kind, "action_id": act.id, "by": actor_id})
     notify(db, user_id, "moderation.suspended", "Your account was restricted", "You may appeal this decision.", {"action_id": act.id})
+
+
+CHAT_DEACTIVATE, FEED_SUSPEND = "moderation.chat_deactivate", "moderation.feed_suspend"
+
+
+def apply_chat_deactivate(db: Session, user_id: str) -> None:
+    user = db.get(User, user_id)
+    if user is not None and user.status == "banned" and user.zulip_user_id:
+        get_chat_bridge().deactivate_user(user.zulip_user_id)
+
+
+def apply_feed_suspend(db: Session, user_id: str) -> None:
+    user = db.get(User, user_id)
+    if user is not None and user.status == "banned" and user.mastodon_account_id:
+        get_social_bridge().suspend_account(user.mastodon_account_id)
 
 
 def ban_user(db: Session, user_id: str, actor_id: str, kind: str = "ban", reason: str = "") -> ModAction:
@@ -257,6 +273,9 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
     act = db.get(ModAction, ap.action_id)
     if act and act.user_id == moderator_id:
         raise Forbidden("you cannot decide your own appeal")
+    proposer = db.get(Report, act.report_id).proposed_by if act and act.report_id and db.get(Report, act.report_id) else None
+    if act and moderator_id in (act.actor_id, proposer):
+        raise Forbidden("another moderator must decide an appeal against your own action")
     ap.status, ap.decided_by, ap.decision_note = ("overturned" if overturn else "upheld"), moderator_id, note[:2000]
     audit(db, moderator_id, f"appeal.{ap.status}", "appeal", ap.id)
     if overturn and act:
@@ -277,8 +296,17 @@ def audit_log(db: Session, limit: int = 100, offset: int = 0) -> list[AuditLog]:
 
 
 # ---------------------------------------------------------------- rate limiting
+def serialize(db: Session, key: str) -> None:
+    """Serialize a check-then-insert on `key` until the caller's transaction ends (audit M2). Postgres: a
+    transaction-scoped advisory lock, shared by every app process on the database. SQLite serializes writers."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": key})
+
+
 def allow_action(db: Session, user_id: str, action: str, limit: int, per_seconds: int) -> bool:
-    """Sliding window: allow (and record) if fewer than `limit` of `action` happened in the last `per_seconds`."""
+    """Sliding window: allow (and record) if fewer than `limit` of `action` happened in the last `per_seconds`.
+    The count and the insert run under a per-(user, action) lock, so parallel requests cannot exceed `limit`."""
+    serialize(db, f"moderation.rate:{user_id}:{action}")
     now = utcnow()
     cutoff = now - timedelta(seconds=per_seconds)
     db.execute(delete(RateEvent).where(RateEvent.created_at < now - timedelta(days=1), RateEvent.action == action))

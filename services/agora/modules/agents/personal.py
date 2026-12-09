@@ -14,6 +14,7 @@ from agora.core.models import User
 from agora.core.notify import notify
 
 from . import runtime as rt
+from .consent import ai_visible
 from .models import Agent, Approval, Prescreen
 
 MAX_PRESCREEN_TURNS = 4
@@ -37,6 +38,9 @@ def get_personal(db: Session, owner_id: str) -> Agent | None:
 
 
 def require_personal(db: Session, owner_id: str) -> Agent:
+    owner = db.get(User, owner_id)
+    if owner is None or owner.status != "active":
+        raise Forbidden("this account is not active")
     if not rt.has_opted_in(db, owner_id):
         raise Forbidden("turn on AI features in your agent settings first")
     agent = get_personal(db, owner_id)
@@ -74,7 +78,7 @@ def brief(db: Session, owner_id: str, period: str = "weekly") -> str:
     for g in core_groups.groups_of(db, owner_id):
         if g.ai_policy == "humans_only" or not g.zulip_channel_id or g.status != "open":
             continue
-        msgs = chat.get_messages(g.zulip_channel_id, limit=limit)
+        msgs = ai_visible(db, g, chat.get_messages(g.zulip_channel_id, limit=limit))  # audit N9: consented, forward only
         if msgs:
             text = "\n".join(f"- [{m.get('topic') or 'general'}] {m.get('sender_name')}: {m.get('content')}" for m in msgs)
             blocks.append((f"messages in group '{g.name}'", text))
@@ -85,6 +89,24 @@ def brief(db: Session, owner_id: str, period: str = "weekly") -> str:
     rt.audit(db, agent, "personal.brief", actor_id=owner_id, detail={"groups": len(blocks), "period": period})
     notify(db, owner_id, "agents.brief", f"Your {period} brief is ready", "", {"agent_id": agent.id})
     return text
+
+
+def recipient_profile(db: Session, owner_id: str, target_id: str) -> dict:
+    """What an intro draft may know about the recipient (audit N9): nothing beyond the name unless the recipient turned
+    AI on, and then only fields that are both AI-shareable and visible to the owner (profile.api.visible_profile)."""
+    target = db.get(User, target_id)
+    out: dict = {"display_name": target.display_name if target else ""}
+    if target is None or not rt.has_opted_in(db, target_id):
+        return out
+    try:
+        from agora.modules.profile import api as profile_api
+
+        seen = profile_api.visible_profile(db, target_id, owner_id) or {}
+    except Exception:  # noqa: BLE001 - profile module missing: share nothing more
+        return out
+    shareable = rt.shareable_profile(db, target_id)
+    out.update({k: v for k, v in shareable.items() if k in seen and k not in ("user_id", "display_name")})
+    return out
 
 
 def _create_approval(db: Session, agent: Agent, action: str, payload: dict) -> Approval:
@@ -113,7 +135,7 @@ def draft(db: Session, owner_id: str, kind: str, instructions: str, group_id: st
             raise BadRequest("target_user_id required for an intro note")
         if _blocked(db, owner_id, target_user_id):
             raise Forbidden("not available")
-        blocks.append(("recipient's shareable profile", json.dumps(rt.shareable_profile(db, target_user_id))))
+        blocks.append(("recipient's shareable profile", json.dumps(recipient_profile(db, owner_id, target_user_id))))
         task = "Draft a short, friendly intro note from the owner to the recipient, for the owner to review."
     text = _ask(db, agent, f"draft_{kind}", task, blocks)
     return _create_approval(db, agent, kind, {"text": text, "group_id": group_id, "topic": topic or "general",
@@ -160,7 +182,8 @@ def suggest_people(db: Session, owner_id: str, limit: int = 5) -> list[dict]:
     try:
         from agora.modules.matching import api as matching_api
 
-        hits = matching_api.search_people(db, text, exclude_user_ids=(owner_id,), limit=limit * 2)
+        hits = matching_api.search_people(db, text, exclude_user_ids=(owner_id,), limit=limit * 2, viewer_id=owner_id,
+                                          basis="matching")  # own-profile query; why names only what owner sees
     except Exception:  # noqa: BLE001
         hits = []
     out = [h for h in hits if not _blocked(db, owner_id, h["user_id"])

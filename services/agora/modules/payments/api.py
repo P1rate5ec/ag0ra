@@ -4,6 +4,8 @@ Wallets record funds held by a licensed partner (Stripe) or the group's own BTCP
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,16 @@ from . import ledger
 from .killswitch import require_payments_open
 from .ledger import IdempotencyConflict  # noqa: F401  (re-exported for callers)
 from .models import Checkout, ContributionRequest, Wallet
+
+
+def _process_webhook_inbox(db: Session, now: datetime | None = None) -> dict:
+    from .inbox import process_pending
+
+    return process_pending(db, now)
+
+
+# Worker: retry pending provider webhooks (audit C5); dead-letters them after the retry window.
+PERIODIC_JOBS = [("payments.process_webhook_inbox", _process_webhook_inbox, 60)]
 
 
 def get_or_create_wallet(db: Session, owner_kind: str, owner_id: str, currency: str = "USD") -> dict:
@@ -25,12 +37,15 @@ def wallet_balance(db: Session, wallet_id: str) -> int:
     return ledger.balance(db, wallet_id)
 
 
-def charge_wallet(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotency_key: str) -> bool:
+def charge_wallet(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotency_key: str,
+                  operation: str | None = None) -> bool:
     """Record a payment out of the wallet. False if the balance is insufficient (nothing recorded).
-    Same key again -> True, no second charge. Key reused with another amount -> IdempotencyConflict.
+    The SAME request again (key, wallet, amount, currency, memo, operation) -> True, no second charge.
+    The key (or `operation`, "<type>:<id>": at most one charge per owning operation) reused for a different
+    request -> IdempotencyConflict (HTTP 409), never a silent success. Namespace keys with your own ids.
     Non-positive or non-integer amounts -> HTTP 400 (BadRequest). HTTP 503 while the "payments" kill switch is on."""
     require_payments_open(db)
-    ok = ledger.charge(db, wallet_id, amount_minor, memo, idempotency_key)
+    ok = ledger.charge(db, wallet_id, amount_minor, memo, idempotency_key, operation=operation)
     if ok:
         from .service import check_wallet
 
@@ -38,21 +53,35 @@ def charge_wallet(db: Session, wallet_id: str, amount_minor: int, memo: str, ide
     return ok
 
 
+def charge_wallet_result(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotency_key: str,
+                         operation: str | None = None) -> dict:
+    """charge_wallet with the evidence: {"ok", "replayed", "transaction_id", "entry_ids"}. On a replay the ids are
+    the ORIGINAL balanced ledger rows of that charge; ok=False (no ids) if the balance is insufficient."""
+    require_payments_open(db)
+    res = ledger.charge_result(db, wallet_id, amount_minor, memo, idempotency_key, operation=operation)
+    if res.ok and not res.replayed:
+        from .service import check_wallet
+
+        check_wallet(db, wallet_id)
+    return res.as_dict()
+
+
 def credit_wallet(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotency_key: str,
-                  source: str = "manual") -> None:
-    """Record funds arriving at the custodian for this wallet. Idempotent on the key."""
-    ledger.credit(db, wallet_id, amount_minor, memo, idempotency_key, source=source)
+                  source: str = "manual", operation: str | None = None) -> None:
+    """Record funds arriving at the custodian for this wallet. Idempotent for the same request; the key reused
+    for a different request (other wallet, amount, memo, ...) -> IdempotencyConflict (HTTP 409)."""
+    ledger.credit(db, wallet_id, amount_minor, memo, idempotency_key, source=source, operation=operation)
     from .service import check_wallet
 
     check_wallet(db, wallet_id)
 
 
 def transfer_between_wallets(db: Session, from_wallet_id: str, to_wallet_id: str, amount_minor: int, memo: str,
-                             idempotency_key: str) -> bool:
+                             idempotency_key: str, operation: str | None = None) -> bool:
     """Move recorded funds between wallets (e.g. escrow or sponsor pool). False if insufficient.
-    HTTP 503 while the "payments" kill switch is on."""
+    Same idempotency rules as charge_wallet. HTTP 503 while the "payments" kill switch is on."""
     require_payments_open(db)
-    return ledger.transfer(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key)
+    return ledger.transfer(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation=operation)
 
 
 def create_checkout(db: Session, wallet_id: str, payer_user_id: str, amount_minor: int, method: str = "card") -> dict:

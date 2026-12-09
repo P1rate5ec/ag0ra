@@ -9,6 +9,14 @@ from agora.modules.tripwire import api
 from tests.conftest import auth
 
 
+@pytest.fixture(autouse=True)
+def _money_modules_on(monkeypatch):
+    """Freezes are tested on the money routes themselves, so the money modules must be on (core.release; at launch
+    they answer 404 before any freeze, tests/release)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
+
 @pytest.fixture
 def frozen(db, make_user):
     a = make_user("A", is_admin=True)

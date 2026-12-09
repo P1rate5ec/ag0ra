@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.modules.tripwire.api import exports_open
 
 from . import service as svc
 from .models import Assist
@@ -49,7 +50,7 @@ def given(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) 
     return [svc.to_dict(r) for r in rows]
 
 
-@router.get("/me/export")
+@router.get("/me/export", dependencies=[Depends(exports_open)])
 def export_me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     return svc.export_user_data(db, p.user_id)
 

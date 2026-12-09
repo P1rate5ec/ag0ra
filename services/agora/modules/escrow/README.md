@@ -40,6 +40,8 @@ Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sig
   the buyer (refund on the original charge / multisig output) or the seller (connected account / output). This is
   enforced in `dealcard.outcome_to_bps` and `settlement.apply_resolution`, and tested in
   `tests/escrow/test_dealcard_arbiter.py`.
+- The arbiter's own deal list reads the indexed `escrow_deals.arbiter_id` column (set on nomination; status still
+  comes from `meta.arbiter`), not the event log (audit M4).
 - With an accepted arbiter, disputes go to the arbiter. With no arbiter, the **governance dispute ladder** is the
   fallback (unchanged). A structured `{buyer_bps, seller_bps}` resolution is accepted either way.
 - Draw (`arbiterdraw.py`): `POST /deals/{id}/arbiter/draw` proposes three arm's-length experts
@@ -69,8 +71,11 @@ must create the deal.
 
 ```
 draft -> proposed -> accepted (buyer+seller sign, require_human) -> funded -> in_progress
-in_progress: each milestone pending -> delivered (seller) -> released (buyer approves; crypto: releasing until buyer+seller sign)
-all milestones released -> released -> closed
+in_progress: each milestone pending -> delivered (seller) -> releasing -> released
+  (card: releasing while the partner payout runs after commit; crypto: releasing until two keys sign)
+all milestones released -> released -> closed   (a milestone waits in releasing until the partner confirms;
+  failed -> payout_failed -> retry -> releasing; a returned payout reopens a closed deal as settling)
+accepted -> funding_held (partner amount/currency/account/deal mismatch) -> funded | accepted (staff review)
 funded|in_progress -> disputed (either party) -> resolution split per milestone (refunded | split) -> closed
 draft|proposed|accepted -> cancelled (either party; never after funding)
 ```
@@ -78,6 +83,63 @@ draft|proposed|accepted -> cancelled (either party; never after funding)
 Every transition checks the actor (only the buyer funds/approves, only the seller delivers/starts, outsiders get
 404) and is idempotent (repeat calls are no-ops; `Idempotency-Key` header on fund/approve). Every transition writes
 an `escrow_events` audit row and publishes `escrow.<action>`.
+
+Card payouts (`payout.py`, audit C2): approve, release-on-check, time-outs, refunds and dispute splits lock the deal
+row and claim the milestone with a conditional UPDATE (`-> releasing`), storing the planned partner calls with
+server-only keys (`release:{mid}`, `check_release:{mid}`, `timeout_release:{mid}`, `timeout_refund:{mid}`,
+`resolve:{dispute}:{mid}:r|t`). The side-effect outbox (`escrow.card_payout`) calls the partner after commit and
+records the result (`milestone_released|milestone_refunded|milestone_settled`, then `released`/`closed`). Failures
+retry with the same keys; `tick` re-drives payouts stuck in `releasing` for 10 minutes. The client `Idempotency-Key`
+only dedupes the approval (`release_approved` event); it never reaches the partner. The money routes commit before
+answering, so the reply shows `released` when the partner answered at once. Service callers that never commit see
+`releasing` (tests call `sideeffects.drain(db)`). A resolution applies once per dispute (`resolution:{id}` event);
+a local dispute resolves only while `open` and its deal is `disputed`.
+
+Payout confirmation and rails (Kimi audit C3/C4): each money movement of a claimed milestone is an
+`escrow_payouts` row (`requested -> pending -> paid | failed`, `paid -> reversed`), with the server key, amount,
+currency, destination, partner ref, last partner event id and last check. The outbox executes each row on the deal's
+own rail: **card** = partner payout/refund, which stays `pending` until the partner confirms it (`payout.paid`/
+`payout.failed`/`payout.canceled`/`payout.updated`/`refund.updated` webhooks, matched by the partner ref and checked
+against the planned amount/currency; or a status poll that `tick` enqueues for rows pending over an hour);
+**group_wallet** = balanced internal-ledger transfers out of the deal's own escrow wallet (`walletrail.py`), never
+the card partner. A milestone becomes `released/refunded/split` only when all its rows are `paid`; any failure
+moves it to `payout_failed` (deal stays open, never closes, cannot be refunded or re-split meanwhile). A paid payout
+the bank later returns is `reversed`: the milestone goes back to `payout_failed` and a closed deal to `settling`.
+`POST /deals/{id}/milestones/{mid}/retry-payout` (either party or a moderator) re-sends the failed movements with
+new keys (`...:retry{n}`) to the same destinations; the deal closes once everything is paid. Duplicate and stale
+partner events change nothing (failed is terminal for a row).
+
+Crash safety (independent review, money #3; `payoutsend.py`): `escrow.card_payout` and `escrow.funding_refund` are
+**isolated** side effects (each row in its own session; progress committed with `sideeffects.checkpoint`). A card row
+goes `requested -> sending` (with `sent_at`) and that is COMMITTED before the partner call; no deal lock is held
+across HTTP. A row found `sending` after its 5-minute lease (crash, lease loss, rolled-back batch) is first looked up
+at the partner by its server key (`find_by_key`: Stripe list API filtered by `metadata[agora_key]`, set on every
+payout/refund) and only re-posted if the partner has none; a partner without lookup leaves it `sending` for staff.
+Re-drives (`reconcile`, after the outbox dead-letters) are counted: after `MAX_REDRIVES` (3) the milestone is
+`escalated` (event `payout_escalated`, parties notified, listed by `agora.ops.money_inventory`) instead of looping;
+a moderator's `retry-payout` on an escalated `releasing` milestone resumes it (event `payout_resumed`).
+Observability: log lines `escrow payout escalated to staff`, side-effect `last_error`, `escrow_payouts.last_error`.
+
+Legacy group-wallet deals (review money #1; `legacyfund.py`, migration `d9e0f1a2b3c4`, review script
+`python -m agora.ops.escrow_legacy_backfill [--apply]`): deals funded before the deal escrow wallet existed get
+their unsettled milestone total credited into `escrow_deal:<id>` offset against `spend:general` (operation
+`escrow_backfill:<id>`); ambiguous deals are quarantined for staff (`meta.legacy_funding`, event
+`legacy_funding_quarantined`, releasing milestones escalated), never guessed.
+
+Funding checks (Kimi H11): a card `funded` event funds the deal only when the partner object's amount received
+equals the deal total, the currency matches, the payment carries this deal's metadata and landed on the seller's
+connected account. Otherwise (including a missing amount) the deal goes to `funding_held` (not funded) and a
+moderator decides with `POST /deals/{id}/funding-review {accept, note}`: accept -> funded; reject -> the received
+amount is refunded after commit, on the connected account the money actually landed on (recorded in the
+`funding_held` event), and the buyer can fund again (new server key `fund:{id}:a{n}`). Provider keys are
+always server-derived per deal (`fund:{deal}`), so a client `Idempotency-Key` reused across deals cannot cross them.
+
+Group funding (Kimi C2): only a passed **`escrow_fund`** vote of the buyer group whose payload equals
+`fundingvote.funding_terms(deal)` (deal id, group, seller, amount, currency, fee, milestone amounts and a digest of
+every agreed term) funds the deal, once (`escrow_deals.group_vote_id` is unique). Charter, admission and `custom`
+votes never move money. `POST /deals/{id}/funding-vote` (buyer-group admin) opens that vote; fund with its id.
+Funding moves the total from the group wallet to the deal's own `pool` wallet `escrow_deal:<id>`; releases pay the
+seller's user wallet (net) and the `escrow_fees` pool; refunds go back to the group wallet.
 
 Milestone acceptance conditions: `hash_match` (params.sha256 must be among the delivered SHA-256 hashes),
 `seal_unsealed` (params.seal_id; checked lazily with `seal.api.get_seal` / `is_released`; buyer can
@@ -111,6 +173,9 @@ sum exactly.
 | POST | `/disputes/{id}/resolve` `{buyer_bps, seller_bps}` | assigned mediator or moderator (local disputes) |
 | POST | `/disputes/{id}/apply-split` `{buyer_bps, seller_bps}` | moderator: applies the split decided via governance |
 | POST | `/webhooks/card` | partner webhook (signature checked: `X-Signature` fake / `Stripe-Signature`) |
+| POST | `/deals/{id}/funding-vote` | buyer-group admin (adult human): opens the `escrow_fund` vote on the exact terms |
+| POST | `/deals/{id}/milestones/{mid}/retry-payout` | parties or moderator: re-send a failed/returned payout |
+| POST | `/deals/{id}/funding-review` `{accept, note}` | moderator: decide a `funding_held` deal |
 
 ## `api.py`
 
@@ -122,7 +187,7 @@ sum exactly.
 ## Events
 
 Publishes `escrow.created|proposed|signed|accepted|pubkey_set|funding_started|funded|started|delivered|
-milestone_released|release_signed|milestone_settled|disputed|mediator_assigned|resolution_applied|
+release_approved|milestone_released|milestone_refunded|release_signed|milestone_settled|disputed|mediator_assigned|resolution_applied|
 resolution_needs_split|released|closed|cancelled` with `{deal_id, state, actor_id, buyer_id, seller_id}`; plus
 `notify` to the counterparty on proposed/funded/delivered/disputed.
 
@@ -134,11 +199,13 @@ the split with `/disputes/{id}/apply-split`.
 ## Integrations (lazy, degrade gracefully)
 
 - `governance.api.open_dispute(..., money=True)` (fallback: local `escrow_disputes` row + moderator-assigned mediator);
-  `governance.api.vote_result(db, vote_id)` must be `passed` for the buyer group before a group-funded deal is funded
-  (fails closed if governance is missing).
-- `payments.api.get_or_create_wallet` + `charge_wallet(db, wallet_id, amount_minor, memo, idempotency_key)` for group buyers.
+  `governance.api.vote_result(db, vote_id)` must be a passed `escrow_fund` vote of the buyer group whose `payload`
+  equals the deal's funding terms (fails closed if governance is missing). Escrow registers the `escrow_fund` action
+  with `governance.api.register_action` at startup.
+- `payments.api.get_or_create_wallet` + `transfer_between_wallets` + `wallet_balance` for group buyers (`walletrail.py`).
 - `seal.api.get_seal / is_released / verify_payload` for sealed-result milestones.
-- `moderation.api.is_blocked` refuses deals between blocked users.
+- `moderation.api.is_blocked` refuses deals between blocked users. Fails closed: without the moderation module,
+  creating a deal answers 503 (audit M13).
 
 ## Crypto (`bitcoin.py`, `chain.py`, `psbt.py`)
 

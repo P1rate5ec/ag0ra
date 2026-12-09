@@ -5,6 +5,14 @@ progress, and an optional verified pen-name persona.
 
 ## Routes (under /v1/profile)
 - `GET /onboarding`, `PUT /onboarding` `{step, data, skip}`: steps `basics, research, goals, open, links` (links optional); returns steps, `next_step`, `completeness`.
+- Short onboarding (Kimi V1 phase 2 item 9, `onboarding.py`): three chapters saved independently on the server, so
+  a member resumes after a reload or a new sign-in. `PUT /onboarding/chapter/{you|intent|connect}` `{data, skip}`
+  (only that chapter's fields: you = display_name, bio, fields, methods, topics, career_stage; intent = goals,
+  open_questions, availability; connect = visibility, agent_shareable, links), `POST /onboarding/finish`,
+  `POST /onboarding/later` ("I'll finish this later"), `POST /onboarding/preview` `{visibility?}` -> what a signed-out
+  visitor, any member, a group member, a follower and a connection see (same filter as `visible_profile`; unsaved
+  visibility choices applied, nothing saved). `GET /onboarding` adds `chapters`, `resume_chapter`, `finished`,
+  `deferred`, `minimum_met`, `needs_onboarding` (web gate); `completed` is also true after `finish` (mobile gate).
 - `GET /me`, `PATCH /me`: full own profile incl. `visibility` and `agent_shareable` maps. Writes need a human (`require_human`).
 - `GET /{user_id}`: filtered by viewer (public / followers = viewer follows owner on Mastodon, or connected / matches = `requests.api.are_connected` / private). 404 if blocked or missing.
 - `GET /taxonomy?kind=fields|methods|topics|career_stages|goals&q=`: seeded in `data/taxonomy.json` (free text is still allowed).
@@ -30,3 +38,10 @@ On change, public name/bio/fields/methods/topics are mirrored via the chat bridg
 
 ## Stubbed / notes
 Bridge field keys are assumed (see docs/ASSUMPTIONS.md). Bio and open questions are screened with `moderation.api.check_text` if present.
+
+## Engine mirror and matching inputs (third-pass audit N4, N13)
+- `mirror.py`: after commit (side-effect kind `profile.mirror`, keyed per member) the chat and feed profiles get EVERY
+  mirrored key, blank when not public, so making a field private clears it there. Job `profile.reconcile_mirrors`
+  (hourly, 200 members a run, each member about once a day) re-sends to correct engines that missed an update.
+- api: `matchable_profile(db, uid)` (fields not marked private), `hidden_from_matching(db, uid)` (every research field
+  private), `public_profile_text(db, uid)` (what a signed-out stranger may see). `profile_text` leaves out private fields.

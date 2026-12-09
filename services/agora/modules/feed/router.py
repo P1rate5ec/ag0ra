@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,8 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from . import deadends, service
+from . import deadends, interactions, service
+from . import media as media_mod
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
@@ -29,7 +30,8 @@ def home(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_d
     me = _me(db, p)
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
-    return {"items": service.home(db, me, min(max(limit, 1), 100), max_id), "feed_linked": True}
+    items = service.home(db, me, min(max(limit, 1), 100), max_id)
+    return {"items": interactions.decorate(db, me, items), "feed_linked": True}
 
 
 @router.get("/for-you")
@@ -37,7 +39,7 @@ def for_you(limit: int = 40, db: Session = Depends(get_db), p: Principal = Depen
     me = _me(db, p)
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
-    return {"items": service.rank_for_you(db, me, min(max(limit, 1), 100)), "feed_linked": True}
+    return {"items": interactions.decorate(db, me, service.rank_for_you(db, me, min(max(limit, 1), 100))), "feed_linked": True}
 
 
 @router.get("/suggestions")
@@ -62,14 +64,98 @@ def discuss(status_id: str, db: Session = Depends(get_db), p: Principal = Depend
     return service.discuss(db, _me(db, p), status_id)
 
 
+Audience = Literal["public", "unlisted", "private", "direct"]
+
+
 class PostIn(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
-    visibility: Literal["public", "unlisted", "private"] = "public"
+    """`visibility` is the audience: public, unlisted (public but kept out of public timelines), private (followers
+    only) or direct (only people mentioned). `spoiler_text` is a content warning shown before the post."""
+    text: str = Field(default="", max_length=500)
+    visibility: Audience = "public"
+    media_ids: list[str] = Field(default_factory=list, max_length=4)
+    spoiler_text: str = Field(default="", max_length=200)
+    sensitive: bool = False
 
 
 @router.post("/posts", status_code=201)
 def create_post(body: PostIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
-    return service.create_post(db, _me(db, p), body.text, body.visibility)
+    return interactions.compose(db, _me(db, p), body.text, body.visibility, body.media_ids, body.spoiler_text, body.sensitive)
+
+
+class ReplyIn(PostIn):
+    visibility: Audience | None = None  # type: ignore[assignment]  # default: the parent's audience
+
+
+@router.post("/posts/{status_id}/replies", status_code=201)
+def reply(status_id: str, body: ReplyIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
+    me = _me(db, p)
+    return interactions.compose(db, me, body.text, body.visibility or "public", body.media_ids, body.spoiler_text,
+                                body.sensitive, in_reply_to=status_id)
+
+
+@router.get("/posts/{status_id}")
+def get_thread(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    """The post with the replies above (ancestors) and below (descendants) it that this member may see."""
+    return interactions.thread(db, _me(db, p), status_id)
+
+
+@router.delete("/posts/{status_id}")
+def delete_post(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    interactions.delete_post(db, _me(db, p), status_id)
+    return {"deleted": True}
+
+
+@router.post("/posts/{status_id}/like")
+def like(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
+    return interactions.like(db, _me(db, p), status_id, True)
+
+
+@router.delete("/posts/{status_id}/like")
+def unlike(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    return interactions.like(db, _me(db, p), status_id, False)
+
+
+class RepostIn(BaseModel):
+    visibility: Literal["public", "unlisted", "private"] = "public"
+
+
+@router.post("/posts/{status_id}/repost")
+def repost(status_id: str, body: RepostIn | None = None, db: Session = Depends(get_db),
+           p: Principal = Depends(require_member_human)):
+    return interactions.repost(db, _me(db, p), status_id, True, (body or RepostIn()).visibility)
+
+
+@router.delete("/posts/{status_id}/repost")
+def unrepost(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    return interactions.repost(db, _me(db, p), status_id, False)
+
+
+@router.post("/posts/{status_id}/bookmark")
+def bookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    return interactions.bookmark(db, _me(db, p), status_id, True)
+
+
+@router.delete("/posts/{status_id}/bookmark")
+def unbookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+    return interactions.bookmark(db, _me(db, p), status_id, False)
+
+
+@router.get("/bookmarks")
+def bookmarks(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    """Only the member sees their bookmarks; authors are not told."""
+    me = _me(db, p)
+    if not me.mastodon_account_id:
+        return {"items": [], "feed_linked": False}
+    return {"items": interactions.bookmarks(db, me, min(max(limit, 1), 40), max_id), "feed_linked": True}
+
+
+@router.post("/media", status_code=201)
+async def upload_media(file: UploadFile = File(...), alt: str = Form(""), db: Session = Depends(get_db),
+                       p: Principal = Depends(require_member_human)):
+    """Attach a photo: JPEG/PNG/WebP/GIF up to 8 MB, ALT text required. All metadata (location, camera, names) is
+    removed before the photo leaves Agora. Returns {id, url, preview_url, description, processing}."""
+    data = await file.read(media_mod.MAX_BYTES + 1)
+    return interactions.upload_photo(db, _me(db, p), data, alt)
 
 
 class SummaryIn(BaseModel):

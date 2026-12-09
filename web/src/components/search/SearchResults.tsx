@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, type KeyboardEvent } from "react";
 import { MIN_QUERY, SEARCH_TYPES, type ResultType, type SearchResponse, type SearchResult, type SearchType } from "@/lib/api/search";
 import { EmptyState } from "@/components/ui";
+import { MembershipBadge } from "@/components/groups/MembershipState";
 
 export const TYPE_LABELS: Record<SearchType, string> = {
   all: "All", people: "People", groups: "Groups", posts: "Posts", papers: "Papers", messages: "Your chats",
@@ -53,7 +54,8 @@ function ResultItem({ r }: { r: SearchResult }) {
     <li className="card stack" style={{ gap: 4 }}>
       <div className="row" style={{ gap: 8, alignItems: "baseline" }}>
         <strong><ResultLink r={r} /></strong>
-        {r.type === "groups" && r.member === false && <span className="tag">Open to join requests</span>}
+        {r.type === "groups" && r.member === false && (!r.state || r.state === "none") && <span className="tag">Public group: ask to join</span>}
+        {r.type === "groups" && r.state && r.state !== "none" && <MembershipBadge state={r.state} />}
         {r.type === "papers" && r.mine && <span className="tag">Yours</span>}
       </div>
       {r.snippet && <p className="small muted" style={{ margin: 0 }}>{r.snippet}</p>}

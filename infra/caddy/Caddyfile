@@ -114,15 +114,18 @@ id.{$DOMAIN} {
 	import access_log
 	import sec_headers
 	# The Keycloak admin console and REST API (/admin) and the master realm (where the admin signs in) are for
-	# operators only: allowed from the Docker networks (172.16.0.0/12; containers reach Caddy through its network
-	# aliases), loopback, and the VM's own public IP (scripts on the VM such as deploy/test-server/test-accounts.sh and
-	# e2e.sh resolve id.<domain> to the public IP, and GCP hairpins that traffic back with the VM's public IP as source;
-	# measured 2026-12-06). The public IP comes from AGORA_OPS_ALLOW_IP (set by the test-server compose overlay); with
-	# none set only the private ranges are allowed. Remote operators use an SSH/IAP tunnel. Everyone else gets 404.
+	# operators only: allowed from loopback and the VM's own public IP (scripts on the VM such as
+	# deploy/test-server/test-accounts.sh and e2e.sh resolve id.<domain> to the public IP, and GCP hairpins that traffic
+	# back with the VM's public IP as source; measured 2026-12-06). The public IP comes from AGORA_OPS_ALLOW_IP (set by
+	# the test-server compose overlay). Remote operators use an SSH/IAP tunnel. Everyone else gets 404.
+	# NOT the Docker ranges (third-pass audit D8): a client connecting over IPv6 (once the domain has an AAAA record) is
+	# handed to this IPv4-only container by Docker's userland proxy with the edge network's GATEWAY as source address,
+	# which sits inside 172.16.0.0/12, so allowing that range let anyone on the internet in over IPv6. No container needs
+	# /admin through Caddy: the API's admin client and the bootstrap scripts use http://keycloak:8080 or the public IP.
 	# remote_ip, not client_ip: no trusted_proxies, so X-Forwarded-For cannot widen this.
 	@kc_ops_only {
 		path /admin /admin/* /realms/master /realms/master/*
-		not remote_ip 172.16.0.0/12 127.0.0.0/8 ::1 {$AGORA_OPS_ALLOW_IP:127.0.0.1}
+		not remote_ip 127.0.0.0/8 ::1 {$AGORA_OPS_ALLOW_IP:127.0.0.1}
 	}
 	respond @kc_ops_only 404
 	# Keycloak's own "/" redirects to the admin console; members have no business there, so send them to the app.
@@ -146,6 +149,19 @@ social.{$DOMAIN} {
 	import access_log
 	import sec_headers
 	encode zstd gzip
+	# Third-pass N1: no outside probing of who is a member or what runs here. WebFinger, host-meta and nodeinfo are
+	# federation discovery, and federation is off (LIMITED_FEDERATION_MODE, no allowed domains): nobody outside needs
+	# them, so they answer 404 to everyone. The instance API names the engine and its version: only signed-in
+	# requests (bearer token or the engine's session cookie) reach it. Agora's API talks to the engine on the internal
+	# network (mastodon-web:3000), never through here. Engine settings stay untouched (the engine is unmodified).
+	@feed_discovery path /.well-known/webfinger /.well-known/webfinger/* /.well-known/host-meta /.well-known/host-meta.json /.well-known/nodeinfo /nodeinfo /nodeinfo/*
+	respond @feed_discovery 404
+	@feed_instance_anon {
+		path /api/v1/instance /api/v1/instance/* /api/v2/instance /api/v2/instance/*
+		not header Authorization *
+		not header_regexp Cookie _mastodon_session=
+	}
+	respond @feed_instance_anon 404
 	@streaming path /api/v1/streaming /api/v1/streaming/*
 	reverse_proxy @streaming mastodon-streaming:4000
 	# Web pages and API through the engine edge (infra/engine-brand/edge/production.conf), then mastodon-web:3000.
@@ -175,6 +191,23 @@ media.{$DOMAIN} {
 		not header Authorization *
 		not query X-Amz-Signature=*
 	}
-	respond @anon_bucket_level 403
-	reverse_proxy minio:9000
+	# Feed photos are served under the neutral /feed/ path (S3_ALIAS_HOST in docker-compose.yml), so no engine name
+	# shows in a page or an image address. Read-only: anything that is not an object key (/feed, /feed/, /feed/x,
+	# listing queries on them) is refused, signed or not, and only GET/HEAD pass.
+	handle_path /feed/* {
+		@feed_not_object {
+			not path_regexp ^/[^/]+/.+$
+		}
+		@feed_write not method GET HEAD
+		route {
+			respond @feed_not_object 403
+			respond @feed_write 405
+			rewrite * /{$MINIO_MASTODON_BUCKET}{uri}
+			reverse_proxy minio:9000
+		}
+	}
+	handle {
+		respond @anon_bucket_level 403
+		reverse_proxy minio:9000
+	}
 }

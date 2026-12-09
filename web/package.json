@@ -3,14 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0"
+  },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/check-node.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/check-node.mjs",
     "test": "vitest run",
-    "openapi": "cd ../services && .venv/bin/python -c \"from agora.main import app; import json; print(json.dumps(app.openapi(), indent=1, sort_keys=True))\" > ../web/src/lib/__tests__/fixtures/openapi.json"
+    "openapi": "cd ../services && .venv/bin/python -c \"from agora.main import app; import json; print(json.dumps(app.openapi(), indent=1, sort_keys=True))\" > ../web/src/lib/__tests__/fixtures/openapi.json",
+    "check-node": "node scripts/check-node.mjs"
   },
   "dependencies": {
     "@noble/curves": "2.4.0",

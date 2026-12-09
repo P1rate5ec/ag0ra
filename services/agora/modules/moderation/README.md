@@ -5,7 +5,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 
 ## Routes (`/v1/moderation`)
 - `GET /policy` (public): rules summary, `contact_email` (placeholder), `minimum_age: 18`.
-- `POST /blocks/{user_id}`, `DELETE /blocks/{user_id}`, `GET /blocks`. Block mutes on Zulip (`set_muted`), blocks on Mastodon (`SocialBridge.block`), publishes `moderation.blocked`.
+- `POST /blocks/{user_id}`, `DELETE /blocks/{user_id}`, `GET /blocks`. Block mutes on Zulip (`set_muted`; Zulip has no per-pair block, Agora itself refuses DMs, requests and calls) and blocks on Mastodon (`SocialBridge.block`) through the side-effect outbox (`moderation.chat_block` / `moderation.feed_block`, state-based handlers in handlers.py, retried by the worker), publishes `moderation.blocked`. Suspend/ban queue `moderation.chat_deactivate` / `moderation.feed_suspend` the same way. `api.reconcile_engine_blocks(db)` (nightly, reconcile module) queues fixes where the engines disagree.
 - `POST /reports` `{kind, target_id, reason, details, evidence_ids, target_user_id?}`. kinds: user, chat_message, feed_status, profile, group, agent, other. reasons: spam, harassment, hate, sexual, violence, self_harm, impersonation, scam, minor, other. 20/hour per user. For non-user kinds pass `target_user_id` so a moderator can act on the owner.
 - Moderators: `GET /queue?status=open|assigned|resolved|pending`, `POST /queue/{id}/assign`, `POST /queue/{id}/resolve {action: dismiss|warn|remove_content|suspend|ban, note}`, `GET /audit`, `POST /users/{id}/unban`, `GET /appeals`, `POST /appeals/{id}/decide {overturn, note}`.
 - Users: `GET /me/actions` (adds `reason_category` from the linked report, `content` {kind, target_id} | null, `appeal` {id, status, decision_note} | null), `POST /actions/{action_id}/appeal` (one per action).
@@ -22,7 +22,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 
 ## Events
 Publishes: `moderation.blocked`/`moderation.unblocked` {blocker_id, blocked_id}, `user.banned` {user_id, kind: suspend|ban, action_id, by},
-`user.unbanned` {user_id, by}, `moderation.content_removed` {kind, target_id, user_id} (the bridge deletes the chat message or feed status in the engine; failures publish `bridge.removal_failed`), `moderation.report_created`, `notify` (warnings, decisions).
+`user.unbanned` {user_id, by}, `moderation.content_removed` {kind, target_id, user_id} (the bridge queues the engine deletion in the side-effect outbox, retried until it succeeds), `moderation.report_created`, `notify` (warnings, decisions).
 Consumes: `chat.message` {message_id, user_id, text}, `feed.status` {status_id, user_id, text} (failing text opens one auto report; only reason codes are stored, never the text), `user.deleted` {user_id} (drops blocks, mutes, restricts, muted words, contact prefs and rate events, detaches reporter from reports).
 
 ## Filter (`filter.py`, `wordlist.txt`)
@@ -35,3 +35,22 @@ Conservative tripwire: short seed wordlist (extend via `AGORA_MODERATION_WORDLIS
   `/v1/moderation/me/actions` and `/v1/moderation/actions/*/appeal` (or use the contact email in the interim). Warn/remove appeals work.
 - Bridges have no unblock-on-Mastodon or reactivate-on-Zulip call; unblock/unban only unmute on Zulip and reset Agora state.
 - `remove_content` only publishes an event; the chat/feed bridges have no delete method yet.
+
+## Third-pass audit fixes (N2, N11)
+- `teen.py`: when an adult and a younger member "share a group" (only a lasting group the younger member chose, not
+  created by the adult; either the younger member let the adult in, or the tenure path: the adult is not a gatekeeper
+  (creator, admin, whoever let the younger member in), was not let in by one, is not connected to one, joined 14 days
+  before the younger member, and 72 h passed; review safety #4). `api.may_reach(db, a, b)` (no block + that rule) is the one check for invites, interviews,
+  AI rooms, paper rooms, secure messages and chat DMs. `api.blocked_by(db, user_id)`: who blocked this user.
+- `reports.py`: a member's report is bound to its target by the server (user/profile/agent: that account; feed_status:
+  the post's author from the feed engine; chat_message/group/other: none until a moderator sets `target_user_id` on
+  resolve). The reporter's `target_user_id` is kept as `claimed_user_id`, never acted on. Staff cannot act (except
+  dismiss) on a report they filed or that is about them. Suspend/ban: one staff member proposes (status
+  `awaiting_second`, still listed in the default `open` queue), a different one confirms; only admins can
+  confirm against an admin. The proposer and the confirmer cannot decide the appeal.
+
+## Independent review fixes (safety)
+- `staff_actions.py` (#3): direct staff ban/suspend/unban (`/v1/account/admin/users/{id}/ban|unban`,
+  `/v1/moderation/users/{id}/unban`) are two-person: the first call proposes (status `awaiting_second`, a staff-sourced
+  report in the queue), a different staff member confirms; only admins act on admins; proposals expire after 7 days.
+  `api.staff_action(db, actor_id, actor_is_admin, user_id, action, reason)`.

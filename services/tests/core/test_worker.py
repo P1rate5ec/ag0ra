@@ -26,7 +26,8 @@ def test_isolation_interval_and_status(db):
     calls: list = []
     js = _jobs(calls)
     assert worker.run_pass(T0, "w1", js) == {"t.good": "ok", "t.bad": "error", "t.gone": "missing"}
-    assert ("good", T0) in calls  # `now` is passed when the job accepts it
+    good_now = next(n for k, n in calls if k == "good")  # `now` is passed when the job accepts it
+    assert T0 <= good_now < T0 + timedelta(seconds=5)  # the job's real start on the pass's clock
     db.expire_all()
     assert db.get(JobRun, "t.bad").last_status == "error" and "boom" in db.get(JobRun, "t.bad").last_error
     assert db.get(JobRun, "t.good").locked_until is None
@@ -121,7 +122,7 @@ def test_run_pass_honours_selection_and_env(db, monkeypatch):
 
 def test_payments_worker_runs_only_payment_jobs(db):
     out = worker.run_pass(T0, "pay", selection=worker.Selection(only=jobs_mod.JOB_GROUPS["payments"]))
-    assert set(out) == {"payments.run_daily", "escrow.tick", "fieldverdict.retire_due"}
+    assert set(out) == {"payments.run_daily", "payments.process_webhook_inbox", "escrow.tick", "fieldverdict.retire_due"}
 
 
 def test_main_refuses_empty_selection_and_lists(monkeypatch, capsys):
@@ -134,8 +135,11 @@ def test_main_refuses_empty_selection_and_lists(monkeypatch, capsys):
     assert "neutralground.expire_due" in listed and all(n.startswith("neutralground.") for n in listed)
 
 
-def test_start_check_is_feature_aware():
+def test_start_check_is_feature_aware(monkeypatch):
     from agora.core.config import Settings
+
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # every module running (core.release): all fakes matter
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
 
     base = {"env": "production", "dev_auth": False, "secrets_key": "k", "internal_webhook_secret": "real", "key_dir": "/k",
             "database_url": "postgresql://x/y"}
@@ -152,7 +156,7 @@ def test_start_check_is_feature_aware():
                      "payments_btcpay_store_id": "s",
                      # process-wide production checks (public URLs, push, seals) are not feature-scoped
                      "public_base_url": "https://api.agora.example", "oidc_issuer": "https://id.agora.example/realms/agora",
-                     "push_disabled": True, "seal_allow_self_attested": True})
+                     "push_disabled": True, "seal_allow_self_attested": True, "jitsi_base_url": "https://meet.agora.example"})
     assert worker.start_problems(ok, ["payments.run_daily"], only_mode=True) == []
 
 

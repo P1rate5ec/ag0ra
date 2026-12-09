@@ -66,29 +66,24 @@ describe("Home suggested groups (review 736d350 #12)", () => {
   });
 });
 
-describe("onboarding import without ORCID sign-in (review 736d350 #13)", () => {
-  it("asks for the ORCID iD instead of sending a request that answers 422", async () => {
+describe("onboarding import without ORCID sign-in (review 736d350 #13, now verified-only)", () => {
+  it("offers no typed-iD import (anyone can type anyone's iD) and sends nothing; the member can skip", async () => {
     const { Onboarding } = await import("../Onboarding");
-    const { account } = await import("@/lib/api/account");
-    const { profile, ONBOARDING_STEPS } = await import("@/lib/api/profile");
     const { integrations } = await import("@/lib/api/integrations");
-    const me = await account.me();
-    vi.spyOn(account, "me").mockResolvedValue({ ...me, orcid: null });
-    const steps = vi.spyOn(profile, "onboardingStep");
-    const connect = vi.spyOn(integrations, "connect").mockResolvedValue({});
-    vi.spyOn(integrations, "sync").mockResolvedValue({ source: "orcid", count: 0 });
-    const { fireEvent } = await import("@testing-library/react");
+    const { mockDb } = await import("@/lib/api/mock/router");
+    mockDb().me = { ...mockDb().me, orcid: null };
+    mockDb().onboarding.chapters = { you: { saved_at: "x", skipped: false }, intent: { saved_at: "x", skipped: false } };
+    const imp = vi.spyOn(integrations, "verifiedImport");
+    const connect = vi.spyOn(integrations, "connect");
     render(<Onboarding onDone={() => undefined} />);
-    for (let k = 0; k < ONBOARDING_STEPS.length - 1; k++) fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
-    await screen.findByRole("heading", { name: "Import your papers" });
-    steps.mockClear();
-    fireEvent.click(screen.getByLabelText("Import my works from ORCID"));
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter your ORCID iD");
+    await screen.findByRole("heading", { name: "Privacy and papers" });
+    expect(await screen.findByText(/Verified import needs an ORCID sign-in/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Import verified works" })).toBeNull();
+    // The self-service path (UnverifiedImportCard) is offered but clearly labelled unverified; no iD field until chosen.
+    expect(screen.queryByLabelText(/^ORCID iD$/)).toBeNull();
+    expect(screen.getAllByText(/unverified/i).length).toBeGreaterThan(0);
+    expect(imp).not.toHaveBeenCalled();
     expect(connect).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Your ORCID iD"), { target: { value: "0000-0002-1825-0097" } });
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    await vi.waitFor(() => expect(connect).toHaveBeenCalledWith("orcid", "0000-0002-1825-0097"));
   });
 });
 

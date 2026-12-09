@@ -50,7 +50,8 @@ export function securityMock(method: string, path: string): Res {
   if (method === "POST" && path === "/security/sign-out-everywhere") {
     const n = st.sessions.length;
     st.sessions = [];
-    return ok({ ended: n });
+    return ok({ ended: n, sign_in: "queued", revoked: { ai_connections: 0, agent_tokens: 0, push_devices: 0 },
+      chat: "not_supported", feed: "not_supported" });
   }
   const s = /^\/security\/sessions\/([^/]+)$/.exec(path);
   if (s && method === "DELETE") {

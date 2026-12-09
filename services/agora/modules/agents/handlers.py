@@ -10,7 +10,7 @@ from agora.core.bridge import get_chat_bridge
 from agora.core.events import subscribe
 from agora.core.models import User
 
-from . import assistant
+from . import assistant, consent
 from .models import Agent, AgentMemory, AgentSettings, Approval, AuditLog, Prescreen, Usage
 
 log = logging.getLogger("agora.agents")
@@ -49,4 +49,25 @@ def on_user_deleted(db: Session, payload: dict) -> None:
             row.owner_id = None
         if row.actor_id == uid:
             row.actor_id = None
+    db.flush()
+
+
+@subscribe("group.ai_policy_changed")
+def on_ai_policy_changed(db: Session, payload: dict) -> None:
+    """Audit N9: AI context is forward-only from the switch; members are told."""
+    if payload.get("group_id") and payload.get("ai_policy"):
+        consent.record_policy_change(db, str(payload["group_id"]), str(payload["ai_policy"]))
+
+
+@subscribe("user.deactivated")
+@subscribe("user.banned")
+@subscribe("account.deletion_scheduled")
+def on_owner_inactive(db: Session, payload: dict) -> None:
+    """Audit N17: a deactivated, banned or leaving member's personal agents stop (turning AI on again later creates a
+    fresh agent; nothing runs in their name meanwhile)."""
+    uid = payload.get("user_id")
+    if not uid:
+        return
+    for a in db.execute(select(Agent).where(Agent.owner_user_id == uid, Agent.enabled.is_(True))).scalars():
+        a.enabled = False
     db.flush()

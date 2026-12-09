@@ -1,66 +1,59 @@
 import 'package:firebase_core/firebase_core.dart';
 
-/// Configuration used for receiving notifications on Android.
+/// Agora's Firebase project, supplied at BUILD time with `--dart-define`s, never from the upstream chat app's project.
 ///
-/// This set of options is used for receiving notifications
-/// through the Zulip notification bouncer service:
-///   https://zulip.readthedocs.io/en/latest/production/mobile-push-notifications.html
+/// The upstream app (zulip-flutter) shipped its own Firebase identity here (project "zulip-android"). Agora cannot send
+/// push through that project and must not present itself as that app, so those identifiers are gone (audit M9). Until
+/// Agora's own Firebase + APNs project exists (docs/NEEDS_HUMAN.md), builds carry the placeholders below and
+/// [NotificationService.start] skips push registration: the app works, it just gets no push notifications.
 ///
-/// These values represent public identifiers for that service
-/// as an application registered with the relevant Google service:
-/// we deliver Android notifications through Firebase Cloud Messaging (FCM).
-/// The values are derived from a `google-services.json` file.
-/// For details, see:
-///   https://developers.google.com/android/guides/google-services-plugin#processing_the_json_file
+/// A build with push passes Agora's values (the angle-bracket parts) with `--dart-define`:
+/// ```
+/// flutter build apk \
+///   --dart-define=AGORA_FIREBASE_PROJECT_ID=<project id> \
+///   --dart-define=AGORA_FIREBASE_SENDER_ID=<project number> \
+///   --dart-define=AGORA_FIREBASE_API_KEY=<public client API key> \
+///   --dart-define=AGORA_FIREBASE_ANDROID_APP_ID=1:<project number>:android:<id> \
+///   --dart-define=AGORA_FIREBASE_IOS_APP_ID=1:<project number>:ios:<id>
+/// ```
+/// (or one `--dart-define-from-file=agora_firebase.json` with the same keys). These values are public client
+/// identifiers, not secrets, but they belong to Agora's project and are kept out of the repository so a fork or a
+/// dev build never registers tokens under Agora's identity by accident.
+const _projectId = String.fromEnvironment('AGORA_FIREBASE_PROJECT_ID');
+const _senderId = String.fromEnvironment('AGORA_FIREBASE_SENDER_ID');
+const _apiKey = String.fromEnvironment('AGORA_FIREBASE_API_KEY');
+const _androidAppId = String.fromEnvironment('AGORA_FIREBASE_ANDROID_APP_ID');
+const _iosAppId = String.fromEnvironment('AGORA_FIREBASE_IOS_APP_ID');
+
+const _placeholderProject = 'agora-push-not-configured';
+const _placeholderSender = '000000000000';
+
+const bool _commonConfigured = _projectId != '' && _senderId != '' && _apiKey != '';
+
+/// Whether this build has Agora's Firebase options for Android (all of the shared values and the Android app id).
+const bool kAgoraFirebaseConfiguredAndroid = _commonConfigured && _androidAppId != '';
+
+/// Whether this build has Agora's Firebase options for iOS (all of the shared values and the iOS app id).
+const bool kAgoraFirebaseConfiguredIos = _commonConfigured && _iosAppId != '';
+
+/// Options for receiving notifications on Android through Firebase Cloud Messaging (FCM).
+///
+/// Placeholders when [kAgoraFirebaseConfiguredAndroid] is false; never initialise Firebase with them.
 const kFirebaseOptionsAndroid = FirebaseOptions(
-  // This `appId` and `messagingSenderId` are the same as in zulip-mobile;
-  // see zulip-mobile:android/app/src/main/res/values/firebase.xml .
-  appId: '1:${_ZulipFirebaseOptions.projectNumber}:android:6ae61ae43a7c3410',
-  messagingSenderId: _ZulipFirebaseOptions.projectNumber,
-  projectId: _ZulipFirebaseOptions.projectId,
-  apiKey: _ZulipFirebaseOptions.firebaseApiKey,
+  appId: _androidAppId != '' ? _androidAppId : '1:$_placeholderSender:android:0000000000000000',
+  messagingSenderId: _senderId != '' ? _senderId : _placeholderSender,
+  projectId: _projectId != '' ? _projectId : _placeholderProject,
+  apiKey: _apiKey != '' ? _apiKey : _placeholderProject,
 );
 
-/// Configuration used for finding the notification token on iOS.
+/// Options for finding the notification token on iOS.
 ///
-/// On iOS, we don't use Firebase to actually deliver notifications;
-/// rather the Zulip notification bouncer service communicates with
-/// the Apple Push Notification service (APNs) directly.
-///
-/// But we do use the Firebase library as a convenient binding to the
-/// platform API for the setup steps of requesting the user's permission
-/// to show notifications, and getting the token that the service uses
-/// to represent that permission.
-/// These values are similar to [kFirebaseOptionsAndroid] but are for iOS,
-/// and they let us initialize the Firebase library so that we can do that.
-///
-/// TODO: Cut out Firebase for APNs and use a thinner platform-API binding.
+/// On iOS, Firebase does not deliver notifications: Agora's relay talks to APNs directly. The Firebase library is a
+/// convenient binding for asking the user's permission and getting the APNs token.
+/// Placeholders when [kAgoraFirebaseConfiguredIos] is false; never initialise Firebase with them.
 const kFirebaseOptionsIos = FirebaseOptions(
-  appId: '1:${_ZulipFirebaseOptions.projectNumber}:ios:9cad34899ca57ba6',
-  messagingSenderId: _ZulipFirebaseOptions.projectNumber,
-  projectId: _ZulipFirebaseOptions.projectId,
-  apiKey: _ZulipFirebaseOptions.firebaseApiKey,
+  appId: _iosAppId != '' ? _iosAppId : '1:$_placeholderSender:ios:0000000000000000',
+  messagingSenderId: _senderId != '' ? _senderId : _placeholderSender,
+  projectId: _projectId != '' ? _projectId : _placeholderProject,
+  apiKey: _apiKey != '' ? _apiKey : _placeholderProject,
 );
-
-abstract class _ZulipFirebaseOptions {
-  static const projectNumber = '835904834568';
-
-  // Despite its value, this name applies across Android and iOS.
-  static const projectId = 'zulip-android';
-
-  // Despite the name, this Google Cloud "API key" is a very different kind
-  // of thing from a Zulip "API key".  In particular, it's designed to be
-  // included in published builds of client applications, and therefore
-  // fundamentally public.  See docs:
-  //   https://cloud.google.com/docs/authentication/api-keys
-  //
-  // This key was created fresh for this use in zulip-flutter.
-  // It's easy to create additional keys associated with the same `appId`
-  // and other details above, and to enable or disable individual keys.
-  // See the Google Cloud console:
-  //   https://console.cloud.google.com/apis/credentials
-  //
-  // TODO: Perhaps use a different key in published builds; still fundamentally
-  //   public, but would avoid accidental reuse in dev or modified builds.
-  static const firebaseApiKey = 'AIzaSyC6kw5sqCYjxQl2Lbd_8MDmc1lu2EG0pY4';
-}

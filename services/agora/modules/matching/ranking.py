@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.db import cosine
+from agora.core.embeddings import tokenize
 
 from .models import Fingerprint, Outcome, Weights
 
@@ -111,24 +112,45 @@ def _list(items: list[str], n: int = 2) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict | None = None) -> str:
-    """One line built only from stored data. `visible` (the other's profile as the viewer may see it)
-    limits which of the other's methods/topics may be named; None means no visibility info (use all)."""
-    methods, topics, comp = feats["_shared_methods"], feats["_shared_topics"], feats["_complement"]
-    other_fields = list(other.fields or [])
-    if visible is not None:
-        def _vis(key: str) -> set[str]:
-            return {" ".join(str(x).lower().split()) for x in visible.get(key) or []}
+def _norm(x: object) -> str:
+    return " ".join(str(x).lower().split())
 
-        vis_m, vis_t, vis_f = _vis("methods"), _vis("topics"), _vis("fields")
-        methods = [m for m in methods if m in vis_m]
-        comp = [m for m in comp if m in vis_m]
-        topics = [t for t in topics if t in vis_t]
-        other_fields = [f for f in other_fields if f in vis_f]
+
+def visible_terms(visible: dict | None) -> dict[str, set[str]]:
+    """What the viewer may see of the other person, normalised: methods, topics, fields and word tokens of every
+    visible value. `None` (unknown) is treated as nothing visible: explanations fail closed (audit N4)."""
+    v = visible or {}
+    out = {k: {_norm(x) for x in (v.get(k) or []) if isinstance(v.get(k), list)} for k in ("methods", "topics", "fields")}
+    words: set[str] = set()
+    for key, val in v.items():
+        if key in ("user_id", "display_name", "links", "visibility", "agent_shareable"):
+            continue
+        words |= set(tokenize(" ".join(map(str, val)) if isinstance(val, list) else str(val or "")))
+    out["tokens"] = words
+    return out
+
+
+def shown_features(feats: dict, visible: dict | None) -> dict:
+    """The parts of `feats` that may be named to the viewer: shared methods/topics/complement the other person shows."""
+    t = visible_terms(visible)
+    return {"methods": [m for m in feats["_shared_methods"] if m in t["methods"]],
+            "topics": [x for x in feats["_shared_topics"] if x in t["topics"]],
+            "complement": [m for m in feats["_complement"] if m in t["methods"]]}
+
+
+def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict | None) -> str:
+    """One line built only from stored data the viewer may see. `visible` is the other's profile as the viewer may
+    see it (profile.api.visible_profile); None names nothing of theirs (fail closed)."""
+    t = visible_terms(visible)
+    shown = shown_features(feats, visible)
+    methods, topics, comp = shown["methods"], shown["topics"], shown["complement"]
+    other_fields = [f for f in (other.fields or []) if f in t["fields"]]
     parts: list[str] = []
     if methods:
         parts.append(f"You both use {_list(methods)}")
-    if feats["_n_coauthors"]:
+    # The count comes from imported works, which no profile field governs: name it only to a viewer who may see
+    # something of this person (fail closed like methods/topics/fields; audit N4). The score keeps the feature.
+    if feats["_n_coauthors"] and any(t.values()):
         n = feats["_n_coauthors"]
         parts.append(f"you share {n} co-author{'s' if n > 1 else ''}")
     if topics and len(parts) < 2:
@@ -138,7 +160,7 @@ def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict
     if feats["cross"] >= 0.99 and viewer.fields and other_fields and len(parts) < 2:
         parts.append(f"a bridge between {viewer.fields[0]} and {other_fields[0]}")
     if not parts:
-        shared_kw = [k for k in (viewer.keywords or []) if k in set(other.keywords or [])]
+        shared_kw = [k for k in (viewer.keywords or []) if k in set(other.keywords or []) and k in t["tokens"]]
         if shared_kw:
             parts.append(f"Similar research language: {_list(shared_kw, 3)}")
         else:

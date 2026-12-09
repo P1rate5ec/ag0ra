@@ -62,11 +62,11 @@ class VultrProvider(VpsProvider):
                 raise VultrHTTPError(f"vultr {method} {path} answered non-JSON", resp.status_code) from None
         raise AssertionError("unreachable")
 
-    def _paged(self, path: str, key: str) -> list[dict]:
+    def _paged(self, path: str, key: str, extra: dict | None = None) -> list[dict]:
         out: list[dict] = []
         cursor = ""
         for _ in range(50):
-            params = {"per_page": 500, **({"cursor": cursor} if cursor else {})}
+            params = {"per_page": 500, **(extra or {}), **({"cursor": cursor} if cursor else {})}
             data = self._req("GET", path, params=params)
             out.extend(data.get(key, []))
             cursor = data.get("meta", {}).get("links", {}).get("next", "")  # checked (govultr meta.go): meta.links.next cursor
@@ -92,6 +92,14 @@ class VultrProvider(VpsProvider):
                 "user_data": base64.b64encode(user_data.encode()).decode(), "tags": ["agora-workspace"],
                 "backups": "disabled", "enable_ipv6": True}
         return self._req("POST", "/instances", json=body)["instance"]["id"]
+
+    def find_by_label(self, label: str) -> str | None:
+        # checked (govultr instance.go ListOptions): GET /instances?label=<label> -> {"instances": [...], "meta"}.
+        # The filter is re-checked here on the exact label (UNVERIFIED live: whether Vultr matches exactly or by prefix).
+        for inst in self._paged("/instances", "instances", {"label": label[:60]}):
+            if inst.get("label") == label[:60] and inst.get("id"):
+                return str(inst["id"])
+        return None
 
     def get_status(self, instance_id: str) -> InstanceStatus:
         # checked (govultr): GET /instances/{id} -> {"instance": {"status","power_status","server_status","main_ip"}}

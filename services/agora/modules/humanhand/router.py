@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.modules.tripwire.api import exports_open
 
 from . import exports, service
 from .models import HHEntry, HHRecord
@@ -146,12 +147,12 @@ def seal(record_id: str, p: Human, db: DB) -> dict:
         raise _422(exc) from exc
 
 
-@router.get("/records/{record_id}/export/journal")
+@router.get("/records/{record_id}/export/journal", dependencies=[Depends(exports_open)])
 def export_journal(record_id: str, p: Me, db: DB) -> dict:
     return exports.journal_statement(db, _view(db, record_id, p))
 
 
-@router.get("/records/{record_id}/export/inventorship")
+@router.get("/records/{record_id}/export/inventorship", dependencies=[Depends(exports_open)])
 def export_inventorship(record_id: str, p: Human, db: DB) -> dict:
     r = _view(db, record_id, p)
     if not service.can_edit(db, r, p.user_id) and not any(e.user_id == p.user_id for e in service.entries(db, r.id)):

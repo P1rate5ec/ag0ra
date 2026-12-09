@@ -76,3 +76,18 @@ describe("group chat privacy label (OPSEC P0-2)", () => {
     expect(document.body.textContent).not.toMatch(/zulip/i);
   });
 });
+
+describe("AI consent prompt (review safety #5)", () => {
+  it("tells a member who has not turned AI on that AI does not read them, and hides once they have", async () => {
+    const { agents } = await import("@/lib/api");
+    const { unmount } = render(<GroupPage />);
+    const prompt = await screen.findByTestId("ai-consent-prompt");
+    expect(prompt).toHaveTextContent(/does not read your messages/);
+    expect(screen.getByRole("link", { name: /Turn AI features on/ })).toHaveAttribute("href", "/settings#ai");
+    unmount();
+    await agents.update({ ai_opt_in: true });
+    render(<GroupPage />);
+    await screen.findByLabelText("Let AI agents read this group");
+    await vi.waitFor(() => expect(screen.queryByTestId("ai-consent-prompt")).toBeNull());
+  });
+});

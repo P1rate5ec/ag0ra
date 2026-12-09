@@ -26,6 +26,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 
 from . import cimd, service
+from .consent_checks import clean_client_name, impersonates_agora, warnings_for
 from .models import ByoAgent, ByoToken, OAuthClient, OAuthGrant, OAuthRefresh, OAuthRequest
 from .oauth_grants import _bump, current_grant, revoke_family, revoke_grant, revoke_grant_tokens  # noqa: F401
 
@@ -135,7 +136,10 @@ def register_client(db: Session, body: dict) -> OAuthClient:
     grants = body.get("grant_types") or ["authorization_code"]
     if not isinstance(grants, list) or not set(grants) <= {"authorization_code", "refresh_token"}:
         raise OAuthError("invalid_client_metadata", "grant_types must be authorization_code and/or refresh_token")
-    c = OAuthClient(client_id="cli_" + secrets.token_urlsafe(18), kind="dcr", client_name=str(body.get("client_name") or "")[:200],
+    name = clean_client_name(body.get("client_name"))
+    if impersonates_agora(name):
+        raise OAuthError("invalid_client_metadata", "client_name may not use the name Agora")
+    c = OAuthClient(client_id="cli_" + secrets.token_urlsafe(18), kind="dcr", client_name=name,
                     client_uri=str(body.get("client_uri") or "")[:500], redirect_uris=uris)
     db.add(c)
     db.flush()
@@ -165,7 +169,8 @@ def resolve_client(db: Session, client_id: str) -> OAuthClient | None:
     if row is None:
         row = OAuthClient(client_id=client_id, kind="cimd")
         db.add(row)
-    row.client_name = str(doc.get("client_name") or urlparse(client_id).hostname)[:200]
+    name = clean_client_name(doc.get("client_name"))
+    row.client_name = (urlparse(client_id).hostname or "") if not name or impersonates_agora(name) else name
     row.client_uri = str(doc.get("client_uri") or "")[:500]
     row.redirect_uris = [u for u in doc["redirect_uris"] if valid_redirect(u)][:10]
     row.fetched_at = utcnow()
@@ -235,12 +240,15 @@ def pending_request(db: Session, request_id: str) -> OAuthRequest:
     return req
 
 
-def describe(db: Session, req: OAuthRequest) -> dict:
+def describe(db: Session, req: OAuthRequest, owner_id: str | None = None) -> dict:
+    """The consent screen's facts: the app's real identity (verified domain or self-registered), where the member is
+    sent back to, every requested permission, and warnings. Never auto-approved: the member always decides."""
     client = db.execute(select(OAuthClient).where(OAuthClient.client_id == req.client_id)).scalar_one()
     host = urlparse(req.redirect_uri).hostname or ""
     return {"request_id": req.id, "client_name": display_name(client), "client_id": client.client_id,
             "client_kind": client.kind, "client_host": urlparse(client.client_id).hostname if client.kind == "cimd" else None,
-            "redirect_host": host, "loopback": _is_loopback(host),
+            "verified": client.kind == "cimd", "warnings": warnings_for(db, client, host, owner_id),
+            "redirect_host": host, "redirect_uri": req.redirect_uri, "loopback": _is_loopback(host),
             "scopes": [{"scope": s, "text": service.SCOPE_TEXT[s], "default": s in service.DEFAULT_SCOPES} for s in req.scopes],
             "optional_scopes": [{"scope": s, "text": service.SCOPE_TEXT[s]} for s in service.SCOPES if s not in req.scopes],
             "expires_at": req.expires_at}
@@ -368,7 +376,8 @@ def refresh(db: Session, form: dict[str, str]) -> dict:
     db.refresh(row)
     agent = db.get(ByoAgent, row.agent_id)
     owner = db.get(User, row.owner_id)
-    if agent is None or owner is None or owner.status in ("banned", "deleted"):
+    if agent is None or owner is None or owner.status != "active":  # audit N17: no refresh for inactive owners
+        revoke_family(db, row.family_id)
         raise OAuthError("invalid_grant", "connection not found")
     grant = current_grant(db, row.grant_id, row.owner_id, row.client_id, row.agent_id, row.grant_version)
     if grant is None:  # consent was reduced or withdrawn since this token was issued

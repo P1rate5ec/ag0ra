@@ -10,7 +10,7 @@ A group admin adopts the first charter; later changes are a `change_charter` vot
 Proposal = group + typed `action` + payload. Rules (quorum, threshold, duration) are snapshotted from the charter at opening, as is the electorate (human members only; one member one vote; `require_human` on the route).
 Quorum = share of eligible voters who voted (abstain counts). simple: yes > no; two_thirds: yes >= 2/3 of yes+no; unanimous: every eligible voter votes yes. Closes early when everyone voted, else at the deadline via `close_due_votes(db, now)`
 (no scheduler yet: also run lazily on proposal GET/list/vote and `POST /v1/governance/admin/close-due`; a worker should call `api.close_due_votes` periodically). Running totals are hidden while a vote is open.
-Built-in actions: `admit_member` {user_id}, `change_charter` {template, rules}, `custom` (record only), `dispute_step1`. Other modules register theirs (e.g. `spend_wallet`, `release_escrow`, `upload_rules`).
+Built-in actions: `admit_member` {user_id}, `change_charter` {template, rules}, `custom` (record only), `dispute_step1`. Other modules register theirs (e.g. `spend_wallet`, `release_escrow`, `upload_rules`). Escrow registers `escrow_fund` (payload = the deal's exact funding terms; the only vote that can fund a group deal, once).
 A failing handler is logged and recorded in `handler_result.error`; the vote result stands.
 
 ## Disputes
@@ -24,7 +24,7 @@ POST `/admin/close-due` (admin); POST/GET `/disputes`; GET `/disputes/{id}`; PUT
 POST `/disputes/{id}/resolution` (mediator); POST `/disputes/{id}/respond` {accept}.
 
 ## api.py
-`propose(db, group_id, proposer_id, action, payload, title) -> dict`, `register_action(action, handler(db, proposal_dict) -> dict|None)`, `vote_result(db, proposal_id) -> dict`,
+`propose(db, group_id, proposer_id, action, payload, title) -> dict`, `register_action(action, handler(db, proposal_dict) -> dict|None)`, `vote_result(db, proposal_id) -> dict` (includes the frozen `payload`),
 `close_due_votes(db, now=None) -> list[str]`, `charter_rules(db, group_id)`, `open_dispute(db, opened_by, subject_kind, subject_id, parties, statement, group_id=None, money=False) -> dict`,
 `dispute_status(db, dispute_id) -> dict`, `export_user_data(db, user_id)`.
 Handlers are in-process registrations made at import: a module must import-register at startup (e.g. in its `handlers.py`) for its action to exist.

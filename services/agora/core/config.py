@@ -198,6 +198,9 @@ class Settings(BaseSettings):
             for name, url in (("AGORA_PUBLIC_BASE_URL", self.public_base_url), ("AGORA_OIDC_ISSUER", self.oidc_issuer)):
                 if "localhost" in url or "127.0.0.1" in url:
                     out.append(f"{name} must be the public https address in production (is {url})")
+            if _public_jitsi(self.jitsi_base_url):
+                out.append(f"AGORA_JITSI_BASE_URL must be Agora's own Jitsi in production (is {self.jitsi_base_url}: "
+                           "the public service ignores Agora's room tokens and sees every meeting)")
             ios = bool(self.apns_key_path and self.apns_key_id and self.apns_team_id)
             if not (ios and self.fcm_service_account) and not self.push_disabled:
                 out.append("phone push would be silently dropped by the fake provider: set AGORA_APNS_KEY_PATH/_KEY_ID/"
@@ -223,6 +226,17 @@ FAKE_KEYS = ("llm", "chat", "feed", "escrow_card", "escrow_chain", "payments_car
              "travelinganalysis", "score", "referee", "workspace_storage", "workspace_mesh", "publishing_zenodo",
              "publishing_doi", "publishing_orcid", "ftlabs", "coopmodel", "outsidetesters", "integrations", "rosetta",
              "lookthenpay", "escrow_stablecoin", "embeddings", "labrefs_orcid")
+
+
+PUBLIC_JITSI_HOSTS = ("meet.jit.si", "jit.si", "8x8.vc")
+
+
+def _public_jitsi(url: str) -> bool:
+    """True for the public Jitsi service (the dev default) or an empty value: production fails closed on both."""
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(url.strip() if "://" in url else f"https://{url.strip()}").hostname or "").lower().rstrip(".")
+    return not host or any(host == h or host.endswith("." + h) for h in PUBLIC_JITSI_HOSTS)
 
 
 def _on(v: str) -> bool:
@@ -326,8 +340,14 @@ def fake_provider_problems(s: Settings) -> list[str]:
     allowed = {k.strip() for k in s.allow_fake_providers.split(",") if k.strip()}
     unknown = sorted(allowed - set(FAKE_KEYS))
     out = [f"AGORA_ALLOW_FAKE_PROVIDERS has unknown keys {unknown}; known: {', '.join(FAKE_KEYS)}"] if unknown else []
+    try:  # a fake used only by `off` modules can never be reached (core.release): no refusal for it
+        from .release import idle_provider_keys
+
+        idle = idle_provider_keys()
+    except Exception:  # noqa: BLE001 - no usable manifest: release.problems() refuses startup on its own
+        idle = set()
     for key, fix in selected_fakes(s).items():
-        if key not in allowed:
+        if key not in allowed and key not in idle:
             out.append(f"{key} would use a fake provider in production: {fix}, "
                        f"or add '{key}' to AGORA_ALLOW_FAKE_PROVIDERS to accept the fake knowingly")
     return out + _misconfigured(s)

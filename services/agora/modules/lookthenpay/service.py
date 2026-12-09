@@ -231,7 +231,7 @@ def _exchange(db: Session, p: LtpPurchase) -> LtpPurchase:
         escrow.release_on_check(db, p.deal_id, p.milestone_id, None)  # 2. money (idempotent per milestone)
         st = escrow.deal_status(db, p.deal_id)
         ms = next(m for m in st["milestones"] if m["id"] == p.milestone_id)
-        if ms["state"] != "released":
+        if ms["state"] not in ("released", "releasing"):  # releasing = provider payout queued after commit
             raise RuntimeError(f"payment not released ({ms['state']})")
         sp.commit()
     except Exception as exc:  # noqa: BLE001 - compensate: neither side moves

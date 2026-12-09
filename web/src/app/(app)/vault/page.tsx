@@ -15,7 +15,7 @@ export default function VaultPage() {
   return (
     <>
       <PageHeader title="Idea Vault" subtitle={f.description} actions={<PreviewTag />} />
-      <Notices items={[...(f.notices ?? []), "End-to-end encrypted: only ciphertext leaves this browser. If you lose your key and its backup, nobody (including Agora) can recover your entries."]} />
+      <Notices items={[...(f.notices ?? []), "Encrypted on your device: only ciphertext leaves this browser. The encryption has not been independently reviewed yet. If you lose your key and its backup, nobody (including Agora) can recover your entries."]} />
       <VaultKeyPanel identity={identity} onIdentity={setIdentity} />
       {identity && (
         <>

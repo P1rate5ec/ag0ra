@@ -3,6 +3,7 @@ from agora.core import groups
 from agora.core.models import EventLog
 from agora.modules.moderation import safety
 from tests.conftest import auth
+from tests.moderation.teen_helpers import chosen_group
 
 
 def teen(make_user, name="Teen"):
@@ -72,6 +73,9 @@ def test_adult_cannot_request_minor_without_shared_group(client, db, make_user):
     assert send(client, adult, kid).status_code == 403  # self-join groups do not count
     g.kind = "study"
     db.commit()
+    # third-pass audit N2: a group the adult is in does not count unless the younger member chose it (teen.py)
+    assert send(client, adult, kid).status_code == 403
+    chosen_group(db, make_user, adult, kid)
     assert send(client, adult, kid).status_code == 201
 
 

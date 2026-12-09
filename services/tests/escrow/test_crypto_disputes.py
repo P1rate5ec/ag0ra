@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from agora.core import events
+from agora.core import events, sideeffects
 from agora.core.errors import Conflict, Forbidden
 from agora.core.groups import create_group
 from agora.modules.escrow import api, providers, service, settlement
@@ -138,6 +138,7 @@ def test_card_dispute_via_governance_full_refund(db, make_user, monkeypatch):
                "resolution": {"buyer_bps": 10_000, "seller_bps": 0}}
     events.publish(db, "governance.dispute_resolved", payload)
     events.publish(db, "governance.dispute_resolved", payload)  # idempotent
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     m1, m2 = service.milestones(db, did)
     assert m1.state == "released" and m2.state == "refunded" and m2.payout["buyer_refund"] == 401
     refunds = [c for c in providers.get_card_provider().calls if c[0] == "refund"]
@@ -185,7 +186,9 @@ def test_seal_condition(db, make_user, monkeypatch):
         settlement.approve_release(db, did, ms.id, buyer.id)
     assert settlement.verify_delivery_payload(db, did, ms.id, buyer.id, b"secret")
     state["released"] = True
-    assert settlement.approve_release(db, did, ms.id, buyer.id).state == "released"
+    assert settlement.approve_release(db, did, ms.id, buyer.id).state == "releasing"
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
+    assert service.milestones(db, did)[0].state == "released"
 
 
 def test_deadline_condition(db, make_user):
@@ -196,12 +199,24 @@ def test_deadline_condition(db, make_user):
         service.deliver(db, did, service.milestones(db, did)[0].id, seller.id)
 
 
+def _passed_funding_vote(db, did, voters):
+    """Kimi C2: the real governance module, an `escrow_fund` vote on the deal's exact terms, everyone votes yes."""
+    from agora.modules.escrow import fundingvote
+    from agora.modules.governance import api as gov
+    from agora.modules.governance import service as gov_service
+
+    prop = fundingvote.propose_vote(db, did, voters[0].id)
+    for v in voters:
+        gov_service.cast_vote(db, prop["id"], v.id, "yes")
+    assert gov.vote_result(db, prop["id"])["passed"]
+    return prop["id"]
+
+
 def test_group_funded_deal_needs_vote(db, make_user, monkeypatch):
+    from agora.modules.payments import api as payments
+
     admin, member, seller = make_user(), make_user(), make_user()
     group = create_group(db, "Lab", admin.id, [member.id])
-    charges = []
-    _fake_module(monkeypatch, "governance", vote_result=lambda db, vid: {"passed": vid == "vote_ok", "group_id": group.id})
-    _fake_module(monkeypatch, "payments", charge_wallet=lambda db, w, a, memo, key: charges.append((w, a, key)) or True)
     with pytest.raises(Forbidden):
         api.create_deal(db, member.id, seller.id, "t", [{"amount_minor": 10}], buyer_group_id=group.id)
     did = api.create_deal(db, admin.id, seller.id, "Dataset", [{"amount_minor": 5_000}], buyer_group_id=group.id,
@@ -209,13 +224,19 @@ def test_group_funded_deal_needs_vote(db, make_user, monkeypatch):
     service.propose(db, did, admin.id)
     service.sign(db, did, admin.id)
     service.sign(db, did, seller.id)
+    wallet = payments.get_or_create_wallet(db, "group", group.id, "USD")["wallet_id"]
+    payments.credit_wallet(db, wallet, 6_000, "top up", "topup-lab")
     with pytest.raises(Forbidden):
         service.fund(db, did, admin.id)
     with pytest.raises(Forbidden):
         service.fund(db, did, admin.id, vote_id="vote_bad")
-    out = service.fund(db, did, admin.id, vote_id="vote_ok")
-    service.fund(db, did, admin.id, vote_id="vote_ok")
-    assert out["state"] == "funded" and charges == [(f"group:{group.id}", 5_000, f"fund:{did}")]
+    vote = _passed_funding_vote(db, did, [admin, member])
+    out = service.fund(db, did, admin.id, vote_id=vote)
+    service.fund(db, did, admin.id, vote_id=vote)
+    assert out["state"] == "funded" and payments.wallet_balance(db, wallet) == 1_000  # charged once
+    from agora.modules.escrow import walletrail
+
+    assert walletrail.balance(db, service.get_deal(db, did)) == 5_000  # held by the deal's own escrow wallet
 
 
 def test_stripe_adapter_with_recording_transport():
@@ -302,24 +323,24 @@ def test_handler_ignores_other_subjects_and_parses_json(db, make_user, monkeypat
     assert service.get_deal(db, did).state == "disputed"
     events.publish(db, "governance.dispute_resolved", {"dispute_id": dispute_id, "subject_kind": "escrow_deal",
                                                        "resolution": '{"buyer_bps": 0, "seller_bps": 10000}'})
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     assert service.get_deal(db, did).state == "closed"
 
 
-def test_group_funding_with_real_payments_module(db, make_user, monkeypatch):
-    """Uses the real payments wallet ledger (fake vote only); insufficient balance refuses funding."""
+def test_group_funding_with_real_payments_module(db, make_user):
+    """Uses the real payments wallet ledger and real governance; insufficient balance refuses funding."""
     from agora.modules.payments import api as payments
 
     admin, seller = make_user(), make_user()
     group = create_group(db, "Lab2", admin.id)
-    _fake_module(monkeypatch, "governance", vote_result=lambda db, vid: {"passed": True, "group_id": group.id})
-    monkeypatch.setitem(sys.modules, "agora.modules.payments.api", payments)
     did = api.create_deal(db, admin.id, seller.id, "t", [{"amount_minor": 700}], buyer_group_id=group.id)["id"]
     service.propose(db, did, admin.id)
     service.sign(db, did, admin.id)
     service.sign(db, did, seller.id)
+    vote = _passed_funding_vote(db, did, [admin])
     with pytest.raises(Conflict):
-        service.fund(db, did, admin.id, vote_id="v1")
+        service.fund(db, did, admin.id, vote_id=vote)
     wallet = payments.get_or_create_wallet(db, "group", group.id, "USD")["wallet_id"]
     payments.credit_wallet(db, wallet, 1_000, "top up", "topup-1")
-    assert service.fund(db, did, admin.id, vote_id="v1")["state"] == "funded"
+    assert service.fund(db, did, admin.id, vote_id=vote)["state"] == "funded"
     assert payments.wallet_balance(db, wallet) == 300

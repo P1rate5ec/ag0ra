@@ -87,13 +87,13 @@ export const BASICS: HelpArticle[] = [
   {
     slug: "chat-and-secure-messages",
     title: "Chat and secure messages",
-    summary: "The difference between everyday chat and end-to-end encrypted secure messages.",
+    summary: "The difference between everyday chat and secure messages encrypted on your device.",
     keywords: ["chat", "dm", "direct message", "encryption", "e2e", "end-to-end", "pgp", "openpgp", "secure"],
     body: [
       h("Chat"),
       p("Group channels and direct messages live in Agora's chat. Chat is private to the people in the conversation, but it is not end-to-end encrypted: like most chat services, it is stored on Agora's servers."),
       h("Secure messages"),
-      p("For anything sensitive, use [Secure messages](/secure). They are end-to-end encrypted: keys are made and kept on your device, and Agora can't read the messages. Undelivered messages are deleted after a short time."),
+      p("For anything sensitive, use [Secure messages](/secure). They are encrypted on your device: keys are made and kept there, and Agora stores only ciphertext. The encryption has not been independently reviewed yet. Undelivered messages are deleted after a short time."),
       ul(
         "If you already use PGP, you can bring your own key.",
         "Keep your device safe: if you lose every device with your keys, old secure messages can't be recovered.",

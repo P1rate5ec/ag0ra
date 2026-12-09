@@ -14,6 +14,10 @@ calls this route with the member's session and redirects to the returned `url`.
 - `skillswap` (`bots/builtin/skillswap.py`): the swap's teacher and learner, while group members.
 - `journalclub` (`paperrooms/meeting.py`): current members of the club's group; group admins moderate.
 - `readinggroup` (`bots/builtin/reading.py`): group members once a session is confirmed; proposer and admins moderate.
+- `chat` (`meet/chat_calls.py`): the chat engine's call button (third-pass audit N7). The engine's `JITSI_SERVER_URL` is
+  `https://app.<DOMAIN>/meet/chat` (compose; pinned per organization by `bridge/realm_policy.py`), so its links are
+  `/meet/chat/<6-20 digits>`. Any active, age-checked human member with the link may join; room = HMAC of the id
+  (prefix `chat-`); nobody is moderator by token. Media always goes through Agora's videobridge (Jitsi P2P is off).
 
 Over My Shoulder signs in its own session route (`overmyshoulder/jitsi.py`, same signer).
 

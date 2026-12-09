@@ -32,7 +32,7 @@ def test_block_flow(client, db, make_user, chat, social):
 
 
 def test_report_queue_and_resolve_ban_appeal(client, db, make_user, chat, social):
-    rep, bad, mod = make_user(), make_user(), make_user()
+    rep, bad, mod, mod2, mod3 = make_user(), make_user(), make_user(), make_user(), make_user()
     r = client.post("/v1/moderation/reports", headers=auth(rep),
                     json={"kind": "user", "target_id": bad.id, "reason": "harassment", "details": "x", "evidence_ids": ["m1"]})
     assert r.status_code == 201
@@ -43,6 +43,10 @@ def test_report_queue_and_resolve_ban_appeal(client, db, make_user, chat, social
     assert q[0]["id"] == rid and q[0]["target_user_id"] == bad.id
     assert client.post(f"/v1/moderation/queue/{rid}/assign", headers=auth(mod, MOD)).json()["status"] == "assigned"
     res = client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod, MOD), json={"action": "ban", "note": "n"})
+    assert res.json()["status"] == "awaiting_second" and res.json()["proposed_by"] == mod.id  # two-person ban (N11)
+    db.expire_all()
+    assert db.get(User, bad.id).status == "active"
+    res = client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod2, MOD), json={"action": "ban", "note": "n"})
     assert res.json()["status"] == "resolved"
     assert client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod, MOD), json={"action": "dismiss"}).status_code == 409
     db.expire_all()
@@ -63,7 +67,10 @@ def test_report_queue_and_resolve_ban_appeal(client, db, make_user, chat, social
     except Exception as e:  # noqa: BLE001
         assert getattr(e, "status_code", None) == 409
     assert len(client.get("/v1/moderation/appeals", headers=auth(mod, MOD)).json()) == 1
-    d = client.post(f"/v1/moderation/appeals/{ap.id}/decide", headers=auth(mod, MOD), json={"overturn": True})
+    # the proposer and the confirmer of the ban may not decide its appeal
+    for m in (mod, mod2):
+        assert client.post(f"/v1/moderation/appeals/{ap.id}/decide", headers=auth(m, MOD), json={"overturn": True}).status_code == 403
+    d = client.post(f"/v1/moderation/appeals/{ap.id}/decide", headers=auth(mod3, MOD), json={"overturn": True})
     assert d.json()["status"] == "overturned"
     db.expire_all()
     assert db.get(User, bad.id).status == "active"
@@ -79,7 +86,10 @@ def test_warn_dismiss_and_validation(client, db, make_user):
     assert client.post("/v1/moderation/reports", headers=auth(rep), json={"kind": "user", "target_id": rep.id, "reason": "spam"}).status_code == 400
     rid = client.post("/v1/moderation/reports", headers=auth(rep),
                       json={"kind": "chat_message", "target_id": "m9", "reason": "spam", "target_user_id": bad.id}).json()["id"]
-    assert client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod, MOD), json={"action": "warn"}).status_code == 200
+    # a chat message is not bound by the server: the reporter's claim is never acted on; the moderator names the author
+    assert client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod, MOD), json={"action": "warn"}).status_code == 400
+    assert client.post(f"/v1/moderation/queue/{rid}/resolve", headers=auth(mod, MOD),
+                       json={"action": "warn", "target_user_id": bad.id}).status_code == 200
     db.expire_all()
     assert db.get(User, bad.id).status == "active"
     assert _events(db, "notify")[0]["kind"] == "moderation.warning"

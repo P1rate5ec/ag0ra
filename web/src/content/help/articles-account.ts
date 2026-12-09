@@ -27,7 +27,7 @@ export const ACCOUNT: HelpArticle[] = [
     summary: "Keep access to your encrypted Idea Vault even if you lose your device.",
     keywords: ["vault", "recovery key", "trusted contacts", "lost device", "encryption", "backup", "keys"],
     body: [
-      p("Your Idea Vault is end-to-end encrypted. Its keys live on your devices, and Agora can't read your entries or reset your keys for you. That's what keeps them private, and it's why recovery needs a little set-up."),
+      p("Your Idea Vault is encrypted on your device; the encryption has not been independently reviewed yet. Its keys live on your devices, and Agora stores only ciphertext and can't reset your keys for you. That's what keeps them private, and it's why recovery needs a little set-up."),
       h("Recovery key"),
       p("At Settings > Vault recovery you can create a recovery key. Write it down or keep it in a password manager. With it, you can unlock your vault on a new device."),
       h("Trusted contacts"),

@@ -41,7 +41,7 @@ for kv in "${EXTRA_ENV[@]}"; do EXTRA+=(-e "$kv"); done
 [ -n "${LIVE_WEB_EXTRA_MOUNT:-}" ] && EXTRA+=(-v "$LIVE_WEB_EXTRA_MOUNT")
 DB_HOST_URL="postgresql+psycopg://agora:agora-test-only@127.0.0.1:${LIVE_LOCAL_PG_PORT:-55433}/${DB}"
 STATE="${LIVE_WEB_STATE:-/tmp/agora-weblive}"
-SHOTS="${LIVE_WEB_SHOTS:-./shots/agora-web-live}"
+SHOTS="${LIVE_WEB_SHOTS:-/mnt/project-files/agora-web-live}"
 PASSWORD="weblive-test-only-1"
 mkdir -p "$STATE"
 

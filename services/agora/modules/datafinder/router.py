@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import service as svc
@@ -84,5 +84,5 @@ def decide(request_id: str, body: DecideIn, p: Principal = Depends(require_human
 
 
 @router.post("/requests/{request_id}/deal")
-def deal(request_id: str, body: DealIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def deal(request_id: str, body: DealIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
     return svc.propose_deal(db, request_id, p.user_id, body.title, body.amount_minor, body.currency)

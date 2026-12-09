@@ -7,10 +7,13 @@ import '../screens/profile.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'features_client.dart';
+import 'launch_features.dart';
 import 'vault_screen.dart';
 import '../widgets/agora_glyph.dart';
 
-/// Entry list for the phone-first tools.
+/// Entry list for the phone-first tools. Only tools whose module GET /v1/features lists are shown (third-pass N3:
+/// non-core features are switched off on the server at launch), each with its release-state label
+/// (launch_features.dart: one client for on/off and channels).
 class FeaturesHub extends StatelessWidget {
   const FeaturesHub({super.key});
 
@@ -18,31 +21,41 @@ class FeaturesHub extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tools')),
-    body: ListView(children: [
-      const CollisionCard(),
-      ListTile(leading: const AgoraGlyph('shoulder'), title: const Text('Over My Shoulder'),
-        subtitle: const Text('Live help on an instrument or setup, by video'),
-        onTap: () => _go(context, const OverMyShoulderScreen())),
-      ListTile(leading: const AgoraGlyph('diagnose'), title: const Text('Second Opinion'),
-        subtitle: const Text('Ask a teammate or an expert to check something'),
-        onTap: () => _go(context, const SecondOpinionScreen())),
-      ListTile(leading: const AgoraGlyph('lack'), title: const Text('Missing Piece'),
-        subtitle: const Text('People looking for your skill'),
-        onTap: () => _go(context, const MissingPieceInboxScreen())),
-      ListTile(leading: const AgoraGlyph('read'), title: const Text('Cold Read'),
-        subtitle: const Text('Read an abstract for 60 seconds, then say what you understood'),
-        onTap: () => _go(context, const ColdReadInvitationsScreen())),
-      ListTile(leading: const AgoraGlyph('receive'), title: const Text('Front Desk'),
-        subtitle: const Text('Answer questions about your papers'),
-        onTap: () => _go(context, const FrontDeskScreen())),
-      ListTile(leading: const AgoraGlyph('storehouse'), title: const Text('Idea Vault'),
-        subtitle: const Text('Encrypted notes with a timestamp'),
-        onTap: () => _go(context, const VaultScreen())),
-      const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
-        subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
-    ]));
+  Widget build(BuildContext context) {
+    final on = AgoraScope.of(context).launchFeatures;
+    return ListenableBuilder(listenable: on, builder: (context, _) {
+      Widget tile(String feature, String glyph, String title, String subtitle, Widget Function() screen) {
+        final label = on.labelOf(feature);
+        return ListTile(leading: AgoraGlyph(glyph), title: Text(title), subtitle: Text(subtitle),
+          trailing: label == null ? null : Chip(label: Text(label)),
+          onTap: () => _go(context, screen()));
+      }
+      final tiles = <Widget>[
+        if (on.isOn(Feature.overMyShoulder)) tile(Feature.overMyShoulder, 'shoulder', 'Over My Shoulder',
+          'Live help on an instrument or setup, by video', () => const OverMyShoulderScreen()),
+        if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',
+          'Ask a teammate or an expert to check something', () => const SecondOpinionScreen()),
+        if (on.isOn(Feature.missingPiece)) tile(Feature.missingPiece, 'lack', 'Missing Piece',
+          'People looking for your skill', () => const MissingPieceInboxScreen()),
+        if (on.isOn(Feature.coldRead)) tile(Feature.coldRead, 'read', 'Cold Read',
+          'Read an abstract for 60 seconds, then say what you understood', () => const ColdReadInvitationsScreen()),
+        if (on.isOn(Feature.frontDesk)) tile(Feature.frontDesk, 'receive', 'Front Desk',
+          'Answer questions about your papers', () => const FrontDeskScreen()),
+        if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
+          'Encrypted notes with a timestamp', () => const VaultScreen()),
+        if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
+          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
+            subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
+      ];
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tools')),
+        body: tiles.isEmpty
+          ? const Center(child: Padding(padding: EdgeInsets.all(24),
+              child: Text('More tools open in waves, after they are tested.')))
+          // Collision of the Week (matching, core) sits on top whenever there is a tool to show.
+          : ListView(children: [const CollisionCard(), ...tiles]));
+    });
+  }
 }
 
 /// Collision of the Week: one surprising cross-field match.

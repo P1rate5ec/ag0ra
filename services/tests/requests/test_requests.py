@@ -3,7 +3,7 @@ from datetime import timedelta
 from agora.core import groups
 from agora.core.ids import utcnow
 from agora.core.models import EventLog as Ev
-from agora.modules.requests import api, service
+from agora.modules.requests import api, intro, service
 from agora.modules.requests.models import FitRating
 from tests.conftest import auth
 
@@ -30,7 +30,9 @@ def test_flow_accept(client, db, make_user, chat):
     assert f"/meet/interview/{iv['id']}" in args[1] and "jwt" not in args[1] and "3." in args[1]
     assert iv["jitsi_url"].endswith(f"/meet/interview/{iv['id']}")  # token-free Agora link, signed per viewer
     ev = events(db, "request.accepted")[0]
-    assert ev["request_id"] == rid and ev["conversation_id"] == iv["conversation_id"]
+    assert ev["request_id"] == rid and ev["interview_id"] == iv["id"]
+    opened = events(db, "request.intro_opened")[0]  # the DM opens after commit (outbox); the route still returns its id
+    assert iv["conversation_id"] and opened["conversation_id"] == iv["conversation_id"]
     assert not api.has_pending(db, a.id, b.id)
 
 
@@ -56,6 +58,7 @@ def test_blocked_and_moderated(client, make_user, monkeypatch):
     mod = types.ModuleType("agora.modules.moderation.api")
     mod.is_blocked = lambda db, x, y: True
     mod.check_text = lambda t: (False, ["bad"])
+    mod.can_request = lambda db, x, y: (True, "ok")
     pkg = types.ModuleType("agora.modules.moderation")
     monkeypatch.setitem(sys.modules, "agora.modules.moderation", pkg)
     monkeypatch.setitem(sys.modules, "agora.modules.moderation.api", mod)
@@ -134,6 +137,10 @@ def test_group_interview(client, db, make_user):
     assert client.post(f"/v1/requests/interviews/{iid}/rate", json={"good_fit": True}, headers=auth(outsider)).status_code == 404
     assert client.get(f"/v1/requests/group-interviews/{iid}/ratings", headers=auth(admin)).json() == {"yes": 1, "no": 0}
     assert client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(m)).status_code == 403
+    # third-pass audit N2: the newcomer is invited, not added; admission waits for their accept
+    assert client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(admin)).status_code == 409
+    (inv,) = client.get("/v1/groups/invites/mine", headers=auth(new)).json()
+    assert client.post(f"/v1/groups/invites/{inv['id']}/accept", headers=auth(new)).status_code == 200
     d = client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(admin))
     assert d.json()["decision"] == "admitted"
     db.expire_all()
@@ -143,7 +150,7 @@ def test_group_interview(client, db, make_user):
 
 def test_starter_questions_fallback_and_profile(db, make_user, monkeypatch):
     a, b = make_user("A"), make_user("B")
-    qs = service.starter_questions(db, a.id, b.id)
+    qs = intro.starter_questions(db, a.id, b.id)
     assert 3 <= len(qs) <= 5
     import sys
     import types
@@ -152,7 +159,7 @@ def test_starter_questions_fallback_and_profile(db, make_user, monkeypatch):
     mod.get_profile = lambda db, u: {"topics": ["imaging"], "methods": ["microscopy"], "open_questions": ["why?"]}
     monkeypatch.setitem(sys.modules, "agora.modules.profile", types.ModuleType("agora.modules.profile"))
     monkeypatch.setitem(sys.modules, "agora.modules.profile.api", mod)
-    qs = service.starter_questions(db, a.id, b.id)
+    qs = intro.starter_questions(db, a.id, b.id)
     assert any("imaging" in q for q in qs) and len(qs) <= 5
 
 

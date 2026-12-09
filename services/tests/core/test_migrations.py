@@ -1,8 +1,8 @@
 """Alembic migrations must build exactly the schema the models describe.
 
 Runs on a throwaway SQLite file by default. Set AGORA_TEST_MIGRATIONS_URL to an EMPTY Postgres (with pgvector)
-database to run the same check there (not the suite database: conftest creates tables in that one).
-The live-local harness does this.
+database to run the same checks there (not the suite database: conftest creates tables in that one); both tests use
+it, and each leaves the database at head. scripts/ci_local.sh (job `migrations`) runs the same sequence on Postgres.
 """
 from __future__ import annotations
 
@@ -29,9 +29,14 @@ def test_migrations_match_models(tmp_path):
     assert "No new upgrade operations detected" in check.stdout + check.stderr
 
 
+PARTIAL_DOWN = "7e2c9a4b1d60"  # the account/safety merge: downgrading past it exercises every later migration
+
+
 def test_every_migration_downgrades_and_reapplies(tmp_path):
-    # "downgrade -1" is ambiguous at a merge revision, so walk all the way down to base and back up.
-    url = f"sqlite+pysqlite:///{tmp_path / 'roundtrip.db'}"
-    for step in (("upgrade", "head"), ("downgrade", "base"), ("upgrade", "head")):
+    # "downgrade -1" is ambiguous at a merge revision, so walk all the way down to base and back up, then down to a
+    # mid-history merge and up again, and check the schema still matches the models.
+    url = os.environ.get("AGORA_TEST_MIGRATIONS_URL") or f"sqlite+pysqlite:///{tmp_path / 'roundtrip.db'}"
+    for step in (("upgrade", "head"), ("downgrade", "base"), ("upgrade", "head"),
+                 ("downgrade", PARTIAL_DOWN), ("upgrade", "head"), ("check",)):
         res = _alembic(url, *step)
         assert res.returncode == 0, (step, (res.stdout + res.stderr)[-2000:])

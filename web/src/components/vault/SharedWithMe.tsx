@@ -14,14 +14,17 @@ export function SharedWithMe({ identity }: { identity: Identity }) {
   const [err, setErr] = useState<string | null>(null);
   async function open(shareId: string) {
     setErr(null);
+    let keyChanged = false;
     try {
       const c = await vault.openShare(shareId);
+      keyChanged = !!c.recipient_key_changed;
       const k = await unwrapKey(c.wrapped_key, identity);
       const title = c.encrypted_meta ? String((await decryptMeta(c.encrypted_meta, k)).title ?? "") : "";
       const text = await decryptEntry(c.ciphertext, c.nonce, k);
       setOpened({ text: title ? `${title}\n\n${text}` : text, watermark: c.watermark_id });
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not open");
+      setErr(keyChanged ? "This was shared with your previous vault key. Ask the owner to share it again."
+        : x instanceof Error ? x.message : "Could not open");
     }
   }
   return (

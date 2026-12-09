@@ -5,8 +5,10 @@ import 'token_provider.dart';
 /// The interactive half of OIDC: open the system browser for the
 /// authorization-code + PKCE flow and return tokens.
 abstract class OidcBrowser {
+  /// [freshLogin]: ask the identity provider to show the login form even when
+  /// it still has a session (`prompt=login` and `max_age=0`).
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-    required String redirectUri, required List<String> scopes});
+    required String redirectUri, required List<String> scopes, bool freshLogin = false});
 
   Future<void> endSession({required String issuer, String? idToken, required String redirectUri});
 
@@ -32,10 +34,12 @@ class AppAuthBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes}) async {
+      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
     final r = await _appAuth.authorizeAndExchangeCode(AuthorizationTokenRequest(
       clientId, redirectUri,
       issuer: issuer, scopes: scopes,
+      promptValues: freshLogin ? const ['login'] : null,
+      additionalParameters: freshLogin ? const {'max_age': '0'} : null,
       allowInsecureConnections: _insecure(issuer)));
     final access = r.accessToken;
     if (access == null) throw StateError('Keycloak returned no access token');

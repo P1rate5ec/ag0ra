@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, false
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base, IdMixin, JSONType, TimestampMixin
@@ -85,6 +85,10 @@ class GroupMember(Base, IdMixin):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # One ACTIVE membership per (group, user); past memberships (left_at set) stay as history (audit M1).
+    __table_args__ = (Index("uq_group_members_active", "group_id", "user_id", unique=True,
+                            postgresql_where=text("left_at IS NULL"), sqlite_where=text("left_at IS NULL")),)
+
 
 class JobRun(Base):
     """One row per periodic job: the DB-backed lock (so two workers never run the same job at once) and last result."""
@@ -98,3 +102,4 @@ class JobRun(Base):
     last_status: Mapped[str] = mapped_column(String(16), default="never")  # never | ok | error | missing
     last_error: Mapped[str] = mapped_column(String(500), default="")
     runs: Mapped[int] = mapped_column(default=0)
+from . import sideeffects as _sideeffects  # noqa: F401  (registers core_side_effects)

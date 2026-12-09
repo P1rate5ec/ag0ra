@@ -14,6 +14,7 @@ from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
 POOL_FACTOR = 5
+MAX_POOL = 500  # hard cap on candidates looked at per suggestions call (retrieval widens in batches up to this)
 
 
 def _active_humans(db: Session, ids: list[str]) -> dict[str, User]:
@@ -44,16 +45,18 @@ def excluded_ids(db: Session, user_id: str) -> set[str]:
 
 def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float) -> dict:
     visible = deps.visible_profile(db, other.user_id, viewer.user_id)
+    shown = ranking.shown_features(feats, visible)  # audit N4: never name what the viewer may not see
+    fields = list((visible or {}).get("fields") or [])
     return {
         "user_id": other.user_id,
         "display_name": user.display_name,
         "score": round(s, 4),
         "why": ranking.why_line(viewer, other, feats, visible),
         "headline": headline(visible),
-        "fields": list(other.fields or []) if visible is None else list(visible.get("fields") or []),
-        "cross_field": feats["cross"] >= 0.5,
-        "shared_methods": feats["_shared_methods"],
-        "shared_topics": feats["_shared_topics"],
+        "fields": fields,
+        "cross_field": feats["cross"] >= 0.5 and bool(fields),
+        "shared_methods": shown["methods"],
+        "shared_topics": shown["topics"],
     }
 
 
@@ -71,13 +74,31 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     if viewer is None or not viewer.vector:
         return []  # cold start: nothing to match on until the profile or works exist
     excluded = excluded_ids(db, user_id)
-    pool = nearest(
-        db, Fingerprint, Fingerprint.vector, viewer.vector, k=limit * POOL_FACTOR + 10,
-        where=[Fingerprint.user_id.not_in(excluded)],
-    )
-    users = _active_humans(db, [fp.user_id for fp, _ in pool])
     w = ranking.get_weights(db)
-    scored = []
+    scored: list[tuple[float, Fingerprint, User, dict]] = []
+    seen: set[str] = set()
+    batch = limit * POOL_FACTOR + 10
+    # Per-pair filters (blocked by the other side, pending requests, hard rules, age rules, inactive users) run after
+    # retrieval, so filtered people could use up the pool and fewer than `limit` cards came back. Fetch the next
+    # nearest batch (excluding everyone already looked at) until `limit` people pass or MAX_POOL were looked at.
+    while len(scored) < limit and len(seen) < MAX_POOL:
+        k = min(batch, MAX_POOL - len(seen))
+        pool = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=k,
+                       where=[Fingerprint.user_id.not_in(excluded | seen)])
+        seen |= {fp.user_id for fp, _ in pool}
+        scored += _eligible(db, viewer, pool, w)
+        if len(pool) < k:
+            break  # nobody left to look at
+    scored.sort(key=lambda t: (-t[0], t[1].user_id))
+    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+
+
+def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
+              w: dict[str, float]) -> list[tuple[float, Fingerprint, User, dict]]:
+    """Score the candidates that pass every per-pair rule."""
+    user_id = viewer.user_id
+    users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    out = []
     for other, sim in pool:
         user = users.get(other.user_id)
         if user is None or not ranking.pair_allowed(viewer, other):
@@ -87,9 +108,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
-        scored.append((ranking.score(feats, w), other, user, feats))
-    scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+        out.append((ranking.score(feats, w), other, user, feats))
+    return out
 
 
 def pair_features(db: Session, user_id: str, other_id: str) -> dict:
@@ -167,15 +187,23 @@ def _search_allowed(db: Session, viewer_id: str | None, other_id: str) -> bool:
     return deps.teen_pair_allowed(db, viewer_id, other_id)
 
 
-def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None) -> list[dict]:
-    """Free-text people search over fingerprints (used by Missing Piece and others)."""
+def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None,
+                  basis: str | None = None) -> list[dict]:
+    """People search over fingerprints. `basis` picks the candidate vector (audit N4):
+    - "public" (default when `viewer_id` is given): only what a signed-out stranger may see. Use it for text someone
+      typed, so a query can never confirm a hidden attribute.
+    - "matching" (default without a viewer): the fingerprint built from every field the member lets matching use;
+      for queries the system builds from the asker's own profile (suggestions), like /matching/suggestions.
+    The `why` line names only what `viewer_id` may see (no viewer: the public view)."""
     text = (text or "").strip()
     if not text:
         return []
+    basis = basis or ("public" if viewer_id else "matching")
+    column = Fingerprint.public_vector if basis == "public" else Fingerprint.vector
     qtoks = set(tokenize(text))
     excluded = set(exclude_user_ids)
     pool = nearest(
-        db, Fingerprint, Fingerprint.vector, embed_one(text), k=limit * 3 + 10,
+        db, Fingerprint, column, embed_one(text), k=limit * 3 + 10,
         where=[Fingerprint.user_id.not_in(excluded)] if excluded else [],
     )
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
@@ -183,9 +211,10 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
     for fp, sim in pool:
         if fp.user_id not in users or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
             continue
-        hits = [m for m in (fp.methods or []) + (fp.topics or []) if qtoks & set(tokenize(m))]
+        t = ranking.visible_terms(deps.visible_profile(db, fp.user_id, viewer_id))
+        hits = [m for m in sorted(t["methods"] | t["topics"]) if qtoks & set(tokenize(m))]
         if not hits:
-            hits = [k for k in (fp.keywords or []) if k in qtoks]
+            hits = [k for k in (fp.keywords or []) if k in qtoks and k in t["tokens"]]
         why = f"Works with {', '.join(hits[:3])}" if hits else "Similar research description"
         out.append({"user_id": fp.user_id, "score": round(float(sim), 4), "why": why})
     return out[:limit]

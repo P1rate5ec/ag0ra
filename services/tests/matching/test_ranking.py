@@ -40,7 +40,7 @@ def test_cross_field_boost_is_configurable(db, make_user, world):
 def test_why_line_uses_only_data(db, make_user, world):
     u = _people(db, make_user, world, phys=PHYSICIST, econ=ECONOMIST)
     a, b = get_fingerprint(db, u["phys"].id), get_fingerprint(db, u["econ"].id)
-    why = ranking.why_line(a, b, ranking.features(a, b))
+    why = ranking.why_line(a, b, ranking.features(a, b), ECONOMIST)
     for word in why.lower().replace(":", " ").replace(";", " ").split():
         assert word in {"similar", "research", "profile", "language", "a", "bridge", "between", "and", "physics",
                         "economics"} or word.strip(",") in (a.keywords + b.keywords)

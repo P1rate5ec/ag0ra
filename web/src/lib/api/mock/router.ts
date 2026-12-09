@@ -9,6 +9,7 @@ import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
 import { feedlinkMock, resetFeedlink } from "./feedlink";
+import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
@@ -16,14 +17,26 @@ import { reputationMock, resetReputation } from "./reputation";
 import { searchMock } from "./search";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
+import { resetWaitlist, waitlistMock } from "./waitlist";
 import { resetSafety, safetyMock } from "./safety";
+import { mockFeatures, resetFeatures } from "./features";
+import { chatMock, resetChat } from "./chat";
+import * as ob from "./onboarding";
+import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
+import * as idn from "./identity";
 
-let db: Fixtures = makeFixtures();
+/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+function initDb(): Fixtures {
+  if (!ob.newMemberScenario()) return makeFixtures();
+  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+}
+let db: Fixtures = initDb();
 let savedMock: Fixtures["suggestions"] = [];
 export function resetMock(): void {
-  db = makeFixtures();
+  db = initDb();
   savedMock = [];
   resetGeneric();
+  resetFeedSocial();
   resetNotifyprefs();
   resetPrivacy();
   resetVault();
@@ -37,7 +50,12 @@ export function resetMock(): void {
   resetReputation();
   resetSecurity();
   resetSupport();
+  resetWaitlist();
   resetSafety();
+  resetFeatures();
+  resetChat();
+  resetGroupsJoin();
+  idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -51,10 +69,11 @@ class MockError extends Error {
 
 type Handler = (m: string[], body: unknown, query: Record<string, unknown>) => unknown;
 const me = () => db.me.user_id;
-const onboardingState = () => ({ steps: [], next_step: db.onboarded ? null : "basics", completed: db.onboarded, completeness: 0.8 });
+const onboardingState = () => ob.onboardingState(db);
 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/account\/me$/, () => db.me],
+  ["GET", /^\/features$/, () => mockFeatures()],
   ["POST", /^\/account\/confirm-age$/, (_m, body) => {
     const b = (body as { birth_date?: string }).birth_date;
     const d = b ? new Date(`${b}T00:00:00Z`) : null;
@@ -76,6 +95,10 @@ const routes: [string, RegExp, Handler][] = [
     updateMe((body as { data?: object }).data ?? {});
     return onboardingState();
   }],
+  ["PUT", /^\/profile\/onboarding\/chapter\/([^/]+)$/, ([c], body) => ob.saveChapter(db, c!, body as { data?: Record<string, unknown> }, updateMe)],
+  ["POST", /^\/profile\/onboarding\/finish$/, () => { db.onboarding = { ...db.onboarding, finished: true, deferred: false }; return onboardingState(); }],
+  ["POST", /^\/profile\/onboarding\/later$/, () => { db.onboarding = { ...db.onboarding, deferred: true }; return onboardingState(); }],
+  ["POST", /^\/profile\/onboarding\/preview$/, (_m, body) => ob.preview(db, (body as { visibility?: Record<string, string> } | undefined)?.visibility)],
   ["GET", /^\/profile\/taxonomy$/, (_m, _b, q) => ({ kind: q.kind, items: ["Ecology", "Mathematics", "Cell biology", "Physics"] })],
   ["GET", /^\/profile\/([^/]+)$/, ([id]) => {
     if (db.blocks.includes(id!)) notFound();
@@ -89,7 +112,13 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/integrations$/, () => ({ sources: ["openalex", "orcid"], connections: [] })],
   ["POST", /^\/integrations\/([^/]+)\/connect$/, ([source]) => ({ source, status: "connected" })],
   ["POST", /^\/integrations\/([^/]+)\/sync$/, ([source]) => ({ source, count: source === "orcid" ? (db.works[me()]?.length ?? 0) : 0 })],
+  ["GET", /^\/integrations\/identity\/search$/, (_m, _b, q) => idn.identitySearch(String(q.q ?? ""))],
+  ["GET", /^\/integrations\/identity$/, () => idn.identityGet()],
+  ["POST", /^\/integrations\/identity\/claim$/, (_m, body) => idn.identityClaim(db, body as Parameters<typeof idn.identityClaim>[1])],
+  ["DELETE", /^\/integrations\/identity$/, () => idn.identityRemove(db)],
   ["GET", /^\/integrations\/works$/, () => db.works[me()] ?? []],
+  ["GET", /^\/integrations\/verified$/, () => ({ available: Boolean(db.me.orcid), orcid: db.me.orcid ?? null, sources: ["orcid", "openalex"] })],
+  ["POST", /^\/integrations\/verified-import$/, (_m, body) => ob.verifiedImport(db, (body as { sources?: string[] }).sources ?? ["orcid"])],
   ["GET", /^\/matching\/suggestions$/, () => ({ items: db.suggestions.filter((s) => !db.blocks.includes(s.user_id)) })],
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
@@ -119,6 +148,8 @@ const routes: [string, RegExp, Handler][] = [
     const r = db.requests.find((x) => x.id === id) ?? notFound();
     r.status = action === "accept" ? "accepted" : action === "decline" ? "declined" : "withdrawn";
     if (action === "accept") {
+      const other = r.from_user_id === me() ? r.to_user_id : r.from_user_id;
+      if (!db.connections.includes(other)) db.connections = [...db.connections, other];
       return { request: r, interview: { id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "https://meet.jit.si/agora-demo", status: "open" } };
     }
     return r;
@@ -144,11 +175,11 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/feed\/home$/, () => ({ items: db.timeline.filter((s) => !s.author || !db.blocks.includes(s.author.user_id)), feed_linked: true })],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
-    const text = (body as { text: string }).text;
-    const id = `s_new${db.timeline.length + 1}`;
-    db.timeline = [{ id, account_id: `m_${me()}`, text, created_at: new Date().toISOString(), replies: 0, reblogs: 0,
-      favourites: 0, url: null, author: { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() } }, ...db.timeline];
-    return { status_id: id };
+    try {
+      return mockCompose(db.timeline, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+    } catch (e) {
+      throw new MockError((e as { status?: number }).status ?? 500, (e as Error).message);
+    }
   }],
   ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
@@ -181,6 +212,8 @@ const routes: [string, RegExp, Handler][] = [
       ai_policy: b.ai_policy ?? "humans_only", status: "open", member_count: 1 + (b.member_ids?.length ?? 0), max_members: 12,
       my_role: "admin", size_note: null, chat_channel_id: String(40 + db.groups.length) };
     db.groups = [...db.groups, g];
+    const ref = (uid: string) => ({ user_id: uid, display_name: db.profiles[uid]?.display_name ?? uid });
+    db.members = { ...db.members, [g.id]: [{ ...ref(me()), role: "admin" as const }, ...(b.member_ids ?? []).map((uid) => ({ ...ref(uid), role: "member" as const }))] };
     return g;
   }],
   ["GET", /^\/groups\/invites\/mine$/, () => []],
@@ -201,6 +234,10 @@ const routes: [string, RegExp, Handler][] = [
     return g;
   }],
   ["GET", /^\/bots\/groups\/([^/]+)$/, ([id]) => db.bots[id!] ?? []],
+  ["POST", /^\/bots\/([^/]+)\/dm$/, ([id]) => {
+    const bot = Object.values(db.bots).flat().find((b) => b.id === id) ?? notFound();
+    return { conversation_id: "dm:1,2,3", bot, created: false };
+  }],
   ["GET", /^\/agents\/settings$/, () => db.ai],
   ["PUT", /^\/agents\/settings$/, (_m, body) => (db.ai = { ...db.ai, ...(body as object) })],
 ];
@@ -221,19 +258,33 @@ function updateMe(body: unknown) {
 
 export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const { ApiError } = await import("../http");
+  // Literal group paths (/groups/explore, /groups/links/...) first: the generic /groups/<id> route would take them.
+  const gj = groupsJoinMock(method, path, body, me(), query ?? {});
+  if (gj.hit) {
+    if (gj.status) throw new ApiError(gj.status, gj.error ?? "Error");
+    return structuredClone(gj.out) as T;
+  }
   for (const [m, re, h] of routes) {
     if (m !== method) continue;
     const match = re.exec(path);
     if (!match) continue;
     try {
       const out = h(match.slice(1).map(decodeURIComponent), body, query ?? {});
+      if (method !== "GET") ob.persist(db);
       return structuredClone(out) as T;
     } catch (e) {
       if (e instanceof MockError) throw new ApiError(e.status, e.message);
+      const status = (e as { status?: unknown }).status;
+      if (typeof status === "number") throw new ApiError(status, (e as Error).message);
       throw e;
     }
   }
-  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, securityMock, safetyMock, searchMock]) {
+  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+  if (fs.hit) {
+    if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
+    return structuredClone(fs.out) as T;
+  }
+  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

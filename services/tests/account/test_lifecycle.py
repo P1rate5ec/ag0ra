@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 
+from agora.core import sideeffects
 from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -89,6 +90,7 @@ def test_due_deletion_job(db, make_user, chat, social):
     assert api.perform_due_deletions(db, now=now + timedelta(days=30, minutes=1))["deleted"] == 1
     db.expire_all()
     assert db.get(User, u.id).status == "deleted" and db.get(User, keep.id).status == "deactivated"
+    sideeffects.drain(db)  # chat, feed and Keycloak steps run on the outbox after commit (audit H4)
     assert social.called("delete_account")[0][0][0] == u.mastodon_account_id
     assert lifecycle.state(db, u.id) == {"deactivated_at": None, "deletion_scheduled_at": None}  # rows forgotten
     from agora.jobs import all_jobs
@@ -98,7 +100,10 @@ def test_due_deletion_job(db, make_user, chat, social):
 
 def test_delete_now_is_immediate(client, db, make_user):
     u = make_user()
-    assert client.delete("/v1/account/me?now=true", headers=auth(u)).json() == {"deleted": True, "scheduled": False}
+    r = client.delete("/v1/account/me?now=true", headers=auth(u)).json()
+    # Audit H4: "deleted" is true only once every step (incl. chat, feed, Keycloak after commit) is done.
+    assert r["scheduled"] is False and r["status"] == "in_progress" and r["deleted"] is False
+    assert client.get(f"/v1/account/erasures/{r['erasure_id']}").json()["deleted"] is True
     assert client.get("/v1/account/me", headers=auth(u)).status_code == 403
 
 

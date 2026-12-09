@@ -443,7 +443,7 @@ class ZulipLocalizationsEl extends ZulipLocalizations {
 
   @override
   String get errorHandlingEventTitle =>
-      'Error handling a Agora event. Retrying connection…';
+      'Error handling an Agora event. Retrying connection…';
 
   @override
   String errorHandlingEventDetails(
@@ -451,7 +451,7 @@ class ZulipLocalizationsEl extends ZulipLocalizations {
     String error,
     String event,
   ) {
-    return 'Error handling a Agora event from $serverUrl; will retry.\n\nError: $error\n\nEvent: $event';
+    return 'Error handling an Agora event from $serverUrl; will retry.\n\nError: $error\n\nEvent: $event';
   }
 
   @override

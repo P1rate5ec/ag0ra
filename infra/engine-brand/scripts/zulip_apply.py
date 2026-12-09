@@ -75,7 +75,11 @@ def main() -> int:
         ok(f"organization setting {k}={v}", call("PATCH", "/api/v1/realm", {k: v}))
     for k, v in {"enable_login_emails": "false", "enable_marketing_emails": "false",
                  "enable_digest_emails": "false",
-                 "message_content_in_email_notifications": "false"}.items():
+                 "message_content_in_email_notifications": "false",
+                 # Third-pass audit B7: members' e-mail addresses visible to administrators only (the bridge bot is
+                 # one). Zulip: 1 everyone, 2 members, 3 admins, 4 nobody, 5 moderators. Same as the engine default
+                 # today, pinned so an upgrade or an admin click cannot widen it for new members.
+                 "email_address_visibility": "3"}.items():
         ok(f"new-member default {k}={v}", call("PATCH", "/api/v1/realm/user_settings_defaults", {k: v}))
 
     streams = call("GET", "/api/v1/streams", {"include_all": "true"}).get("streams", [])

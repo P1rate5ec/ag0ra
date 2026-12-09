@@ -31,7 +31,7 @@ def test_repeats_within_window_fold_into_one_hit(db, admin, monkeypatch):
     hits = db.execute(select(TripwireHit)).scalars().all()
     assert len(hits) == 1 and hits[0].response["repeats"] == 24
     assert _count(db, EventLog, EventLog.type == "tripwire.hit") == 1
-    assert calls.count("tripwire.hit") == 1 and calls.count("tripwire.switch") == 2  # two switches frozen once
+    assert calls.count("tripwire.hit") == 1 and calls.count("tripwire.switch") == 3  # three switches (N15: agents too) frozen once
 
 
 def test_new_window_records_a_fresh_hit(db, admin):

@@ -6,6 +6,7 @@ import { featureBySlug } from "@/lib/features";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import AllTools from "@/app/(app)/tools/page";
+import { setMockFeatures } from "@/lib/api/mock/features";
 
 beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => setMockMode(null));
@@ -34,11 +35,21 @@ describe("FeatureScreen", () => {
 
 describe("All tools", () => {
   it("filters by search", async () => {
+    setMockFeatures({ vault: "labs", seal: "labs", payments: "beta" });
     render(<AllTools />);
-    expect(screen.getByText("Idea Vault")).toBeInTheDocument();
+    expect(await screen.findByText("Idea Vault")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Search tools"), "wallet");
     expect(screen.queryByText("Idea Vault")).not.toBeInTheDocument();
     expect(screen.getByText("Wallet and split plans")).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument(); // release-state label
+  });
+
+  it("lists only released tools: none of the switched-off ones at launch (Kimi Phase 2 item 10)", async () => {
+    render(<AllTools />);
+    expect(await screen.findByText("Governance")).toBeInTheDocument(); // core (non-money governance)
+    expect(screen.queryByText("Idea Vault")).toBeNull();
+    expect(screen.queryByText("Wallet and split plans")).toBeNull();
+    expect(screen.queryByText("Escrow deals")).toBeNull();
   });
 });
 

@@ -6,9 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 
+from . import dm
 from . import service as svc
 from .models import Bot
 
@@ -51,6 +52,17 @@ def register(body: BotIn, p: Principal = Depends(require_human), db: Session = D
 def mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     rows = db.execute(select(Bot).where(Bot.owner_user_id == p.user_id, Bot.status != "deleted")).scalars().all()
     return [svc.public_view(b) for b in rows]
+
+
+@router.get("/dms")
+def my_dms(p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    return dm.my_bot_dms(db, p.user_id)
+
+
+@router.post("/{bot_id}/dm")
+def open_dm(bot_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
+    """Open (or return) a direct-message conversation between me and this bot, through Agora's bridge bot."""
+    return dm.open_bot_dm(db, p.user_id, bot_id)
 
 
 @router.patch("/{bot_id}")

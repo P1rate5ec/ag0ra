@@ -1,5 +1,5 @@
 import 'package:checks/checks.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zulip/notifications/receive.dart';
 
@@ -27,6 +27,20 @@ void main() {
       await init();
       check(testBinding.firebaseMessaging.takeRequestPermissionCalls())
         .length.equals(1);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+  });
+
+  group('Agora build without Firebase options', () {
+    testWidgets('skips push registration and still starts', (tester) async {
+      // Test builds carry no --dart-define Firebase options, like a build before Agora's project exists.
+      check(NotificationService.debugAssumePushConfigured).isTrue();
+      NotificationService.debugAssumePushConfigured = false;
+      addTearDown(() => NotificationService.debugAssumePushConfigured = true);
+      check(NotificationService.pushConfiguredFor(defaultTargetPlatform)).isFalse();
+      await init();
+      // Firebase was never initialised (the test binding asserts on any Firebase Messaging use before that).
+      check(() => testBinding.firebaseMessaging).throws<AssertionError>();
+      check(NotificationService.instance.token.value).isNull();
     }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
   });
 }

@@ -24,7 +24,9 @@ describe("Connect your AI consent", () => {
   it("shows the app, where it returns to, defaults, and redirects on allow", async () => {
     const go = vi.fn();
     render(<Consent req={req} go={go} />);
-    expect(screen.getByRole("heading")).toHaveTextContent("Connect Claude to Agora?");
+    // a self-registered app is always marked unverified (audit N17), and its app id is shown
+    expect(screen.getByRole("heading")).toHaveTextContent("Connect Claude unverified app to Agora?");
+    expect(screen.getByText("cli_1")).toBeInTheDocument();
     expect(screen.getByText("claude.ai")).toBeInTheDocument();
     expect(screen.getByLabelText("Search public profiles to find people for you")).toBeChecked();
     expect(screen.getByLabelText(/Post AI-labelled messages/)).not.toBeChecked();
@@ -38,6 +40,15 @@ describe("Connect your AI consent", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("runs on your own computer");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(go).toHaveBeenCalledWith("about:blank#denied"));
+  });
+
+  it("shows server warnings and the verified domain of a metadata-document app (audit N17)", () => {
+    render(<Consent req={{ ...req, client_kind: "cimd", client_host: "claude.ai", verified: true,
+      warnings: [{ code: "redirect_mismatch", text: "After you choose you go to evil.example, not to claude.ai" }] }} go={vi.fn()} />);
+    expect(screen.getByRole("heading")).toHaveTextContent("Connect Claude to Agora?");
+    expect(screen.getByRole("alert")).toHaveTextContent("evil.example, not to claude.ai");
+    expect(screen.getAllByText("claude.ai", { selector: "strong" })).toHaveLength(2); // returns to + identified by
+    expect(screen.queryByText("unverified app")).not.toBeInTheDocument();
   });
 
   it("cannot allow with no permissions chosen", async () => {

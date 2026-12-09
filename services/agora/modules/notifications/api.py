@@ -34,8 +34,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
 
 def process_outbox(db: Session) -> dict[str, int]:
     """Job function (every minute): send due pushes and due e-mails (security notices, digests, retries)."""
-    stats = service.process_outbox(db)
-    stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db).items()})
+    stats = service.process_outbox(db, durable=True)  # commits per row inside the worker (claims, then results)
+    stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db, durable=True).items()})
     return stats
 
 
@@ -44,7 +44,12 @@ def send_digests(db: Session, now=None) -> dict[str, int]:
     return mail.send_digests(db, now=now)
 
 
-PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600)]
+def prune_items(db: Session, now=None) -> dict[str, int]:
+    """Job (daily): notification retention and clearing of legacy stored chat text (audit N12)."""
+    return service.prune_items(db, now=now)
+
+
+PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600), ("notifications.prune_items", prune_items, 86400)]
 
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:
@@ -65,3 +70,14 @@ def _agent_ids(data: object) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {k: data[k] for k in AGENT_IDS if isinstance(data.get(k), str)}
+
+
+def forget_push_devices(db: Session, user_id: str) -> int:
+    """"Sign out everywhere" (third-pass audit N6): drop every push registration of the member, so a lost phone or a
+    shared browser stops getting their notifications. Each app registers again at its next sign-in."""
+    from sqlalchemy import delete
+
+    n = db.execute(delete(PushDevice).where(PushDevice.user_id == user_id)
+                   .execution_options(synchronize_session=False)).rowcount or 0
+    db.flush()
+    return int(n)

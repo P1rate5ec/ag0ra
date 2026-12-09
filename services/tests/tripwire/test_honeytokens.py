@@ -9,6 +9,14 @@ from tests.conftest import auth
 
 
 @pytest.fixture(autouse=True)
+def _payments_on(monkeypatch):
+    """These tests present tokens on a payments route and expect its 401; at launch that module is off and the route
+    answers 404, while the hit is still recorded (tests/release/test_enforcement.py)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
+
+@pytest.fixture(autouse=True)
 def _no_jwks(monkeypatch):
     def boom(token):
         raise ValueError("not a valid JWT")
@@ -62,7 +70,7 @@ def test_presenting_honeytoken_fails_auth_records_hit_and_freezes(client, db, ad
     h = hits[0]
     assert h.path == "/v1/payments/me/wallet" and h.user_agent == "curl/8.0" and h.placement.startswith("fake .env")
     assert tok not in str([h.path, h.user_agent, h.ip_prefix, h.ip_hash, h.response])
-    assert sorted(h.response["frozen"]) == ["agent_grants", "exports"]
+    assert sorted(h.response["frozen"]) == ["agent_grants", "agents", "exports"]
     assert api.switch_on(db, "agent_grants") and api.switch_on(db, "exports") and not api.switch_on(db, "payments")
     types = [e.type for e in db.execute(select(EventLog)).scalars()]
     assert "tripwire.hit" in types

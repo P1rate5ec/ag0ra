@@ -10,6 +10,7 @@ need docker; need restic; need age; need tar
 require_var RESTIC_REPOSITORY; require_var BACKUP_VOLUMES
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+ensure_repo  # the volumes timer may be the first job ever to reach a new repository
 for vol in $BACKUP_VOLUMES; do
   mp="$(docker volume inspect -f '{{ .Mountpoint }}' "$vol")"
   [ -d "$mp" ] || { echo "volume $vol not found" >&2; exit 1; }

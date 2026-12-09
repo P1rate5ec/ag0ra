@@ -5,13 +5,13 @@ One inbox and one push relay for Agora. Stores in-app notifications, honours per
 ## Flow
 `agora.core.notify.notify(...)` publishes `notify` -> `handlers.on_notify` -> `service.deliver`: stores a `notifications_items` row
 (if `in_app` on for the kind) and queues a `notifications_outbox` row (if `push` on; deferred to the end of the user's quiet hours).
-`process_outbox(db)` (job, every minute) sends due rows, and due e-mails.
+`process_outbox(db)` (job, every minute) sends due rows, and due e-mails. Each push/e-mail row is claimed before sending (`claim.py`: conditional UPDATE to `sending` with a 5-minute lease, `FOR UPDATE SKIP LOCKED` on Postgres, owner-checked finish, commit per row inside the worker), so parallel workers and the test send never send one row twice; a crashed sender's row is recovered after the lease, and every delivery carries the row id as idempotency key (APNs `apns-collapse-id`, FCM `collapse_key`/tag, Web Push `Topic`, stable e-mail `Message-ID`). `(user_id, ref)` is unique on `notifications_items` (concurrent duplicates become no-ops).
 Pause all (`paused_until`) skips push and the e-mail digest while it lasts (in-app items still collect). `security.*` kinds ignore
 pause and quiet hours and are also e-mailed at once (when the member has an e-mail address). Transient errors retry with exponential backoff (30s x 2^n, 6 attempts,
 only to the devices that still failed); `unregistered` responses delete the device token.
 
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
-- `GET /` merged list `{items, unread_count, next_before}`; query `unread_only`, `limit`, `before` (ISO time)
+- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time)
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
 - `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
   Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.
@@ -67,3 +67,12 @@ Also the forked app must register its tokens with Zulip so Zulip knows them. Nee
 
 ## Stubbed
 Real network transports untested (SMTP server, browser push services).
+
+## Lock-screen privacy (third-pass audit N12, `pushprivacy.py`)
+- Push title is generic by default ("New message on Agora", "New activity on Agora", "New notification on Agora"); no
+  body. The member's `push_include_body` setting ("Show previews") sends the real title and body. The member's own test
+  notification keeps its fixed title.
+- Chat notifications store no message text (reference only). Job `notifications.prune_items` (daily): deletes items older
+  than 180 days and clears chat text stored before this change.
+- Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
+  (Android payloads are app-rendered data; content is already redacted by the engine setting).

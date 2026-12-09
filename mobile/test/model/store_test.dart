@@ -1550,44 +1550,44 @@ void main() {
 
       test('eventually report NetworkException with NetworkExceptionKind.other', () {
         checkLateReported(prepareNetworkExceptionOther).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('eventually report Server5xxException', () {
         checkLateReported(prepareServer5xxException).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('report MalformedServerResponseException', () {
         checkReported(prepareMalformedServerResponseException).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('report rate limit: code RATE_LIMIT_HIT', () {
         checkLateReported(prepareRateLimitExceptionCode).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('report rate limit: status 429 ZulipApiException', () {
         checkLateReported(prepareRateLimitExceptionStatus).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('report rate limit: status 429 MalformedServerResponseException', () {
         checkLateReported(prepareRateLimitExceptionMalformed).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('report generic ZulipApiException', () {
         checkReported(prepareZulipApiExceptionBadRequest).startsWith(
-          "Error connecting to Zulip. Retrying…\n"
-          "Error connecting to Zulip at");
+          "Error connecting to Agora. Retrying…\n"
+          "Error connecting to Agora at");
       });
 
       test('ignore expired queue', () {
@@ -1596,8 +1596,8 @@ void main() {
 
       test('nicely report handleEvent error', () {
         checkReported(prepareHandleEventError).matchesPattern(RegExp(
-          r"Error handling a Zulip event\. Retrying connection…\n"
-          r"Error handling a Zulip event from \S+; will retry\.\n"
+          r"Error handling an Agora event\. Retrying connection…\n"
+          r"Error handling an Agora event from \S+; will retry\.\n"
           r"\n"
           r"Error: .*channel\.dart.. Failed assertion.*"
         ));

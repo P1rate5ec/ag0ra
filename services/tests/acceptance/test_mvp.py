@@ -27,7 +27,7 @@ def test_ac_003_adult_confirmation_required(client, make_user):
     u = make_user("Kid", adult_confirmed=False)
     r = client.post("/v1/requests", json={"to_user_id": make_user().id}, headers=auth(u))
     assert r.status_code in (401, 403), r.text
-    ok(client.post("/v1/account/confirm-adult", json={"confirm": True}, headers=auth(u)))
+    ok(client.post("/v1/account/confirm-age", json={"birth_date": "1990-01-01"}, headers=auth(u)))
 
 
 def test_ac_004_export_own_data(client, make_user):
@@ -49,7 +49,8 @@ def test_ac_005_delete_account_locks_out(client, make_user):
 
 
 def test_ac_006_banned_user_locked_out(client, make_user):
-    admin, u = make_user("Admin"), make_user("Troll")
+    admin, mod, u = make_user("Admin"), make_user("Mod"), make_user("Troll")
+    client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator"))
     r = client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(admin, "admin"))
     assert r.status_code in (200, 201, 204), r.text
     assert client.get("/v1/account/me", headers=auth(u)).status_code in (401, 403)
@@ -155,10 +156,17 @@ def test_ac_018_save_listed(client, make_user):
 
 def test_ac_019_why_is_grounded(client, make_user):
     me, phys, _ = _three(client, make_user)
-    body = ok(client.get("/v1/matching/suggestions", headers=auth(me)))
-    items = body if isinstance(body, list) else body.get("items") or body.get("suggestions")
-    why = next(it["why"] for it in items if it["user_id"] == phys.id)
-    assert "cryo" in str(why).lower() or "protein" in str(why).lower(), why
+
+    def why_for_phys() -> str:
+        body = ok(client.get("/v1/matching/suggestions", headers=auth(me)))
+        items = body if isinstance(body, list) else body.get("items") or body.get("suggestions")
+        return str(next(it["why"] for it in items if it["user_id"] == phys.id)).lower()
+
+    # Third-pass N4: research fields default to "matches" (connections only), so a stranger's why names none of them.
+    assert "cryo" not in why_for_phys() and "protein" not in why_for_phys()
+    ok(client.patch("/v1/profile/me", json={"visibility": {"methods": "public", "topics": "public"}}, headers=auth(phys)))
+    why = why_for_phys()
+    assert "cryo" in why or "protein" in why, why
 
 
 # ---- Requests & interviews ------------------------------------------------------------------
@@ -385,10 +393,12 @@ def test_ac_048_content_filter_rejects(client, make_user):
 
 
 def test_ac_049_mod_ban_locks_out(client, make_user):
-    a, b, mod = make_user(), make_user(), make_user()
+    a, b, mod, mod2 = make_user(), make_user(), make_user(), make_user()
     rep = ok(client.post("/v1/moderation/reports", json={"kind": "user", "target_id": b.id, "reason": "harassment",
                                                          "target_user_id": b.id}, headers=auth(a)))
     ok(client.post(f"/v1/moderation/queue/{rep['id']}/resolve", json={"action": "ban"}, headers=auth(mod, "moderator")))
+    assert client.get("/v1/account/me", headers=auth(b)).status_code == 200  # proposed only: bans take two (N11)
+    ok(client.post(f"/v1/moderation/queue/{rep['id']}/resolve", json={"action": "ban"}, headers=auth(mod2, "moderator")))
     assert client.get("/v1/account/me", headers=auth(b)).status_code in (401, 403)
 
 
@@ -494,7 +504,8 @@ def test_ac_060_removed_member_loses_access(client, make_user):
 
 
 def test_ac_061_ban_propagates_to_chat_and_feed(client, make_user, chat, social):
-    admin, u = make_user(), make_user()
+    admin, mod, u = make_user(), make_user(), make_user()
+    ok(client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator")))
     ok(client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(admin, "admin")))
     assert chat.called("deactivate_user") and social.called("suspend_account")
 

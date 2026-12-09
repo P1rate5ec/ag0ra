@@ -28,3 +28,11 @@ class Cursor(Base, IdMixin, TimestampMixin):
 
     name: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     value: Mapped[str] = mapped_column(String(64), default="")
+
+
+class WebhookDelivery(Base, IdMixin, TimestampMixin):
+    """Webhook deliveries already accepted (audit M4): a replay of the same signed body is acknowledged, not re-run.
+    `key` is "<source>:<sha256 of the raw body>". Rows older than the freshness window are purged."""
+    __tablename__ = "bridge_webhook_deliveries"
+
+    key: Mapped[str] = mapped_column(String(100), unique=True, index=True)

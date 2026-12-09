@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Async, timeAgo } from "@/components/ui";
 import { useApi } from "@/lib/useApi";
+import { needsStaffStepUp } from "@/lib/auth/stepUp";
+import { StaffStepUp } from "@/components/StaffStepUp";
 import {
   CATEGORY_LABELS, PRIVACY_KIND_LABELS, STATUS_LABELS, SUPPORT_CATEGORIES, support,
   type SupportCategory, type Ticket, type TicketStatus,
@@ -17,7 +19,16 @@ const STATUS_FILTERS: { value: TicketStatus | ""; label: string }[] = [
 export function SupportQueue() {
   const [status, setStatus] = useState<TicketStatus | "">("open");
   const [category, setCategory] = useState<SupportCategory | "">("");
-  const q = useApi(() => support.queue(status, category || undefined), [status, category]);
+  // A staff member without a recent two-step sign-in gets 403 (N10): offer the step-up instead of an error.
+  const [stepUp, setStepUp] = useState(false);
+  const q = useApi(async () => {
+    try {
+      return await support.queue(status, category || undefined);
+    } catch (e) {
+      if (needsStaffStepUp(e)) { setStepUp(true); return []; }
+      throw e;
+    }
+  }, [status, category]);
   const [open, setOpen] = useState<Ticket | null>(null);
   const [replyStatus, setReplyStatus] = useState<TicketStatus>("waiting");
 
@@ -47,7 +58,7 @@ export function SupportQueue() {
           </select>
         </div>
       </div>
-      <Async state={q} empty={(d) => d.length === 0}>
+      {stepUp ? <StaffStepUp /> : <Async state={q} empty={(d) => d.length === 0}>
         {(items) => items.map((t) => (
           <article key={t.id} className="card stack" aria-label={`Ticket ${t.subject}`}>
             <div className="spread">
@@ -84,7 +95,7 @@ export function SupportQueue() {
             )}
           </article>
         ))}
-      </Async>
+      </Async>}
     </div>
   );
 }

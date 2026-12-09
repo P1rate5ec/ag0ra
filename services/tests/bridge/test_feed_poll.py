@@ -105,3 +105,17 @@ def test_real_client_delete_status_prefers_author_token():
     mb.delete_status("77", account_id="1")
     mb.delete_status("78", account_id="unlinked")
     assert [r.headers["authorization"] for r in seen] == ["Bearer member-token", "Bearer admin"]
+
+
+def test_likes_and_reposts_notify_the_author_without_text(db, make_user):
+    ann, _bob = make_user("Ann", mastodon_account_id="101"), make_user("Bob", mastodon_account_id="102")
+    db.add(MastodonToken(account_id="101", token="t"))
+    db.commit()
+    soc = PollingSocial()
+    set_bridges(social=soc)
+    soc.inbox["101"] = [note(9, "favourite", "102", text="my private draft words"), note(10, "reblog", "102", text="x")]
+    assert feed_poll.poll_feed_notifications(db, now=NOW) == 2
+    assert set(soc.asked[-1][2]) >= {"favourite", "reblog"}
+    items = {i.kind: i for i in db.query(NotificationItem).filter_by(user_id=ann.id)}
+    assert items["feed.favourite"].title == "Someone liked your post" and items["feed.favourite"].body == ""
+    assert items["feed.reblog"].title == "Someone reposted your post"

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -10,8 +12,10 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.core.models import Group
 
+from . import discovery
 from . import service as svc
 from .models import GroupInvite
+from .routes_join import sub as _join_routes
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -24,12 +28,14 @@ class GroupIn(BaseModel):
     confirm_post: bool = False  # same separate opt-in as PUT /{id}/ai-policy
     member_ids: list[str] = Field(default_factory=list, max_length=49)
     max_members: int | None = None
+    visibility: Literal["private", "public"] = "private"  # public = listed in the directory; join still needs approval
 
 
 class GroupPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
     max_members: int | None = None
+    visibility: Literal["private", "public"] | None = None
 
 
 class UserRef(BaseModel):
@@ -50,6 +56,10 @@ class PolicyIn(BaseModel):
     confirm_post: bool = False
 
 
+# Invite links, previews, states, bans and the directory: literal paths first, before `/{group_id}`.
+router.include_router(_join_routes)
+
+
 def _admin(db: Session, group_id: str, p: Principal) -> None:
     core.require_group_admin(db, group_id, p.user_id)
 
@@ -62,7 +72,11 @@ def _require_post_opt_in(ai_policy: str, confirm_post: bool) -> None:
 @router.post("", status_code=201)
 def create(body: GroupIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     _require_post_opt_in(body.ai_policy, body.confirm_post)
+    if body.visibility == "public" and body.kind in discovery.UNLISTABLE_KINDS:
+        raise HTTPException(status_code=400, detail="this kind of group cannot be public")
     g = svc.create_group(db, p.user_id, body.name, body.description, body.kind, body.ai_policy, body.member_ids, body.max_members)
+    if body.visibility != "private":
+        discovery.set_visibility(g, body.visibility)
     return svc.describe(db, g, p.user_id)
 
 
@@ -102,14 +116,15 @@ def get_one(group_id: str, p: Principal = Depends(get_principal), db: Session = 
 @router.patch("/{group_id}")
 def update(group_id: str, body: GroupPatch, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
     _admin(db, group_id, p)
-    g = svc.update_group(db, svc.active_group(db, group_id), body.name, body.description, body.max_members)
+    g = svc.update_group(db, svc.active_group(db, group_id), body.name, body.description, body.max_members,
+                         body.visibility)
     return svc.describe(db, g, p.user_id)
 
 
 @router.get("/{group_id}/members")
 def members(group_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     core.require_member(db, group_id, p.user_id)
-    return svc.list_members(db, group_id)
+    return svc.list_members(db, group_id, viewer_id=p.user_id)
 
 
 @router.post("/{group_id}/invites", status_code=201)
@@ -165,7 +180,7 @@ def remove_member(group_id: str, user_id: str, p: Principal = Depends(require_hu
 @router.put("/{group_id}/members/{user_id}/role")
 def set_role(group_id: str, user_id: str, body: RoleIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
     _admin(db, group_id, p)
-    m = svc.change_role(db, core.get_group(db, group_id), user_id, body.role)
+    m = svc.change_role(db, core.get_group(db, group_id), user_id, body.role, actor_id=p.user_id)
     return {"user_id": user_id, "role": m.role}
 
 

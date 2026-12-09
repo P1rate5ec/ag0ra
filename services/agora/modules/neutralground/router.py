@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.groups import groups_of
+from agora.modules.tripwire.api import exports_open
 
 from . import runs, service
 from .config import ng_settings
@@ -95,18 +96,18 @@ def manifest(session_id: str, body: ManifestIn, db: DB, me: Me) -> dict:
     return _view(db, service.get_session(db, session_id), me.user_id)
 
 
-@router.post("/sessions/{session_id}/exports")
+@router.post("/sessions/{session_id}/exports", dependencies=[Depends(exports_open)])
 def request_export(session_id: str, body: ExportIn, db: DB, me: Me) -> dict:
     e = service.request_export(db, session_id, me.user_id, body.artifact_name, body.sha256, body.summary)
     return service.export_dict(e)
 
 
-@router.post("/exports/{export_id}/sign")
+@router.post("/exports/{export_id}/sign", dependencies=[Depends(exports_open)])
 def sign(export_id: str, db: DB, me: Human) -> dict:
     return service.export_dict(service.sign_export(db, export_id, me.user_id))
 
 
-@router.get("/exports/{export_id}")
+@router.get("/exports/{export_id}", dependencies=[Depends(exports_open)])
 def get_export(export_id: str, db: DB, me: Me) -> dict:
     e = db.get(ExportRequest, export_id)
     if e is None:
@@ -161,7 +162,7 @@ def list_runs(session_id: str, db: DB, me: Me) -> list[dict]:
     return [runs.run_dict(r) for r in runs.list_runs(db, s.id)]
 
 
-@router.get("/exports/{export_id}/content")
+@router.get("/exports/{export_id}/content", dependencies=[Depends(exports_open)])
 def export_content(export_id: str, db: DB, me: Me) -> Response:
     name, data = runs.released_output(db, export_id, me.user_id)
     safe = name.replace("/", "_").replace('"', "")

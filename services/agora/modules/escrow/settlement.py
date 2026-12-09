@@ -5,15 +5,15 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 
-from . import compliance, money
+from . import compliance, money, payout
 from .killswitch import require_payments_open
 from .models import EscrowDeal, EscrowDispute, EscrowMilestone
-from .providers import build_spend, can_spend, get_card_provider, get_psbt_coordinator, required_cosigners
+from .providers import build_spend, can_spend, get_psbt_coordinator, required_cosigners
 from .service import _expect, _notify, already_done, get_deal, get_milestone, milestones, record, require_role
 
 log = logging.getLogger("agora.escrow")
@@ -66,10 +66,13 @@ def verify_delivery_payload(db: Session, deal_id: str, milestone_id: str, user_i
 # --- release ---------------------------------------------------------------------------------------
 def approve_release(db: Session, deal_id: str, milestone_id: str, user_id: str,
                     idem_key: str | None = None) -> EscrowMilestone:
-    """Buyer approves a delivered milestone. Card: partner transfer now. Crypto: PSBT, buyer signs, waits for seller."""
+    """Buyer approves a delivered milestone. Card: the milestone is claimed ('releasing') and the partner transfer
+    runs after commit with the server key `release:{milestone_id}`. Crypto: PSBT, buyer signs, waits for seller.
+    `idem_key` (client Idempotency-Key) only dedupes the request; it never reaches the provider."""
     require_payments_open(db)
     deal = get_deal(db, deal_id)
     require_role(db, deal, user_id, "buyer")
+    deal = payout.lock_deal(db, deal.id)  # serialises concurrent approvals of this deal
     ms = get_milestone(db, deal, milestone_id)
     if ms.state in ("released", "releasing") or already_done(db, deal.id, idem_key):
         return ms
@@ -81,23 +84,24 @@ def approve_release(db: Session, deal_id: str, milestone_id: str, user_id: str,
         raise Conflict(f"acceptance condition not met: {why}")
     ms.evidence = {**(ms.evidence or {}), "buyer_signoff": True}
     br = money.release_breakdown(ms.amount_minor, deal.fee_bps)
+    if payout.is_card(deal):
+        claimed = payout.claim(db, deal, ms, ("delivered",), amounts=br, outcome="release", final_state="released",
+                               ops=[payout.op("release", f"release:{ms.id}", br["gross"], "ref", fee=br["fee"])],
+                               event="milestone_released", actor=user_id, event_data=br)
+        if claimed:
+            record(db, deal, user_id, "release_approved", None, idem_key=idem_key or f"approve:{ms.id}",
+                   milestone_id=ms.id)
+        return ms
     key = idem_key or f"release:{ms.id}"
-    if deal.rail == "card" or deal.provider == "group_wallet":
-        res = get_card_provider().release(deal.hold_ref or f"wallet:{deal.id}", deal.seller_account or
-                                          f"seller:{deal.seller_id}", br["gross"], br["fee"], key,
-                                          currency=deal.currency)
-        ms.payout, ms.state = {**br, "ref": res.get("ref")}, "released"
-        record(db, deal, user_id, "milestone_released", None, idem_key=key, milestone_id=ms.id, **br)
+    coord = get_psbt_coordinator()
+    pid = _build(deal, {"seller": br["seller_net"], "agora_fee": br["fee"]})
+    ms.payout, ms.state = {**br, "psbt_id": pid, "outcome": "release"}, "releasing"
+    if getattr(coord, "needs_wallet_signatures", False):
+        # real PSBTs: the buyer's approval is recorded; the buyer then signs the PSBT in their own wallet (/cosign)
+        record(db, deal, user_id, "spend_prepared", None, idem_key=key, milestone_id=ms.id, reason="release")
     else:
-        coord = get_psbt_coordinator()
-        pid = _build(deal, {"seller": br["seller_net"], "agora_fee": br["fee"]})
-        ms.payout, ms.state = {**br, "psbt_id": pid, "outcome": "release"}, "releasing"
-        if getattr(coord, "needs_wallet_signatures", False):
-            # real PSBTs: the buyer's approval is recorded; the buyer then signs the PSBT in their own wallet (/cosign)
-            record(db, deal, user_id, "spend_prepared", None, idem_key=key, milestone_id=ms.id, reason="release")
-        else:
-            coord.add_signature(pid, "buyer")
-            record(db, deal, user_id, "release_signed", None, idem_key=key, milestone_id=ms.id, role="buyer")
+        coord.add_signature(pid, "buyer")
+        record(db, deal, user_id, "release_signed", None, idem_key=key, milestone_id=ms.id, role="buyer")
     _maybe_finish(db, deal, user_id)
     return ms
 
@@ -141,6 +145,7 @@ def cosign(db: Session, deal_id: str, milestone_id: str, user_id: str,
 
     deal = get_deal(db, deal_id)
     role = viewer_role(db, deal, user_id)
+    deal = payout.lock_deal(db, deal.id)
     mode = key_mode(deal)
     if role == "arbiter" and (mode != "arbiter" or (deal.meta.get("arbiter") or {}).get("status") != "accepted"):
         raise Forbidden("your signature is not part of this spend")
@@ -212,7 +217,7 @@ def _maybe_finish(db: Session, deal: EscrowDeal, actor: str | None) -> None:
         record(db, deal, actor, "settled", "released" if deal.outcome == "mixed" else "refunded")
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
         return
-    if deal.state in ("released", "disputed"):
+    if deal.state in ("released", "disputed", "settling"):  # settling: a returned payout was paid again (C4)
         deal.outcome = deal.outcome or "resolved"
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
 
@@ -281,13 +286,29 @@ def assign_mediator(db: Session, dispute_id: str, mediator_id: str, moderator_id
 
 def resolve_local(db: Session, dispute_id: str, user_id: str, is_moderator: bool, buyer_bps: int,
                   seller_bps: int) -> dict:
+    """Mediator/moderator decision on a local dispute. Only an OPEN dispute of a deal still in dispute can be
+    resolved, exactly once (conditional update; audit M11)."""
     d = db.get(EscrowDispute, dispute_id)
     if d is None:
         raise NotFound("dispute not found")
     if not (is_moderator or user_id == d.mediator_id):
         raise Forbidden("only the assigned mediator or a moderator can resolve")
-    d.status, d.resolution = "resolved", {"buyer_bps": buyer_bps, "seller_bps": seller_bps}
-    return apply_resolution(db, d.id, d.resolution, actor=user_id)
+    try:
+        deal = payout.lock_deal(db, dispute_id=d.id)
+    except NotFound as exc:
+        raise Conflict("this dispute has no deal in dispute") from exc
+    db.refresh(d)
+    if d.status != "open":
+        raise Conflict(f"this dispute is already {d.status}")
+    if deal.state != "disputed":
+        raise Conflict(f"deal is {deal.state}; expected disputed")
+    split = {"buyer_bps": buyer_bps, "seller_bps": seller_bps}
+    res = db.execute(update(EscrowDispute).where(EscrowDispute.id == d.id, EscrowDispute.status == "open")
+                     .values(status="resolved", resolution=split).execution_options(synchronize_session=False))
+    if res.rowcount != 1:
+        raise Conflict("this dispute was resolved by someone else")
+    db.refresh(d)
+    return apply_resolution(db, d.id, split, actor=user_id)
 
 
 def parse_resolution(resolution: Any) -> dict[str, int] | None:
@@ -312,33 +333,33 @@ def note_unsplit_resolution(db: Session, dispute_id: str, payload: dict[str, Any
 
 
 def apply_resolution(db: Session, dispute_id: str, resolution: dict[str, Any], actor: str | None = None) -> dict:
-    """Split every unsettled milestone per the resolution. Idempotent: settled milestones are skipped."""
+    """Split every unsettled milestone per the resolution, once per dispute (the deal row is locked and the
+    `resolution:{dispute_id}` event is unique). Card refunds/transfers run after commit with server-only keys."""
     require_payments_open(db)
-    deal = db.execute(select(EscrowDeal).where(EscrowDeal.dispute_id == dispute_id)).scalar_one_or_none()
-    if deal is None:
-        raise NotFound("no deal for this dispute")
-    if deal.state != "disputed":
-        return {"deal_id": deal.id, "state": deal.state}
+    deal = payout.lock_deal(db, dispute_id=dispute_id)
+    if deal.state != "disputed" or already_done(db, deal.id, f"resolution:{dispute_id}"):
+        return {"deal_id": deal.id, "state": deal.state, "outcome": deal.outcome}
     b, s = int(resolution.get("buyer_bps", 0)), int(resolution.get("seller_bps", 0))
     if b < 0 or s < 0 or b + s != money.BPS:
         raise BadRequest("buyer_bps + seller_bps must equal 10000")
+    card = payout.is_card(deal)
     for ms in milestones(db, deal.id):
         if ms.state in SETTLED or (ms.payout or {}).get("outcome", "").startswith("dispute"):
             continue
+        if card and ms.state in ("releasing", "payout_failed"):
+            continue  # an approved payout is in flight (or awaiting a retry): it completes as a release
         parts = money.split(ms.amount_minor, b, s, deal.fee_bps)
         key = f"resolve:{dispute_id}:{ms.id}"
-        if deal.rail == "card" or deal.provider == "group_wallet":
-            prov = get_card_provider()
-            refs = {}
+        if card:
+            ops = []
             if parts["buyer_refund"]:
-                refs["refund"] = prov.refund(deal.hold_ref or f"wallet:{deal.id}", parts["buyer_refund"],
-                                             key + ":r", seller_account=deal.seller_account).get("ref")
+                ops.append(payout.op("refund", key + ":r", parts["buyer_refund"], "refund"))
             if parts["seller_net"] or parts["fee"]:
-                refs["transfer"] = prov.release(deal.hold_ref or f"wallet:{deal.id}", deal.seller_account or
-                                                f"seller:{deal.seller_id}", parts["seller_net"] + parts["fee"],
-                                                parts["fee"], key + ":t", currency=deal.currency).get("ref")
-            ms.payout = {**parts, **refs, "outcome": "dispute"}
-            ms.state = "refunded" if parts["seller_net"] + parts["fee"] == 0 else "split"
+                ops.append(payout.op("release", key + ":t", parts["seller_net"] + parts["fee"], "transfer",
+                                     fee=parts["fee"]))
+            final = "refunded" if parts["seller_net"] + parts["fee"] == 0 else "split"
+            payout.claim(db, deal, ms, (ms.state,), amounts=parts, outcome="dispute", final_state=final, ops=ops,
+                         event="milestone_settled", actor=actor, event_data={"dispute_id": dispute_id})
         else:
             outcome = "dispute_buyer_wins" if b >= s else "dispute_seller_wins"
             coord = get_psbt_coordinator()
@@ -354,7 +375,8 @@ def apply_resolution(db: Session, dispute_id: str, resolution: dict[str, Any], a
             ms.payout = {**parts, "psbt_id": pid, "outcome": outcome}
             ms.state = "releasing"
         db.flush()
-    record(db, deal, actor, "resolution_applied", None, dispute_id=dispute_id, buyer_bps=b, seller_bps=s)
+    record(db, deal, actor, "resolution_applied", None, idem_key=f"resolution:{dispute_id}", dispute_id=dispute_id,
+           buyer_bps=b, seller_bps=s)
     deal.outcome = "refunded" if s == 0 else "split"
     _maybe_finish(db, deal, actor)
     return {"deal_id": deal.id, "state": deal.state, "outcome": deal.outcome}

@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from . import splits
+from . import inbox, splits  # noqa: F401  (inbox registers the payments.reconcile_checkout side effect)
 
 log = logging.getLogger("agora.payments")
 GOV_ACTION = "payments_split_plan"

@@ -72,13 +72,13 @@ def get_purchase(purchase_id: str, p: Anyone, db: DB) -> dict:
 
 
 @router.post("/purchases/{purchase_id}/deposit")
-def deposit(purchase_id: str, body: DepositIn, p: Human, db: DB) -> dict:
+def deposit(purchase_id: str, body: DepositIn, p: AdultHuman, db: DB) -> dict:
     return service.to_dict(service.deposit(db, purchase_id, p.user_id, body.key_b64, body.ciphertext_location,
                                            body.arbiter_id))
 
 
 @router.post("/purchases/{purchase_id}/artifact")
-async def place_artifact(purchase_id: str, request: Request, p: Human, db: DB) -> dict:
+async def place_artifact(purchase_id: str, request: Request, p: AdultHuman, db: DB) -> dict:
     """Raw body = the artifact bytes (seller only; must hash to the listing's sha256). Sealed ground only."""
     return service.place_artifact(db, purchase_id, p.user_id, await request.body())
 
@@ -95,7 +95,7 @@ def check(purchase_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.post("/purchases/{purchase_id}/abandon")
-def abandon(purchase_id: str, p: Human, db: DB) -> dict:
+def abandon(purchase_id: str, p: AdultHuman, db: DB) -> dict:
     return service.to_dict(service.abandon(db, purchase_id, p.user_id))
 
 

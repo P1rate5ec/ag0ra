@@ -14,6 +14,8 @@ export interface CspOptions {
   dev: boolean;
   /** Extra origins the browser may fetch() from: the API, the OIDC issuer, the social server. */
   connectOrigins: string[];
+  /** Origins photos and videos in posts load from (the feed's media host). Images only: never scripts or fetch. */
+  mediaOrigins?: string[];
 }
 
 /** Origin of a URL (scheme://host[:port]), or null when it is not an http(s) URL. Paths are dropped on purpose. */
@@ -40,8 +42,17 @@ export function connectOriginsFromEnv(env: Record<string, string | undefined>): 
     NEXT_PUBLIC_SOCIAL_URL: env["NEXT_PUBLIC_SOCIAL_URL"],
     NEXT_PUBLIC_MASTODON_URL: env["NEXT_PUBLIC_MASTODON_URL"],
   });
-  // The chat app is only linked to (new tab), never fetched, so it is not in connect-src.
-  const out = [cfg.apiUrl, cfg.oidcIssuer, cfg.socialUrl].map(originOf).filter((o): o is string => o !== null);
+  // The chat app is only linked to (new tab), never fetched, so it is not in connect-src. The feed engine is not
+  // either (audit Kimi M9): the browser reads the feed through the Agora API only.
+  const out = [cfg.apiUrl, cfg.oidcIssuer].map(originOf).filter((o): o is string => o !== null);
+  return [...new Set(out)];
+}
+
+/** Where post photos load from: the feed server, plus NEXT_PUBLIC_FEED_MEDIA_URL when its files sit on a separate
+ * host (object storage or a CDN). */
+export function mediaOriginsFromEnv(env: Record<string, string | undefined>): string[] {
+  const out = [env["NEXT_PUBLIC_SOCIAL_URL"] ?? env["NEXT_PUBLIC_MASTODON_URL"], env["NEXT_PUBLIC_FEED_MEDIA_URL"]]
+    .map(originOf).filter((o): o is string => o !== null);
   return [...new Set(out)];
 }
 
@@ -53,7 +64,7 @@ export function makeNonce(): string {
   return btoa(s);
 }
 
-export function buildCsp({ nonce, dev, connectOrigins }: CspOptions): string {
+export function buildCsp({ nonce, dev, connectOrigins, mediaOrigins = [] }: CspOptions): string {
   const n = `'nonce-${nonce}'`;
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -64,10 +75,10 @@ export function buildCsp({ nonce, dev, connectOrigins }: CspOptions): string {
     // style="" attributes (React `style` props) cannot carry a nonce. Inline style attributes cannot run script.
     "style-src-attr": ["'unsafe-inline'"],
     "style-src": dev ? ["'self'", "'unsafe-inline'"] : ["'self'", n],
-    "img-src": ["'self'", "data:", "blob:"],
+    "img-src": ["'self'", "data:", "blob:", ...mediaOrigins],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...connectOrigins],
-    "media-src": ["'self'", "blob:"],
+    "media-src": ["'self'", "blob:", ...mediaOrigins],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "frame-src": ["'none'"],

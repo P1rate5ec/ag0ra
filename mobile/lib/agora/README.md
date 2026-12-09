@@ -34,7 +34,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Tab | Backend | Screen |
 |---|---|---|
-| Home | Mastodon `GET /api/v1/timelines/home`; post, reply, favourite, boost; "Discuss" calls our `POST /v1/feed/posts/{id}/discuss` | `HomeFeedScreen` |
+| Home | Our `GET /v1/feed/home` (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); new posts via `POST /v1/feed/posts`; reply, favourite, boost on Mastodon with the member's feed token; block of an Agora member via `POST /v1/moderation/blocks/{id}`; "Discuss" calls `POST /v1/feed/posts/{id}/discuss`; not connected: `POST /v1/account/feed/link` | `HomeFeedScreen` |
 | Discover | Our API: suggestion cards (swipe right = save, left = skip, Connect = request with a note, "why you match", shared methods/topics, cross-field badge); Requests sub-tab (accept/decline/withdraw) | `DiscoverScreen`, `RequestsScreen` |
 | Chats | Zulip API, via Zulip's own UI | `ZulipApp` (upstream) |
 | Notifications | Our `GET /v1/notifications` (server-merged); if it has no Mastodon rows, Mastodon's `GET /api/v1/notifications` is merged client-side | `NotificationsScreen` |
@@ -56,7 +56,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 
 ## Agora API routes used (all under `/v1`, read from `services/agora/modules/*/router.py` on 2026-12-05)
 
-- account: `GET /account/me`, `POST /account/confirm-adult`, `POST /account/export`, `DELETE /account/me`
+- account: `GET /account/me`, `POST /account/confirm-age`, `POST /account/export`, `DELETE /account/me`
 - profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `GET /profile/{user_id}`
 - matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`
 - requests: `POST /requests`, `GET /requests/incoming|outgoing|connections`, `POST /requests/{id}/accept|decline|withdraw`,
@@ -81,7 +81,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - Never run on a device; never against live Keycloak/Zulip/Mastodon/APNs/FCM.
 - Mastodon token: `MastodonTokenProvider` (OAuth app registration + browser code flow) is built and fake-tested;
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
-- Push needs Agora's own Firebase project and APNs key (`lib/firebase_options.dart` is still Zulip's), see `push/README.md`.
+- Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
 - Decline-with-note: the requests router takes no note on accept/decline, so the phone sends none.
 - Interviews: there is no "list my interviews" route; interviews returned by accept are remembered on the device
   (`InterviewMemory`), so a second device or a reinstall loses the "Rate fit" reminder (server-side notification still arrives).
@@ -97,3 +97,25 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - Icons: Agora-owned screens use `widgets/agora_glyph.dart` (a kanji from `glyphs.dart`, generated from
   `infra/branding/glyphs.json`) for navigation destinations and list leadings; action buttons (reply, boost, close...)
   keep Material icons. Upstream Zulip screens are untouched. No CJK font is bundled (system fallback).
+
+## Sign-out and shared phones (audit N6, review R1/R2/R6)
+`auth/device_wipe.dart`. Sign out asks first, then unregisters push and deletes the platform token, logs out every
+chat (Zulip) account, revokes the feed token, deletes secure-storage keys (remembered calls, ...), clears image and
+feature caches, then drops the Agora tokens. The vault private seed is never backed up by the phone, so it is kept
+under an owner-scoped key (`agora.vault.x25519_seed.<user id>`) together with the owner marker `agora.device.owner`;
+the confirmation explains this and offers "Also remove my vault key from this phone". Sign out everywhere (lost or
+stolen device elsewhere) first calls `POST /v1/security/sign-out-everywhere`, asks the same question and warns that
+without a copy elsewhere entries locked to the key cannot be opened again. Delete account removes everything.
+At each sign-in the gate compares `agora.device.owner` with `GET /v1/account/me`: another member's data is wiped
+before anything is shown (including the previous owner's vault seed); with no marker (fresh install, or an upgrade
+from a version before the marker) the member is recorded as owner and nothing is wiped. A seed under the old
+unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
+same member came back; a different member is signed out at once and the pending replacement is dropped.
+
+## Launch features
+`features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
+Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.
+It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledModules` was folded into it): it parses the
+server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
+(Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
+is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.

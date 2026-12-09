@@ -1,19 +1,25 @@
 """Notification storage, preferences, quiet hours, devices, and the push outbox."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
+import logging
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import mail, providers, webpush
+from . import claim, mail, providers, webpush
 from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
+from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
+log = logging.getLogger("agora.notifications")
 PLATFORMS = ("ios", "android", "web")
 DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False}
 MAX_ATTEMPTS = 6
@@ -28,8 +34,13 @@ def get_prefs(db: Session, user_id: str) -> NotificationPreference:
     row = db.execute(select(NotificationPreference).where(NotificationPreference.user_id == user_id)).scalar_one_or_none()
     if row is None:
         row = NotificationPreference(user_id=user_id, kinds={}, timezone="UTC", push_include_body=False)
-        db.add(row)
-        db.flush()
+        try:  # user_id is unique: a concurrent first notification may have created it
+            with db.begin_nested():
+                db.add(row)
+                db.flush()
+        except IntegrityError:
+            row = db.execute(select(NotificationPreference)
+                             .where(NotificationPreference.user_id == user_id)).scalar_one()
     return row
 
 
@@ -154,13 +165,17 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if flags["in_app"]:
         item = NotificationItem(user_id=user_id, kind=kind[:64], title=title[:300], body=body or "",
                                 data=data or {}, source=source, ref=ref, created_at=now)
-        db.add(item)
-        db.flush()
+        try:  # (user_id, ref) is unique: a concurrent creator of the same reference wins, this one is a replay
+            with db.begin_nested():
+                db.add(item)
+                db.flush()
+        except IntegrityError:
+            if not ref:
+                raise
+            return None
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
-        message = {"title": title[:300], "kind": kind, "item_id": item.id if item else None}
-        if prefs.push_include_body and body:
-            message["body"] = body[:200]
+        message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
@@ -169,14 +184,48 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     return item
 
 
+def encode_cursor(item: NotificationItem) -> str:
+    """Opaque keyset cursor for the item: its (created_at, id), so equal timestamps never skip or repeat items."""
+    raw = f"{item.created_at.isoformat()}|{item.id}".encode()
+    return "c1." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def decode_cursor(value: str) -> tuple[datetime, str | None]:
+    """A cursor from `encode_cursor`, or (older clients) a bare ISO timestamp meaning "created before this"."""
+    if value.startswith("c1."):
+        try:
+            body = value[3:]
+            stamp, _, item_id = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode().partition("|")
+            return datetime.fromisoformat(stamp), item_id or None
+        except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
+            raise BadRequest("bad cursor") from exc
+    for text in (value, value[::-1].replace(" ", "+", 1)[::-1]):  # an unencoded "+00:00" arrives as " 00:00"
+        try:
+            return datetime.fromisoformat(text), None
+        except ValueError:
+            continue
+    raise BadRequest("bad cursor")
+
+
 def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: int = 30,
-               before: datetime | None = None) -> list[NotificationItem]:
+               before: datetime | None = None, cursor: str | None = None) -> list[NotificationItem]:
+    """Newest first, ordered by (created_at, id) descending. `cursor` (from `encode_cursor`, or a legacy ISO
+    timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter."""
     stmt = select(NotificationItem).where(NotificationItem.user_id == user_id)
     if unread_only:
         stmt = stmt.where(NotificationItem.read_at.is_(None))
-    if before:
-        stmt = stmt.where(NotificationItem.created_at < before)
-    return list(db.execute(stmt.order_by(NotificationItem.created_at.desc(), NotificationItem.id)
+    after_id: str | None = None
+    if cursor:
+        before, after_id = decode_cursor(cursor)
+    if before is not None:
+        if db.get_bind().dialect.name == "sqlite":  # SQLite stores naive UTC; compare like with like
+            before = before.astimezone(UTC).replace(tzinfo=None) if before.tzinfo else before
+        if after_id:
+            stmt = stmt.where(or_(NotificationItem.created_at < before,
+                                  and_(NotificationItem.created_at == before, NotificationItem.id < after_id)))
+        else:
+            stmt = stmt.where(NotificationItem.created_at < before)
+    return list(db.execute(stmt.order_by(NotificationItem.created_at.desc(), NotificationItem.id.desc())
                            .limit(max(1, min(limit, 100)))).scalars())
 
 
@@ -247,57 +296,75 @@ def devices_of(db: Session, user_id: str) -> list[PushDevice]:
 
 # ---- outbox ----------------------------------------------------------------------------------
 
-def to_push_message(message: dict) -> providers.PushMessage:
+def to_push_message(message: dict, key: str = "") -> providers.PushMessage:
     data = {"kind": str(message.get("kind") or "")}
     if message.get("item_id"):
         data["item_id"] = str(message["item_id"])
-    return providers.PushMessage(title=message.get("title", ""), body=message.get("body", ""), data=data)
+    return providers.PushMessage(title=message.get("title", ""), body=message.get("body", ""), data=data,
+                                 collapse_id=key)
 
 
 def process_outbox(db: Session, now: datetime | None = None, limit: int = 200,
-                   user_id: str | None = None) -> dict[str, int]:
-    """Send due pushes. Retries transient failures with exponential backoff; prunes dead tokens."""
+                   user_id: str | None = None, durable: bool = False) -> dict[str, int]:
+    """Send due pushes (`durable`: the worker job, which commits per row). Each row is claimed first (claim.py: one sender per row, lease for crashed senders);
+    retries transient failures with exponential backoff; prunes dead tokens."""
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "no_devices": 0, "pruned": 0}
-    q = select(PushOutbox).where(PushOutbox.status == "pending", PushOutbox.next_attempt_at <= now)
-    if user_id:
-        q = q.where(PushOutbox.user_id == user_id)
-    due = db.execute(q.order_by(PushOutbox.next_attempt_at).limit(limit)).scalars().all()
-    for row in due:
-        devs = {d.id: d for d in devices_of(db, row.user_id)}
-        todo = [d for d in (row.remaining if row.remaining is not None else list(devs)) if d in devs]
-        if not todo:
-            row.status = "no_devices" if row.remaining is None else "sent"
-            stats["no_devices" if row.status == "no_devices" else "sent"] += 1
-            continue
-        msg = to_push_message(row.message)
-        left: list[str] = []
-        for dev_id in todo:
-            dev = devs[dev_id]
-            res = providers.provider_for(dev.platform).send(dev.token, msg)
-            if res.status == providers.OK:
-                continue
-            if res.status == providers.UNREGISTERED:
-                db.delete(dev)
-                stats["pruned"] += 1
-            elif res.status == providers.TRANSIENT:
-                left.append(dev_id)
-                row.last_error = res.detail[:300]
-            else:
-                row.last_error = res.detail[:300]
-        row.attempts += 1
-        row.remaining = left
-        if not left:
-            row.status = "sent"
-            stats["sent"] += 1
-        elif row.attempts >= MAX_ATTEMPTS:
-            row.status = "failed"
-            stats["failed"] += 1
-        else:
-            row.next_attempt_at = now + timedelta(seconds=BACKOFF_BASE_SECONDS * 2 ** (row.attempts - 1))
-            stats["retry"] += 1
+    where = [PushOutbox.user_id == user_id] if user_id else []
+    clock = claim.pass_clock(now)
+    for row_id in claim.due_ids(db, PushOutbox, now, limit, *where):
+        _send_one(db, row_id, clock(), stats, durable)  # each row's lease runs from its own claim time
     db.flush()
     return stats
+
+
+def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], durable: bool) -> None:
+    row = claim.claim(db, PushOutbox, row_id, now)
+    if row is None:  # another sender has it, or it is no longer due
+        return
+    token = row.claimed_by
+    if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send: give up
+        claim.finish(db, PushOutbox, row, token, status="failed", last_error="sender lease expired")
+        stats["failed"] += 1
+        claim.commit_point(db, durable)
+        return
+    claim.commit_point(db, durable)  # the claim is durable before any provider call
+    devs = {d.id: d for d in devices_of(db, row.user_id)}
+    todo = [d for d in (row.remaining if row.remaining is not None else list(devs)) if d in devs]
+    if not todo:
+        status = "no_devices" if row.remaining is None else "sent"
+        if claim.finish(db, PushOutbox, row, token, status=status):
+            stats[status] += 1
+        claim.commit_point(db, durable)
+        return
+    msg = to_push_message(row.message, key=row.id)
+    left: list[str] = []
+    last_error = row.last_error
+    for dev_id in todo:
+        dev = devs[dev_id]
+        res = providers.provider_for(dev.platform).send(dev.token, msg)
+        if res.status == providers.OK:
+            continue
+        if res.status == providers.UNREGISTERED:
+            db.delete(dev)
+            stats["pruned"] += 1
+        else:
+            last_error = res.detail[:300]
+            if res.status == providers.TRANSIENT:
+                left.append(dev_id)
+    values: dict = {"remaining": left, "last_error": last_error}
+    if not left:
+        values["status"], outcome = "sent", "sent"
+    elif row.attempts >= MAX_ATTEMPTS:
+        values["status"], outcome = "failed", "failed"
+    else:
+        values.update(status="pending", next_attempt_at=now + timedelta(seconds=BACKOFF_BASE_SECONDS * 2 ** (row.attempts - 1)))
+        outcome = "retry"
+    if claim.finish(db, PushOutbox, row, token, **values):
+        stats[outcome] += 1
+    else:
+        log.warning("push outbox row lost its claim before finishing; the new owner decides")
+    claim.commit_point(db, durable)
 
 
 def purge_user(db: Session, user_id: str) -> None:

@@ -15,6 +15,7 @@ from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.modules.staffaudit import api as staffaudit
+from agora.modules.tripwire.api import exports_open
 
 from . import lifecycle, service
 from .installs import InstallsIn
@@ -181,7 +182,7 @@ def set_shamir(workspace_id: str, body: ShamirIn, db: Session = Depends(get_db),
             "note": "Split the recovery secret on your own devices; Agora never sees the secret or the shares."}
 
 
-@router.post("/{workspace_id}/export", status_code=202)
+@router.post("/{workspace_id}/export", status_code=202, dependencies=[Depends(exports_open)])
 def export(workspace_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     req = service.request_export(db, _member_ws(db, workspace_id, p), p.user_id)
     return {"export_request_id": req.id, "status": req.status}

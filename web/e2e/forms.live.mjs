@@ -165,7 +165,7 @@ await step("groups: ada creates a group with bea from Chats & groups", async () 
   const { page } = ada;
   await page.goto(`${WEB}/chats`);
   await page.getByRole("button", { name: "New group" }).click();
-  await page.getByLabel("Group name").fill(G.ada);
+  await page.getByLabel("Group name", { exact: true }).fill(G.ada);
   await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   const resp = page.waitForResponse((r) => r.url() === `${API}/v1/groups` && r.request().method() === "POST");
   await page.getByRole("button", { name: "Create group" }).click();

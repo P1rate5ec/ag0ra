@@ -75,12 +75,12 @@ def test_push_minimal_payload_and_body_opt_in(db, make_user, fake):
     notify(db, u.id, "chat.message", "New message", "secret text")
     service.process_outbox(db)
     (token, msg), = fake.sent
-    assert token == "t1" and msg.title == "New message" and msg.body == ""
+    assert token == "t1" and msg.title == "New message on Agora" and msg.body == ""  # audit N12: generic by default
     assert set(msg.data) == {"kind", "item_id"}
     service.update_prefs(db, u.id, push_include_body=True)
     notify(db, u.id, "chat.message", "New message", "secret text")
     service.process_outbox(db)
-    assert fake.sent[-1][1].body == "secret text"
+    assert fake.sent[-1][1].body == "secret text" and fake.sent[-1][1].title == "New message"
 
 
 def test_outbox_retry_backoff_and_prune(db, make_user, fake):

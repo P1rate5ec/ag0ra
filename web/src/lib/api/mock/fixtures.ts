@@ -9,6 +9,7 @@ import type { Notification, NotificationPrefs } from "../notifications";
 import type { Group, GroupMember } from "../groups";
 import type { Bot } from "../bots";
 import type { AiSettings } from "../agents";
+import { freshOnboarding } from "./onboarding";
 
 interface RequestWire {
   id: string; from_user_id: string; to_user_id: string; note: string; proposed_time: string | null; status: string; created_at: string;
@@ -135,7 +136,8 @@ export function makeFixtures() {
   };
   const ai: AiSettings = { ai_opt_in: false, allow_prescreen: false, allow_rooms: false, shareable_fields: [], tiers: {} };
   return { me, profiles, works, suggestions, collision, requests, connections, reports, blocks: [] as string[],
-    forYou, feedSuggestions, timeline, notifications, prefs, groups, members, bots, ai, onboarded: true };
+    forYou, feedSuggestions, timeline, notifications, prefs, groups, members, bots, ai, onboarded: true,
+    onboarding: freshOnboarding(false) };
 }
 
 export type Fixtures = ReturnType<typeof makeFixtures>;

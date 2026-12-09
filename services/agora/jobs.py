@@ -7,14 +7,22 @@ Two sources, merged (explicit wins on name clashes):
 
 A job function takes `db` and optionally `now` (passed when the signature has a `now` parameter). It flushes;
 the worker commits. Missing modules or functions are tolerated: the job is reported as "missing".
+
+Long jobs that walk many independent items (one workspace, one row) should commit per item instead of holding
+one transaction for the whole run, so one bad item cannot roll back the others' work (or lose a record of a call
+to an outside service). Use `each_item(db)` (a savepoint per item, then a commit point) or `commit_point(db)`.
+Both commit only inside the worker (which marks its job session); anywhere else (a route, a test) they just flush
+and leave the transaction to the caller, so the job signature and every existing caller keep working.
+A commit point also renews the job's lock (the worker renews it in the background too).
 """
 from __future__ import annotations
 
 import importlib
 import inspect
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -23,6 +31,7 @@ log = logging.getLogger("agora.jobs")
 MINUTE, HOUR, DAY = 60, 3600, 86400
 
 REGISTRY: dict[str, tuple[str, int]] = {
+    "core.run_side_effects": ("agora.core.sideeffects:run_pending", MINUTE),
     "account.retry_provisioning": ("agora.modules.account.service:retry_failed", 15 * MINUTE),
     "matching.weekly_collisions": ("agora.modules.matching.collision:run_weekly_collisions", DAY),  # weekly ISO cap inside
     "requests.due_ratings": ("agora.modules.requests.service:due_ratings", HOUR),
@@ -52,6 +61,50 @@ REGISTRY: dict[str, tuple[str, int]] = {
 }
 
 
+JOB_SESSION_KEY = "agora.job_context"
+
+
+@dataclass
+class JobContext:
+    """Set on the worker's job session (`db.info[JOB_SESSION_KEY]`)."""
+
+    name: str
+    renew: Callable[[], bool] = field(default=lambda: True)
+    commits: int = 0
+
+
+def job_context(db: Any) -> JobContext | None:
+    return getattr(db, "info", {}).get(JOB_SESSION_KEY)
+
+
+def commit_point(db: Any) -> bool:
+    """Commit the job's work so far (inside the worker) and renew its lock; elsewhere only flush. Returns True if
+    it committed. Never call it inside an open savepoint (`each_item` calls it after the savepoint closed)."""
+    ctx = job_context(db)
+    if ctx is None:
+        db.flush()
+        return False
+    db.commit()
+    ctx.commits += 1
+    try:
+        ctx.renew()
+    except Exception:  # noqa: BLE001 - the background heartbeat keeps trying
+        log.warning("lock renewal failed for job %s", ctx.name)
+    return True
+
+
+@contextmanager
+def each_item(db: Any, what: str = "item") -> Iterator[None]:
+    """One independent unit of a long job: runs in a savepoint (an error, even a database error, rolls back only
+    this item and is logged, never raised), then reaches a commit point."""
+    try:
+        with db.begin_nested():
+            yield
+    except Exception:
+        log.exception("job item failed: %s", what)
+    commit_point(db)
+
+
 @dataclass
 class Job:
     name: str
@@ -64,8 +117,10 @@ class Job:
     def available(self) -> bool:
         return self.func is not None
 
-    def run(self, db: Any, now: datetime) -> Any:
+    def run(self, db: Any, now: datetime, ctx: JobContext | None = None) -> Any:
         assert self.func is not None
+        if ctx is not None:
+            db.info[JOB_SESSION_KEY] = ctx
         try:
             params = inspect.signature(self.func).parameters
         except (TypeError, ValueError):

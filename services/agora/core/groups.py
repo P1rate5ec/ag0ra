@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import events
+from . import events, sideeffects
 from .bridge import get_chat_bridge
 from .errors import Forbidden, NotFound
 from .ids import utcnow
@@ -80,6 +81,10 @@ def groups_of(db: Session, user_id: str) -> list[Group]:
 
 
 def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -> GroupMember:
+    """Idempotent: a member who is already in (or joins concurrently) gets the existing row back. The partial unique
+    index `uq_group_members_active` allows one active row per (group, user); the loser of a race catches the
+    IntegrityError inside a SAVEPOINT and returns the winner's row (audit M1). The chat channel change runs after
+    commit through the side-effect outbox (audit H2), so a rolled-back join never adds anyone to the channel."""
     group = get_group(db, group_id)
     existing = membership(db, group_id, user_id)
     if existing:
@@ -90,10 +95,17 @@ def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -
     if user.is_agent and group.ai_policy == "humans_only":
         raise Forbidden("this group is humans-only")
     m = GroupMember(group_id=group_id, user_id=user_id, role=role)
-    db.add(m)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(m)
+            db.flush()
+    except IntegrityError:
+        existing = membership(db, group_id, user_id)
+        if existing is None:
+            raise
+        return existing
     if group.zulip_channel_id and user.zulip_user_id:
-        get_chat_bridge().add_channel_members(group.zulip_channel_id, [user.zulip_user_id])
+        _enqueue_chat_sync(db, CHAT_ADD, group, user)
     events.publish(db, "group.member_joined", {"group_id": group_id, "user_id": user_id})
     return m
 
@@ -106,8 +118,63 @@ def remove_member(db: Session, group_id: str, user_id: str) -> None:
     m.left_at = utcnow()
     user = db.get(User, user_id)
     if group.zulip_channel_id and user and user.zulip_user_id:
-        get_chat_bridge().remove_channel_members(group.zulip_channel_id, [user.zulip_user_id])
+        _enqueue_chat_sync(db, CHAT_REMOVE, group, user)
     events.publish(db, "group.member_left", {"group_id": group_id, "user_id": user_id})
+
+
+# Chat channel membership changes run after commit (agora.core.sideeffects). The kind records the intent at enqueue
+# time (chat.status reads pending/dead adds), but the handler decides add vs remove from Agora's membership WHEN IT
+# RUNS (like reconcile.sync_group_channel): a delayed add retried after a successful leave removes instead of putting
+# the ex-member back (review finding 2). One open row per (group, user) key: a newer intent supersedes older pending
+# or dead rows, so the newest intent is the one that runs next. Both engine calls are idempotent.
+CHAT_ADD = "chat.add_channel_members"
+CHAT_REMOVE = "chat.remove_channel_members"
+
+
+def chat_sync_key(group_id: str, user_id: str) -> str:
+    return f"chat.member:{group_id}:{user_id}"
+
+
+def _enqueue_chat_sync(db: Session, kind: str, group: Group, user: User) -> None:
+    from sqlalchemy import update
+
+    key = chat_sync_key(group.id, user.id)
+    db.flush()
+    db.execute(update(sideeffects.SideEffect)
+               .where(sideeffects.SideEffect.key == key, sideeffects.SideEffect.status.in_(("pending", "dead")))
+               .values(status="done", done_at=utcnow(), last_error="superseded")
+               .execution_options(synchronize_session="fetch"))
+    sideeffects.enqueue(db, kind, {"group_id": group.id, "user_id": user.id, "channel_id": group.zulip_channel_id,
+                                   "zulip_user_ids": [user.zulip_user_id]}, key=key)
+
+
+def _chat_sync(db: Session, kind: str, payload: dict) -> None:
+    group_id, user_id = payload.get("group_id"), payload.get("user_id")
+    chat = get_chat_bridge()
+    if not group_id or not user_id:  # rows queued before review finding 2: no membership to check, run as queued
+        fn = chat.add_channel_members if kind == CHAT_ADD else chat.remove_channel_members
+        fn(payload["channel_id"], list(payload["zulip_user_ids"]))
+        return
+    group = db.get(Group, group_id)
+    channel_id = (group.zulip_channel_id if group else None) or payload.get("channel_id")
+    user = db.get(User, user_id)
+    zulip_ids = [user.zulip_user_id] if user is not None and user.zulip_user_id else list(payload.get("zulip_user_ids") or [])
+    if not channel_id or not zulip_ids:
+        return
+    if group is not None and membership(db, group_id, user_id) is not None:
+        chat.add_channel_members(channel_id, zulip_ids)
+    else:
+        chat.remove_channel_members(channel_id, zulip_ids)
+
+
+@sideeffects.handler(CHAT_ADD)
+def _chat_add(db: Session, payload: dict) -> None:
+    _chat_sync(db, CHAT_ADD, payload)
+
+
+@sideeffects.handler(CHAT_REMOVE)
+def _chat_remove(db: Session, payload: dict) -> None:
+    _chat_sync(db, CHAT_REMOVE, payload)
 
 
 def post_to_group(db: Session, group_id: str, content: str, topic: str = "general", as_bot: str | None = None) -> str | None:

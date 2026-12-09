@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, buildUrl, setMockMode } from "../http";
+import { ApiError, buildUrl, http, setMockMode } from "../http";
 import { matching, profile, requests, moderation, mastodon } from "..";
 import { setSession, devSession } from "@/lib/auth/session";
 
@@ -61,10 +61,20 @@ describe("http client (network mode)", () => {
     await expect(moderation.block("u_3")).resolves.toBeUndefined();
   });
 
-  it("calls Mastodon on its own base URL", async () => {
-    const f = mockFetch(200, []);
+  it("reads the feed through the Agora API, never the feed engine (Kimi M9)", async () => {
+    const f = mockFetch(200, { items: [] });
     await mastodon.homeTimeline(10);
-    expect(f.mock.calls[0]![0]).toBe("http://localhost:3001/api/v1/timelines/home?limit=10");
+    expect(f.mock.calls[0]![0]).toBe("http://localhost:8000/v1/feed/home?limit=10");
+  });
+
+  it("never sends the Agora token to another origin (Kimi M9)", async () => {
+    setSession(devSession("u_1"));
+    const f = mockFetch(200, []);
+    await http.get("/timelines/home", undefined, "https://social.example/api/v1");
+    const init = f.mock.calls[0]![1] as RequestInit;
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    await http.get("/requests/outgoing");
+    expect(((f.mock.calls[1]![1] as RequestInit).headers as Record<string, string>).Authorization).toMatch(/^Bearer /);
   });
 });
 

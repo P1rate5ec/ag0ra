@@ -11,6 +11,7 @@ import { TERMS } from "@/content/legal/terms";
 import { PRIVACY } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
 import { DRAFT_NOTICE, type LegalDoc } from "@/content/legal/types";
+import { FEED_ENGINE } from "@/content/legal/licences";
 import { LegalFooter } from "../LegalFooter";
 import { LegalDocument } from "../LegalDocument";
 import { HelpSearch } from "../HelpSearch";
@@ -92,10 +93,27 @@ describe("legal drafts", () => {
 });
 
 describe("components", () => {
-  it("LegalFooter links to all six pages", () => {
+  it("LegalFooter links to all six pages and the source-code offer", () => {
     render(<LegalFooter />);
     const nav = screen.getByRole("navigation", { name: "Help and legal" });
-    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help", "/contact", "/status", "/terms", "/privacy", "/rules"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help", "/contact", "/status", "/terms", "/privacy", "/rules", "/licences"]);
+    expect(within(nav).getByRole("link", { name: "Source code" })).toBeInTheDocument();
+  });
+
+  it("source page offers the exact feed release and Agora's own files (AGPL, third-pass N20)", async () => {
+    const { default: LicencesPage } = await import("@/app/licences/page");
+    render(<LicencesPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Source code and licences" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: FEED_ENGINE.upstream })).toHaveAttribute("href", FEED_ENGINE.upstream);
+    expect(screen.getByRole("link", { name: /agora-engine\/source\/$/ }).getAttribute("href")).toMatch(/\/agora-engine\/source\/$/);
+  });
+
+  it("the source page names the same feed release that is deployed", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const compose = fs.readFileSync(path.resolve(__dirname, "../../../../../infra/docker-compose.yml"), "utf8");
+    expect(compose).toContain(`ghcr.io/mastodon/mastodon:${FEED_ENGINE.version}@`);
+    expect(FEED_ENGINE.upstream.endsWith(`/tree/${FEED_ENGINE.version}`)).toBe(true);
   });
 
   it("HelpSearch filters", async () => {

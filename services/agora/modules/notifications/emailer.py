@@ -19,6 +19,9 @@ class Email:
     subject: str
     text: str
     headers: dict[str, str] = field(default_factory=dict)  # e.g. List-Unsubscribe
+    # Idempotency key (the outbox row id): becomes a stable Message-ID, so a resend after a crash is the same
+    # message to receiving servers and mail clients (which de-duplicate by Message-ID) rather than a second one.
+    idempotency_key: str = ""
 
 
 class EmailSender:
@@ -61,7 +64,9 @@ class SmtpEmailSender(EmailSender):
         msg["To"] = email.to
         msg["Subject"] = email.subject
         msg["Date"] = formatdate(localtime=False)
-        msg["Message-ID"] = make_msgid(domain=self.sender.rsplit("@", 1)[-1].strip(">") or "localhost")
+        domain = self.sender.rsplit("@", 1)[-1].strip(">") or "localhost"
+        key = "".join(c for c in email.idempotency_key if c.isalnum() or c in "-.")[:64]
+        msg["Message-ID"] = f"<{key}.notifications@{domain}>" if key else make_msgid(domain=domain)
         for k, v in email.headers.items():
             msg[k] = v
         msg.set_content(email.text)

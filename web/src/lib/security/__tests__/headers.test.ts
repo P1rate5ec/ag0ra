@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, connectOriginsFromEnv, makeNonce, originOf, staticSecurityHeaders } from "../headers";
+import { buildCsp, connectOriginsFromEnv, makeNonce, mediaOriginsFromEnv, originOf, staticSecurityHeaders } from "../headers";
 
 function directives(csp: string): Record<string, string[]> {
   return Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k!, v]));
@@ -31,7 +31,7 @@ describe("CSP", () => {
     expect(connectOriginsFromEnv({
       NEXT_PUBLIC_API_URL: "https://api.agora.example/", NEXT_PUBLIC_OIDC_ISSUER: "https://id.agora.example/realms/agora",
       NEXT_PUBLIC_SOCIAL_URL: "https://social.agora.example", NEXT_PUBLIC_CHAT_URL: "https://chat.agora.example",
-    })).toEqual(["https://api.agora.example", "https://id.agora.example", "https://social.agora.example"]);
+    })).toEqual(["https://api.agora.example", "https://id.agora.example"]);
     expect(originOf("javascript:alert(1)")).toBeNull();
     expect(originOf("not a url")).toBeNull();
   });
@@ -51,5 +51,16 @@ describe("CSP", () => {
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
     expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
     expect(h["Permissions-Policy"]).toMatch(/camera=\(\), microphone=\(\)/);
+  });
+});
+
+describe("post media origins", () => {
+  it("lets photos load from the feed server and a separate media host, for images and media only", () => {
+    const origins = mediaOriginsFromEnv({ NEXT_PUBLIC_SOCIAL_URL: "https://feed.agora.example/", NEXT_PUBLIC_FEED_MEDIA_URL: "https://files.agora.example/media" });
+    expect(origins).toEqual(["https://feed.agora.example", "https://files.agora.example"]);
+    const csp = buildCsp({ nonce: "n", dev: false, connectOrigins: [], mediaOrigins: origins });
+    expect(csp).toContain("img-src 'self' data: blob: https://feed.agora.example https://files.agora.example");
+    expect(csp).toMatch(/script-src [^;]*;/);
+    expect(csp.match(/script-src [^;]*/)?.[0]).not.toContain("feed.agora.example");
   });
 });

@@ -48,19 +48,44 @@ void main() {
     final fake = FakeBackend()
       ..on('GET /v1/account/me', {'user_id': 'u1', 'adult_confirmed': true})
       ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': true})
-      ..on('GET /api/v1/timelines/home', <Object>[]);
+      ..on('GET /v1/feed/home', {'items': <Object>[], 'feed_linked': true});
     await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
     await tester.pumpAndSettle();
     expect(find.text('Discover'), findsOneWidget);
     expect(find.text('Date of birth'), findsNothing);
   });
 
-  testWidgets('gate shows onboarding for unconfirmed adults', (tester) async {
+  // Age gate (the founder 2026-12-06): sign-up from 13 with a one-time date-of-birth check; the app
+  // never asks "are you 18" and never shows an age. 18+ only matters for money features.
+  testWidgets('gate shows the date-of-birth step for accounts without an age check', (tester) async {
     final fake = FakeBackend()
-      ..on('GET /v1/account/me', {'user_id': 'u1', 'adult_confirmed': false})
+      ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': false, 'adult_confirmed': false})
       ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
     await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
     await tester.pumpAndSettle();
-    expect(find.text('I am 18 or older'), findsOneWidget);
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Date of birth'), findsOneWidget);
+    expect(find.textContaining('18'), findsNothing);
+  });
+
+  testWidgets('gate lets a checked 13-17 member (not adult) into the shell', (tester) async {
+    final fake = FakeBackend()
+      ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': false})
+      ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': true})
+      ..on('GET /v1/feed/home', {'items': <Object>[], 'feed_linked': true});
+    await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
+    await tester.pumpAndSettle();
+    expect(find.text('Discover'), findsOneWidget);
+    expect(find.text('Date of birth'), findsNothing);
+  });
+
+  testWidgets('age-checked member with unfinished profile skips the date step', (tester) async {
+    final fake = FakeBackend()
+      ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': false})
+      ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
+    await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
+    await tester.pumpAndSettle();
+    expect(find.text('About you'), findsOneWidget);
+    expect(find.text('Date of birth'), findsNothing);
   });
 }

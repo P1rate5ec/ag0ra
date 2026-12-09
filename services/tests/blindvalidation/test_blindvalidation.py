@@ -50,6 +50,9 @@ def test_full_flow_wrong_prediction_still_pays(db, make_user):
     out = service.opened_payloads(db, s.id, team.id)
     assert base64.b64decode(out["result_b64"]).startswith(b"Kd = 85nM")
     # the prediction was wrong; the lab is paid anyway because the submission was valid
+    from agora.core import sideeffects
+
+    sideeffects.drain(db)  # provider payout runs after commit (audit C2)
     st = escrow.deal_status(db, s.deal_id)
     assert st["milestones"][0]["state"] == "released" and st["state"] == "closed"
     assert seal.get_seal(db, s.outcome_seal_id)["kind"] == "blindvalidation_outcome"

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core_groups
 from agora.core.models import Group, User
 
-from .deps import blocked, discoverable_by_email, lazy, log, may_find
+from .deps import Unavailable, blocked, discoverable_by_email, lazy, log, may_find
 from .text import contains, like_pattern, result, snippet, title_score
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -45,12 +45,14 @@ def _profile_candidates(db: Session, q: str) -> set[str]:
     return set(db.execute(stmt).scalars().all())
 
 
-def _semantic(db: Session, q: str, exclude: set[str], limit: int) -> dict[str, float]:
+def _semantic(db: Session, viewer_id: str, q: str, exclude: set[str], limit: int) -> dict[str, float]:
+    """Meaning-based candidates from PUBLIC fields only (viewer_id given -> matching's public vector, audit N4)."""
     mod = lazy("matching.api")
     if mod is None:
         return {}
     try:
-        return {h["user_id"]: float(h.get("score", 0)) for h in mod.search_people(db, q, exclude_user_ids=exclude, limit=limit)}
+        hits = mod.search_people(db, q, exclude_user_ids=exclude, limit=limit, viewer_id=viewer_id, basis="public")
+        return {h["user_id"]: float(h.get("score", 0)) for h in hits}
     except Exception:  # noqa: BLE001
         log.warning("search: meaning-based people search failed")
         return {}
@@ -82,7 +84,7 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
     pat = like_pattern(q).lower()
     by_name = set(db.execute(select(User.id).where(func.lower(User.display_name).like(pat, escape="\\"))
                              .limit(CANDIDATES)).scalars().all())
-    sem = _semantic(db, q, hidden | {viewer_id}, limit)
+    sem = _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
     ids = (by_name | _profile_candidates(db, q) | set(sem)) - hidden - {viewer_id}
     out = []
     for uid, user in _active_humans(db, ids).items():
@@ -100,25 +102,29 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
     return out[:limit]
 
 
-def _discoverable(g: Group) -> bool:
-    meta = g.meta or {}
-    return meta.get("discoverable") is True or meta.get("listed") is True or meta.get("visibility") in ("public", "discoverable")
-
-
 def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[str, Any]]:
+    """Groups the viewer is in, plus groups listed publicly (groups.api.is_listed: public, open, not an interview or post
+    discussion, creator not in a block with the viewer). Private groups never show to non-members, whatever the query.
+    `state` is the viewer's own membership state; non-members get the join page (preview + ask to join) as `url`."""
+    gapi = lazy("groups.api")
+    if gapi is None or not hasattr(gapi, "is_listed"):
+        raise Unavailable("Group search is not available right now.")
     pat = like_pattern(q).lower()
-    rows = db.execute(select(Group).where(or_(func.lower(Group.name).like(pat, escape="\\"),
-                                              func.lower(Group.description).like(pat, escape="\\")))
-                      .limit(CANDIDATES)).scalars().all()
-    hidden = blocked(db, viewer_id)
+    rows = db.execute(select(Group).where(Group.status != "archived", or_(
+        func.lower(Group.name).like(pat, escape="\\"), func.lower(Group.description).like(pat, escape="\\")))
+        .limit(CANDIDATES)).scalars().all()
+    hidden = blocked(db, viewer_id, strict=True)
     out = []
     for g in rows:
         member = core_groups.is_member(db, g.id, viewer_id)
-        if not member and not (_discoverable(g) and g.status == "open" and g.kind != "interview"
-                               and g.created_by not in hidden):
+        if not member and not gapi.is_listed(g, hidden):
+            continue
+        state = "member" if member else gapi.membership_state(db, g.id, viewer_id)
+        if state == "banned":
             continue
         score = title_score(g.name, q) or 0.5
-        out.append(result("groups", g.id, g.name, snippet(g.description, q), f"/chats/{g.id}",
-                          min(1.0, score + (0.05 if member else 0)), member=member))
+        url = f"/chats/{g.id}" if member else f"/join/{g.id}"
+        out.append(result("groups", g.id, g.name, snippet(g.description, q), url,
+                          min(1.0, score + (0.05 if member else 0)), member=member, state=state))
     out.sort(key=lambda r: -r["score"])
     return out[:limit]

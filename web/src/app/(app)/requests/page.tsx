@@ -3,27 +3,34 @@ import Link from "next/link";
 import { useState } from "react";
 import { requests } from "@/lib/api";
 import type { ConnectRequest, Interview } from "@/lib/api/requests";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
+import { invalidate } from "@/lib/queryCache";
 import { dmUrl } from "@/lib/chatLinks";
 import { Async, Avatar, PageHeader, StatusTag, timeAgo } from "@/components/ui";
 
 export default function RequestsPage() {
   const [box, setBox] = useState<"incoming" | "outgoing">("incoming");
-  const list = useApi(() => requests.list(box), [box]);
+  const list = useQuery(["requests", box], () => requests.list(box));
   // Accepted requests leave the pending lists, so both sides find their intro call (and its link) here.
-  const calls = useApi(() => requests.interviews(), [box]);
+  const calls = useQuery(["requests", "interviews"], () => requests.interviews());
 
   async function act(r: ConnectRequest, action: "accept" | "decline" | "withdraw") {
     const updated = await requests[action](r.id);
     list.setData((list.data ?? []).map((x) => (x.id === r.id ? updated : x)));
+    // An accepted request is a new connection (Chats, group invites) and an intro call.
+    if (action === "accept") invalidate(["connections"], ["requests", "interviews"], ["groups"]);
   }
+
+  // A call already shown under its accepted request card below is not listed twice.
+  const onCards = new Set((list.data ?? []).map((r) => r.interview?.id).filter(Boolean));
+  const introCalls = (calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url && !onCards.has(iv.id));
 
   return (
     <>
       <PageHeader title="Requests" subtitle="Only accepted requests open a chat. You can block or report from any profile." />
-      {(calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url).length > 0 && (
+      {introCalls.length > 0 && (
         <section aria-label="Intro calls" className="stack">
-          {(calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url).map((iv) => (
+          {introCalls.map((iv) => (
             <article key={iv.id} className="card stack">
               <strong>{iv.other_display_name ?? "Intro call"}</strong>
               <InterviewBox iv={iv} />

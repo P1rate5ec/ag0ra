@@ -4,6 +4,7 @@ import types
 
 import pytest
 
+from agora.core import sideeffects
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.groups import create_group
 from agora.modules.escrow import api, compliance, dealcard, providers, service, settlement
@@ -108,6 +109,7 @@ def test_arbiter_three_outcomes_card(db, make_user, outcome, bps, refund, seller
     out = settlement.open_dispute(db, did, buyer.id, "not as described")
     assert out["via"] == "arbiter"
     api.arbiter_decide(db, did, arb.id, outcome, bps)
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     ms = service.milestones(db, did)[0]
     assert ms.payout["buyer_refund"] == refund
     assert ms.payout["seller_net"] + ms.payout["fee"] == seller_gross

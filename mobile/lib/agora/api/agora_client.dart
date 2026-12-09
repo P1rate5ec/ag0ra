@@ -1,4 +1,5 @@
 import 'agora_models.dart';
+import 'feed_models.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
 
@@ -24,6 +25,18 @@ class AgoraClient {
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
   Future<void> deleteAccount() => http.delete('$_v/account/me');
+
+  /// Feed link status (`GET /v1/account/feed/link`): `{linked: bool, ...}`.
+  Future<bool> feedLinked() async => boolean(obj(await http.get('$_v/account/feed/link'))['linked']);
+
+  /// Starts connecting the member's feed; returns the address to open in the browser.
+  Future<Uri> startFeedLink() async =>
+    Uri.parse(str(obj(await http.post('$_v/account/feed/link'))['authorize_url']));
+
+  // ---- security ---------------------------------------------------------
+
+  /// Ends every session of this member on the server (security/router.py).
+  Future<void> signOutEverywhere() => http.post('$_v/security/sign-out-everywhere');
 
   // ---- profile ----------------------------------------------------------
 
@@ -166,6 +179,11 @@ class AgoraClient {
   Future<List<GroupBot>> groupBots(String groupId) async =>
     [for (final b in objList(await http.get('$_v/bots/groups/$groupId'))) GroupBot.fromJson(b)];
 
+  /// `POST /bots/{id}/dm`: Agora opens (or returns) a DM of me + the bot + its bridge bot (members cannot start
+  /// DMs in the chat engine). Returns the conversation id (`dm:<ids>`); the DM then shows up in Chats.
+  Future<String> openBotDm(String botId) async =>
+    str(obj(await http.post('$_v/bots/${Uri.encodeComponent(botId)}/dm'))['conversation_id']);
+
   /// Group assistant (agents/router.py `POST /agents/groups/{id}/ask`).
   /// Answer goes only to the caller unless [post] is true.
   Future<AssistantAnswer> askGroupAssistant(String groupId, String text,
@@ -224,6 +242,16 @@ class AgoraClient {
   /// Per-field visibility (`PATCH /profile/me {visibility: {field: level}}`).
   Future<void> setVisibility(Map<String, String> visibility) =>
     http.patch('$_v/profile/me', body: {'visibility': visibility});
+
+  // ---- feed (our API; the phone reads the feed only through it, audit N18) --
+
+  /// Home timeline, filtered by Agora's safety rules for this viewer (feed/router.py).
+  Future<FeedTimeline> homeFeed({int limit = 40, String? maxId}) async =>
+    FeedTimeline.fromJson(await http.get('$_v/feed/home', query: {'limit': limit, 'max_id': maxId}));
+
+  /// New post through Agora's text check (`POST /v1/feed/posts`).
+  Future<void> createFeedPost(String text, {String visibility = 'public'}) =>
+    http.post('$_v/feed/posts', body: {'text': text, 'visibility': visibility});
 
   // ---- feed helpers (our API, beside Mastodon) ----------------------------
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
 import '../features/features_hub.dart' show askSecondOpinion;
+import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/safety_menu.dart';
@@ -40,21 +41,26 @@ class GroupDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = AgoraScope.of(context).agora;
+    final botsOn = AgoraScope.of(context).launchFeatures.isOn(Feature.bots);
     return AgoraLoader<(AgoraGroup, List<GroupMember>, List<GroupBot>)>(
       load: () async {
         final g = await api.group(groupId);
         final members = await api.groupMembers(groupId);
-        List<GroupBot> bots;
-        try {
-          bots = await api.groupBots(groupId);
-        } on Exception {
-          bots = const [];
+        List<GroupBot> bots = const [];
+        if (botsOn) {
+          try {
+            bots = await api.groupBots(groupId);
+          } on Exception {
+            bots = const [];
+          }
         }
         return (g, members, bots);
       },
       builder: (context, data, reload) {
         final (g, members, bots) = data;
         final isAdmin = g.myRole == 'admin' || g.myRole == 'owner';
+        // Non-core group tools appear only once the server enables them (launch_features.dart).
+        final on = AgoraScope.of(context).launchFeatures;
         return Scaffold(
           appBar: AppBar(title: Text(g.name), actions: [
             SafetyMenu(name: 'group', onReport: () => reportContent(context, kind: 'group', targetId: g.id),
@@ -82,14 +88,14 @@ class GroupDetailScreen extends StatelessWidget {
                 }
                 await reload();
               }),
-            ListTile(
+            if (on.isOn(Feature.agents)) ListTile(
               leading: const AgoraGlyph('help'),
               title: const Text('Group assistant'),
               subtitle: const Text('Ask a question or get a summary. Answers are labelled AI.'),
               enabled: g.aiPolicy != 'humans_only',
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => GroupAssistantScreen(groupId: g.id, groupName: g.name)))),
-            ListTile(
+            if (on.isOn(Feature.secondOpinion)) ListTile(
               leading: const AgoraGlyph('diagnose'),
               title: const Text('Second Opinion'),
               subtitle: const Text('Ask a teammate, then an expert, to check something'),
@@ -103,6 +109,7 @@ class GroupDetailScreen extends StatelessWidget {
               trailing: m.isAgent ? const Chip(label: Text('AI agent')) : null,
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ProfileScreen(userId: m.userId)))),
+            if (on.isOn(Feature.bots)) ...[
             const Divider(),
             Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text('Bots (${bots.length})', style: Theme.of(context).textTheme.titleSmall)),
@@ -110,8 +117,19 @@ class GroupDetailScreen extends StatelessWidget {
               leading: const AgoraGlyph('machine'),
               title: Text(b.name),
               subtitle: Text([b.label, if (b.commands.isNotEmpty) b.commands.join(', ')].join('\n')),
-              isThreeLine: b.commands.isNotEmpty),
+              isThreeLine: b.commands.isNotEmpty,
+              trailing: TextButton(
+                onPressed: () async {
+                  try {
+                    await api.openBotDm(b.id);
+                    if (context.mounted) showAgoraSnack(context, 'Conversation with ${b.name} is open in Chats.');
+                  } catch (e) {
+                    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                  }
+                },
+                child: Text('Message', semanticsLabel: 'Message ${b.name}'))),
             if (bots.isEmpty) const ListTile(title: Text('No bots installed. Admins add bots on the web.')),
+            ],
             const Divider(),
             ListTile(leading: const AgoraGlyph('withdraw'), title: const Text('Leave group'),
               onTap: () async {

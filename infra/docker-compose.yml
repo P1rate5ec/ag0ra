@@ -47,6 +47,19 @@ x-agora-base: &agora-base
   AGORA_EMBEDDING_CACHE_DIR: /app/.cache/embeddings
   # In production the API and worker refuse to start while a feature is on its fake, unless listed here.
   AGORA_ALLOW_FAKE_PROVIDERS: ${AGORA_ALLOW_FAKE_PROVIDERS:-}
+  # Release channels (services/agora/core/release.py, docs/RELEASE.md). Empty = the launch manifest: core only.
+  AGORA_FEATURES_ENABLED: ${AGORA_FEATURES_ENABLED:-}
+  AGORA_PAYMENTS_ACTIVATED: ${AGORA_PAYMENTS_ACTIVATED:-}
+  AGORA_RELEASE_COHORT_LABS: ${AGORA_RELEASE_COHORT_LABS:-}
+  AGORA_RELEASE_COHORT_ALPHA: ${AGORA_RELEASE_COHORT_ALPHA:-}
+  AGORA_RELEASE_COHORT_BETA: ${AGORA_RELEASE_COHORT_BETA:-}
+  AGORA_RELEASE_SHA: ${AGORA_RELEASE_SHA:-}
+  # Another manifest file inside the image (empty = the bundled services/agora/release_manifest.json). Per-module
+  # overrides (AGORA_FEATURE_<MODULE>, AGORA_FEATURE_COHORT_<MODULE>) have dynamic names: put them in BOTH
+  # env/api.env and env/worker.env (docs/RELEASE.md).
+  AGORA_RELEASE_MANIFEST: ${AGORA_RELEASE_MANIFEST:-}
+  # Break-glass kill switches (tripwire/switches.py), comma-separated; work even when the database is down.
+  AGORA_KILL_SWITCHES: ${AGORA_KILL_SWITCHES:-}
 
 x-agora-bridges: &agora-bridges
   # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine
@@ -87,6 +100,18 @@ x-agora-bridges: &agora-bridges
   AGORA_KEYCLOAK_ADMIN_CLIENT_ID: ${AGORA_KEYCLOAK_ADMIN_CLIENT_ID:-agora-security}
   AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET: ${AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
   AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: ${AGORA_KEYCLOAK_ADMIN_TOKEN_REALM:-}
+  # Keycloak events webhook (account/webhook.py, audit M14): its own HMAC key. Defaults to the key the Keycloak event
+  # listener signs with (KC_EVENT_WEBHOOK_SECRET), so the two always match. Optional source allow-list (IPs/CIDRs).
+  # (Found on the test server 2026-12-07: set only in infra/.env, it never reached the api.)
+  AGORA_KEYCLOAK_WEBHOOK_SECRET: ${AGORA_KEYCLOAK_WEBHOOK_SECRET:-${KC_EVENT_WEBHOOK_SECRET:-}}
+  AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS: ${AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS:-}
+  # Chat organization safety settings (bridge/realm_policy.py): apply them at start (1, default) or only check (0);
+  # strict (default) refuses to start in production while the organization is open, warn only logs (first bootstrap).
+  # Applying needs AGORA_ZULIP_ADMIN_* to be an organization OWNER (infra/zulip/README.md).
+  AGORA_ZULIP_REALM_APPLY: ${AGORA_ZULIP_REALM_APPLY:-1}
+  AGORA_CHAT_SAFETY_ENFORCE: ${AGORA_CHAT_SAFETY_ENFORCE:-strict}
+  # The chat web app as members' browsers reach it (chat/links.py deep links).
+  AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://chat.${DOMAIN}}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional
@@ -152,6 +177,8 @@ services:
       AGORA_JITSI_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
       # The web app calls the API from app.<domain>; without this the browser blocks every call (found 2026-12-06).
       AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://app.${DOMAIN}
+      # uvicorn trusts X-Forwarded-For/-Proto only from Caddy's fixed edge address (audit M7), not from every peer.
+      FORWARDED_ALLOW_IPS: ${AGORA_CADDY_IP:-172.30.0.10}
     # No Docker socket is mounted here, ever. Payment/hosting/signing credentials only via the transitional file.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -195,6 +222,8 @@ services:
       # split workers, then empty env/worker-transitional.env (docs/security/CREDENTIALS.md).
       AGORA_WORKER_JOBS: ${AGORA_WORKER_JOBS:-}
       AGORA_WORKER_EXCLUDE: ${AGORA_WORKER_EXCLUDE:-}
+      # Jobs run on a small thread pool (agora/worker.py); empty = 4.
+      AGORA_WORKER_THREADS: ${AGORA_WORKER_THREADS:-}
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     command: ["python", "-m", "agora.worker", "--poll", "30"]
@@ -264,6 +293,8 @@ services:
       NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
       NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+      # Post photos load from the media host (CSP img-src/media-src); without it photos are blocked in the browser.
+      NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
     networks: [edge]
 
@@ -272,7 +303,7 @@ services:
     <<: *restart
     # [verified 2026-12-05] Keycloak 26.8.2 is the latest on https://www.keycloak.org/downloads
     # TODO(digest): quay.io is blocked from the build sandbox; resolve with `docker buildx imagetools inspect` and pin @sha256 (docs/security/SUPPLY_CHAIN.md).
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 # tag 26.8.2 (index digest, 2026-12-07)
     profiles: [id, all]
     command: ["start", "--import-realm"]
     depends_on:
@@ -402,9 +433,20 @@ services:
       # DISABLE_HTTPS / SSL_CERTIFICATE_GENERATION names make the 12.x entrypoint refuse to start (found on first
       # bring-up 2026-12-06). The trusted proxy range is LOADBALANCER_IPS in zulip/zulip.env.
       # The engine's outgoing proxy (Smokescreen) refuses private addresses. Keycloak (sign-in) and the API (outgoing
-      # webhooks) are reached under their public names, which resolve to Caddy on the Docker network, so that range is
-      # allowed (12.x name; the harness used PROXY_ALLOW_RANGES on 11.6).
-      CONFIG_http_proxy__allow_ranges: "172.16.0.0/12"
+      # webhooks) are reached under their public names, which resolve to Caddy's fixed edge address on the Docker
+      # network, so ONLY that address and port are allowed (third-pass audit N21: the whole 172.16.0.0/12 range let any
+      # server-side fetch by the engine reach the API's internal port, Keycloak's admin port and object storage
+      # directly). Smokescreen takes IP[:PORT] here (stripe/smokescreen parseAddresses; Zulip passes each entry as
+      # --allow-address). PUBLIC_SCHEME=http (no TLS) would need port 80 instead. No allow_ranges at all: docker-zulip
+      # rebuilds zulip.conf from the image on every container recreate, so the old range does not linger.
+      CONFIG_http_proxy__allow_addresses: "${AGORA_CADDY_IP:-172.30.0.10}:443"
+      # Chat call button (third-pass audit N7): the engine's default is the public meet.jit.si. Calls go to Agora's own
+      # link instead: the button makes https://app.<DOMAIN>/meet/chat/<random 15 digits>; that page signs the member in
+      # and the meet module (kind "chat") hands out a short-lived JWT for Agora's Jitsi. The organization-level value is
+      # pinned to the same URL and checked at API start by services/agora/modules/bridge/realm_policy.py.
+      SETTING_JITSI_SERVER_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/meet/chat
+      # Server-side link previews stay off (engine default for an organization; pinned by realm_policy too).
+      SETTING_INLINE_URL_EMBED_PREVIEW: "False"
       # Zulip-side values used by zulip/settings.snippet.py
       AGORA_DOMAIN: ${DOMAIN}
       AGORA_PUBLIC_SCHEME: ${PUBLIC_SCHEME}
@@ -495,7 +537,12 @@ services:
       OIDC_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
       OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://social.${DOMAIN}/auth/auth/openid_connect/callback
-      S3_ALIAS_HOST: media.${DOMAIN}/${MINIO_MASTODON_BUCKET}
+      # AGPL-3.0 section 13 (third-pass N20): the engine's own "View source code" link points at Agora's source page,
+      # which names the exact upstream release and offers every file Agora mounts over the engine (below).
+      # Mastodon appends /tree/<SOURCE_TAG> when that is set; the web app redirects /licences/feed/* to /licences.
+      SOURCE_BASE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/licences/feed
+      # Neutral public path: Caddy maps media.<domain>/feed/<key> to this bucket (members never see the engine's name).
+      S3_ALIAS_HOST: media.${DOMAIN}/feed
       AWS_ACCESS_KEY_ID: ${MINIO_APP_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${MINIO_APP_SECRET_KEY}
       S3_BUCKET: ${MINIO_MASTODON_BUCKET}
@@ -579,6 +626,13 @@ services:
       JWT_ACCEPTED_AUDIENCES: jitsi
       ENABLE_LOBBY: "1"
       ENABLE_RECORDING: "0"
+      # OPSEC (third-pass audit N7): no peer-to-peer media. With P2P on, two-person calls connect browser to browser
+      # and each side learns the other's public IP; with it off every stream goes through Agora's videobridge (jvb),
+      # so members only ever see the server's address. No third-party requests from the browser (Gravatar, jitsi.net
+      # STUN for P2P, callstats); the bridge advertises its own address (JVB_ADVERTISE_IPS) so it needs no STUN either.
+      ENABLE_P2P: "0"
+      ENABLE_THIRD_PARTY_REQUESTS: "0"
+      JVB_DISABLE_STUN: "1"
     networks: [jitsi-internal, edge]
 
   jitsi-prosody:
@@ -616,7 +670,9 @@ services:
     <<: *restart
     # [UNVERIFIED] The MinIO community image distribution has changed (upstream repo moved to maintenance mode in 2025).
     # Verify the tag and consider Garage or SeaweedFS before production.
-    # TODO(digest): quay.io is blocked from the build sandbox; pin @sha256 (docs/security/SUPPLY_CHAIN.md).
+    # NOT digest-pinned: this tag can no longer be pulled anonymously (quay.io and Docker Hub answer 401, checked
+    # 2026-12-07), so there is no digest to verify. The test server overrides it with a pinned Bitnami legacy build
+    # (deploy/test-server/compose.base.yml). Choosing the production object store is in docs/NEEDS_HUMAN.md.
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     profiles: [media, all]
     command: ["server", "/data", "--console-address", ":9001"]
@@ -645,6 +701,10 @@ services:
       - ./branding/dist-chat:/srv/agora-brand:ro
       - ./branding/assets:/srv/agora-brand-assets:ro
       - ./engine-brand/static:/srv/agora-engine:ro
+      # AGPL source offer (N20): the files Agora mounts over the feed engine, served as-is at
+      # social.<domain>/agora-engine/source/ (see infra/engine-brand/edge/feed-engine.conf).
+      - ./engine-brand/mastodon:/srv/agora-engine-source/feed-engine:ro
+      - ./engine-brand/SOURCE-NOTICE.txt:/srv/agora-engine-source/SOURCE-NOTICE.txt:ro
     networks: [edge]
 
   caddy:
@@ -658,18 +718,25 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
+      MINIO_MASTODON_BUCKET: ${MINIO_MASTODON_BUCKET:?set MINIO_MASTODON_BUCKET (feed photo bucket behind media./feed/)}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:
       edge:
+        # Fixed address: the API trusts forwarded client addresses from this IP only (FORWARDED_ALLOW_IPS above).
+        ipv4_address: ${AGORA_CADDY_IP:-172.30.0.10}
         aliases: ["chat.${DOMAIN}", "social.${DOMAIN}", "id.${DOMAIN}", "api.${DOMAIN}", "media.${DOMAIN}"]
 
 # edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
 # data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.
 networks:
-  edge: {}
+  # Fixed subnet so Caddy can have a fixed address (AGORA_EDGE_SUBNET / AGORA_CADDY_IP override both if it collides).
+  edge:
+    ipam:
+      config:
+        - subnet: ${AGORA_EDGE_SUBNET:-172.30.0.0/24}
   app: {}
   data: {internal: true}
   exec: {internal: true}

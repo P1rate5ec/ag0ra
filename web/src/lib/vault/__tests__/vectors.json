@@ -16,5 +16,7 @@
   "encrypted_meta": {
     "nonce": "Az17xKIF+hriOF3q",
     "ct": "2YNjjg/8trfPNI7raC+UrUWRAtnPW8MK1Y4NHgPG7absag=="
-  }
+  },
+  "commit_salt_b64": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
+  "commitment_v2": "d6d2bce4360f32036c0d4d7900895c0b202835492754269ecec1d73985765f5d"
 }

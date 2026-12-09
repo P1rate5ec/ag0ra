@@ -87,3 +87,12 @@ parameters), `policy_version` and `expires_at` (7 days from drafting). Execution
 `consumed_at` (only if approved, unexpired, unconsumed; rowcount must be 1), a hash re-check, and re-authorization
 (owner active, membership + group not humans-only for posts, personal agent enabled + owner opted in, BYO agent grant
 via `byoagent.api.agent_has_group_grant` when present, no block, kill switch off). Any failure rolls the whole request back.
+
+## AI consent per sender, forward only (third-pass audit N9, `consent.py`)
+Every AI reader of group chat (assistant, personal brief, AI rooms, connected outside AIs via `api.ai_visible_messages`)
+sees only messages posted after the group's ai_policy allowed AI (table `agents_group_ai_windows`, updated on
+`group.ai_policy_changed`; members are notified) and only from AI agents, members who turned AI on, or members who joined
+while AI was allowed. Assistant memory is per asker. Intro-note drafts see the recipient's fields only if the recipient
+turned AI on, and then only fields that are AI-shareable AND visible to the requester. Approved drafts are screened with
+`moderation.api.check_text` at approval and execution (400 when not allowed) and posted as the member (`send_as_user`).
+Owners who are deactivated, banned or scheduled for deletion have their personal agents disabled.

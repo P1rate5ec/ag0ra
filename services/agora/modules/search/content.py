@@ -9,14 +9,11 @@ from sqlalchemy.orm import Session
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.models import Group, User
 
-from .deps import blocked, lazy, log, users_by
+from .deps import Unavailable, blocked, lazy, log, teen_hidden, users_by
 from .text import contains, like_pattern, plain, result, snippet, title_score
 
 CANDIDATES = 200
-
-
-class Unavailable(Exception):
-    """This source cannot be searched here; the message is shown to the member."""
+__all__ = ["Unavailable", "search_messages", "search_papers", "search_posts"]
 
 
 # ---------------------------------------------------------------- posts
@@ -47,14 +44,19 @@ def search_posts(db: Session, viewer: User, q: str, limit: int) -> list[dict[str
     mine = viewer.mastodon_account_id
     found: dict[str, dict[str, Any]] = {}
     for s in _bridge_statuses(q, limit, mine) + _indexed_statuses(db, q, viewer.id):
-        if s.get("visibility", "public") == "public" or (mine and s.get("account_id") == mine) or s.get("user_id") == viewer.id:
+        # Fail closed: a status without an explicit "public" visibility is only shown to its own author.
+        if s.get("visibility") == "public" or (mine and s.get("account_id") == mine) or s.get("user_id") == viewer.id:
             found.setdefault(str(s["id"]), s)
     by_account = users_by(db, User.mastodon_account_id, {s.get("account_id") or "" for s in found.values()})
     by_id = users_by(db, User.id, {s.get("user_id") or "" for s in found.values()})
-    hidden = blocked(db, viewer.id)
+    hidden = blocked(db, viewer.id, strict=True)
+    authors = {sid: by_account.get(s.get("account_id") or "") or by_id.get(s.get("user_id") or "")
+               for sid, s in found.items()}
+    # Teen rule: a younger member's posts are not a way for an adult stranger to find them (people search hides them too).
+    hidden |= teen_hidden(db, viewer.id, {a.id for a in authors.values() if a is not None and a.id not in hidden})
     out = []
     for sid, s in found.items():
-        author = by_account.get(s.get("account_id") or "") or by_id.get(s.get("user_id") or "")
+        author = authors[sid]
         if author is not None and (author.id in hidden or author.status != "active"):
             continue
         name = author.display_name if author is not None and author.display_name else "a member"
@@ -79,7 +81,7 @@ def search_papers(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
                                              func.lower(work.abstract).like(pat, escape="\\")))
                       .limit(CANDIDATES)).scalars().all()
     owners = users_by(db, User.id, {w.user_id for w in rows})
-    hidden = blocked(db, viewer_id)
+    hidden = blocked(db, viewer_id, strict=True)
     papers: dict[str, dict[str, Any]] = {}
     for w in rows:
         owner = owners.get(w.user_id)
@@ -115,7 +117,7 @@ def search_messages(db: Session, viewer: User, q: str, limit: int) -> list[dict[
     senders = users_by(db, User.zulip_user_id, {str(m.get("sender_id") or "") for m in msgs})
     groups = {g.zulip_channel_id: g for g in db.execute(select(Group).where(Group.zulip_channel_id.in_(
         {str(m.get("conversation_id") or "") for m in msgs}))).scalars()} if msgs else {}
-    hidden = blocked(db, viewer.id)
+    hidden = blocked(db, viewer.id, strict=True)
     out = []
     for m in msgs:
         sender = senders.get(str(m.get("sender_id") or ""))

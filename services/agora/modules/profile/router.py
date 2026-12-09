@@ -10,8 +10,8 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.modules.staffaudit import api as staffaudit
 
-from . import persona, service
-from .schemas import OnboardingIn, PersonaIn, ProfileIn
+from . import onboarding, persona, service
+from .schemas import ChapterIn, OnboardingIn, PersonaIn, PreviewIn, ProfileIn
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -24,24 +24,45 @@ def taxonomy(kind: str = Query("fields"), q: str = "", limit: int = Query(30, ge
 
 @router.get("/onboarding")
 def get_onboarding(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return service.onboarding_state(service.get_row(db, p.user_id))
+    return onboarding.state(service.get_row(db, p.user_id))
 
 
 @router.put("/onboarding")
 def put_onboarding(body: OnboardingIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
-    return service.save_step(db, p.user_id, body)
+    service.save_step(db, p.user_id, body)
+    return onboarding.state(service.get_row(db, p.user_id))
+
+
+@router.put("/onboarding/chapter/{chapter}")
+def put_chapter(chapter: str, body: ChapterIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    return onboarding.save_chapter(db, p.user_id, chapter, body.data, body.skip)
+
+
+@router.post("/onboarding/finish")
+def finish_onboarding(p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    return onboarding.finish(db, p.user_id)
+
+
+@router.post("/onboarding/later")
+def finish_later(p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    return onboarding.defer(db, p.user_id)
+
+
+@router.post("/onboarding/preview")
+def preview(body: PreviewIn | None = None, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    return onboarding.preview(db, p.user_id, (body.visibility if body else None))
 
 
 @router.get("/me")
 def get_me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     row = service.ensure_row(db, p.user_id)
-    return service.full_view(row) | {"onboarding": service.onboarding_state(row)}
+    return service.full_view(row) | {"onboarding": onboarding.state(row)}
 
 
 @router.patch("/me")
 def patch_me(body: ProfileIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
     row = service.apply(db, p.user_id, body)
-    return service.full_view(row) | {"onboarding": service.onboarding_state(row)}
+    return service.full_view(row) | {"onboarding": onboarding.state(row)}
 
 
 @router.get("/persona")

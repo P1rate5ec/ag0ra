@@ -47,7 +47,7 @@ def test_meaning_based_hits_are_merged_without_duplicates(client, db, make_user,
 
     me, ada, cy = make_user("Me"), make_user("Ada"), make_user("Cy")
     monkeypatch.setattr(matching_api, "search_people",
-                        lambda db, text, exclude_user_ids=(), limit=20: [{"user_id": ada.id, "score": 0.9, "why": "x"},
+                        lambda db, text, exclude_user_ids=(), limit=20, **kw: [{"user_id": ada.id, "score": 0.9, "why": "x"},
                                                                          {"user_id": cy.id, "score": 0.5, "why": "y"}])
     body = client.get("/v1/search", params={"q": "ada", "type": "people"}, headers=auth(me)).json()
     assert _ids(body, "people") == [ada.id, cy.id]

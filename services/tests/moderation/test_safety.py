@@ -136,8 +136,9 @@ def test_my_reports_show_status_and_outcome_only(client, db, make_user):
     assert client.get("/v1/moderation/reports/mine", headers=auth(bad)).json() == []
 
 
-def test_my_actions_include_category_content_and_appeal(client, db, make_user):
+def test_my_actions_include_category_content_and_appeal(client, db, make_user, social):
     rep, bad, mod = make_user(), make_user(), make_user()
+    social.statuses.append({"id": "st1", "account_id": bad.mastodon_account_id, "text": "x"})  # target bound by server (N11)
     rid = client.post("/v1/moderation/reports", headers=auth(rep), json={
         "kind": "feed_status", "target_id": "st1", "reason": "harassment", "target_user_id": bad.id}).json()["id"]
     client.post(f"/v1/moderation/queue/{rid}/resolve", json={"action": "remove_content"}, headers=auth(mod, "moderator"))

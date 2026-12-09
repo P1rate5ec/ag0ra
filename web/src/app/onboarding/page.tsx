@@ -13,7 +13,7 @@ export default function OnboardingPage() {
         <span className="brand"><AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span></span>
         <span className="row"><span className="motto-sm muted" lang="ja">{MOTTO}</span><LanguageSwitch /></span>
       </div>
-      <Onboarding onDone={() => router.replace("/discover")} />
+      <Onboarding onDone={() => router.replace("/discover")} onLater={() => router.replace("/home")} />
     </main>
   );
 }

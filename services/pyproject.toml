@@ -25,4 +25,4 @@ include = ["agora*"]
 
 # Data files read at run time; without this a wheel/Docker install lacks them (found on first server bring-up).
 [tool.setuptools.package-data]
-agora = ["modules/*/data/*.json", "modules/*/*.txt"]
+agora = ["modules/*/data/*.json", "modules/*/*.txt", "release_manifest.json", "release_blockers.md"]

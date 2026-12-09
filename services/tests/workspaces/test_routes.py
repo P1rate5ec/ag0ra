@@ -137,11 +137,17 @@ def test_retry_after_failure(client, team, pay, vps):
     vps.fail_create = True
     pay.fund(team["group"].id, 1200)
     ws = _create(client, team).json()
+    # H3: the server is rented after the create commits (side-effect outbox), so the POST answers "provisioning"
+    # and the failure shows on the next read.
+    assert ws["state"] == "provisioning"
+    ws = client.get(f"/v1/workspaces/{ws['id']}", headers=auth(team["admin"])).json()
     assert ws["state"] == "failed"
     vps.fail_create = False
     assert client.post(f"/v1/workspaces/{ws['id']}/retry", headers=auth(team["member"])).status_code == 403
     r = client.post(f"/v1/workspaces/{ws['id']}/retry", headers=auth(team["admin"]))
     assert r.json()["state"] == "provisioning" and len(pay.charges) == 1
+    assert client.get(f"/v1/workspaces/{ws['id']}", headers=auth(team["admin"])).json()["state"] == "provisioning"
+    assert len([c for c in vps.calls if c[0] == "create"]) == 2 and len(vps.instances) == 1
 
 
 def test_app_mounts_module(client):

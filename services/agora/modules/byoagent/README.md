@@ -125,3 +125,10 @@ counts per tool (metadata only) for billing and for the member's usage view.
   titles/bodies can carry DM senders' real names, DM text and private group names.
 - `oauth_grants.py`: grant version bump/revoke helpers split out of `oauth.py` (re-exported there; behaviour unchanged).
 
+## Consent phishing and account lifecycle (third-pass audit N17)
+- `GET /oauth/requests/{id}` adds `verified` (true only for client-metadata-document apps, whose domain served the
+  metadata), `warnings` [{code, text}] (`unverified`, `redirect_mismatch`, `new_app`) and `redirect_uri`. Client names are
+  cleaned (no control or direction-override characters, 80 chars) and may not contain "Agora" (DCR: 400; CIMD: shown by
+  domain). Consent is never automatic. `connections.read` is no longer a default scope.
+- Tokens work only for ACTIVE owners (`authenticate`, refresh). `user.deactivated`, `user.banned` and
+  `account.deletion_scheduled` revoke every agent, token, group grant and OAuth grant; reactivation does not restore them.

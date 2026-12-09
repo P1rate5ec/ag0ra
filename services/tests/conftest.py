@@ -31,9 +31,10 @@ def _test_engine():
     if set(core_db.Base.metadata.tables) != _pg_tables:  # picks up tables of modules imported later
         core_db.Base.metadata.create_all(_pg_engine)
         _pg_tables = set(core_db.Base.metadata.tables)
-    names = ", ".join(f'"{t.name}"' for t in core_db.Base.metadata.sorted_tables)
+    # DELETE (children first) is milliseconds on small tables; TRUNCATE of ~340 tables took ~10 s per test.
     with _pg_engine.begin() as conn:
-        conn.exec_driver_sql(f"TRUNCATE {names} CASCADE")
+        for t in reversed(core_db.Base.metadata.sorted_tables):
+            conn.exec_driver_sql(f'DELETE FROM "{t.name}"')
     return _pg_engine
 
 

@@ -17,10 +17,11 @@ from .models import Desk, DeskNote
 router = APIRouter(prefix="/frontdesk", tags=["frontdesk"])
 
 
-def optional_principal(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> Principal | None:
+def optional_principal(request: Request, authorization: str | None = Header(default=None),
+                       db: Session = Depends(get_db)) -> Principal | None:
     if not authorization:
         return None
-    p = get_principal(authorization, db)
+    p = get_principal(authorization, db, request)  # with the request: the age gate and rate limit apply
     if p.is_agent:
         raise HTTPException(status_code=403, detail="AI agents cannot ask the front desk")
     return p

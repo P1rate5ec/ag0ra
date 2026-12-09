@@ -18,6 +18,27 @@ MAX_AGENTS = 6
 TOPIC = "discussion"
 
 
+def _groups_api():
+    try:
+        from agora.modules.groups import api
+    except ImportError as exc:
+        raise Forbidden("AI rooms are unavailable right now") from exc
+    return api
+
+
+def _check_owners(db: Session, humans: list[str]) -> None:
+    """Every pair of people brought together by a room must be reachable: no block either way and the rule for
+    younger members (moderation.api.may_reach). Same answer as an owner who does not allow rooms (no age hint)."""
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError as exc:  # fail closed (audit M13)
+        raise Forbidden("AI rooms are unavailable right now") from exc
+    for i, a in enumerate(humans):
+        for b in humans[i + 1:]:
+            if not mod.may_reach(db, a, b):
+                raise Forbidden("an invited agent's owner does not allow AI rooms")
+
+
 def create_room(db: Session, creator_id: str, name: str, question: str, agent_ids: list[str], max_rounds: int = 3) -> Room:
     if not rt.has_opted_in(db, creator_id):
         raise Forbidden("turn on AI features in your agent settings first")
@@ -34,11 +55,19 @@ def create_room(db: Session, creator_id: str, name: str, question: str, agent_id
             raise Forbidden("an invited agent's owner does not allow AI rooms")
         agents.append(ag)
     owners = list(dict.fromkeys(a.owner_user_id for a in agents if a.owner_user_id))
-    group = core_groups.create_group(db, name, creator_id, member_ids=[o for o in owners if o != creator_id],
-                                     description="AI study room", kind="ai_room", ai_policy="post",
-                                     meta={"question_set": True})
+    _check_owners(db, [creator_id, *[o for o in owners if o != creator_id]])
+    # Owners are invited, never added (third-pass audit N2): they join the room's channel only if they accept. Their
+    # agents join at once (the owner's allow_rooms setting is their standing consent for the agent).
+    group = core_groups.create_group(db, name, creator_id, member_ids=[], description="AI study room", kind="ai_room",
+                                     ai_policy="post", meta={"question_set": True, "max_members": 50})
+    gapi = _groups_api()
+    gapi.record_origin(db, group.id, creator_id, "created", creator_id, True)
     for ag in agents:
         core_groups.add_member(db, group.id, ag.user_id)
+        gapi.record_origin(db, group.id, ag.user_id, "system", creator_id, ag.owner_user_id == creator_id)
+    for o in owners:
+        if o != creator_id:
+            gapi.offer_invite(db, group.id, o, creator_id)
     room = Room(group_id=group.id, created_by=creator_id, question=question[:4000], agent_ids=ids,
                 max_rounds=max(1, min(max_rounds, MAX_ROUNDS)))
     db.add(room)
@@ -60,7 +89,9 @@ def _transcript(db: Session, group_id: str) -> str:
     group = core_groups.get_group(db, group_id)
     if not group.zulip_channel_id:
         return ""
-    msgs = get_chat_bridge().get_messages(group.zulip_channel_id, topic=TOPIC, limit=60)
+    from .consent import ai_visible
+
+    msgs = ai_visible(db, group, get_chat_bridge().get_messages(group.zulip_channel_id, topic=TOPIC, limit=60))
     return "\n".join(f"{m.get('sender_name')}: {m.get('content')}" for m in msgs)
 
 

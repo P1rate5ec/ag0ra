@@ -20,7 +20,7 @@ router = APIRouter()
 # What a reporter may learn about their report: a coarse outcome, never who decided or their notes.
 OUTCOMES = {"dismiss": "no_action", "warn": "warning", "remove_content": "content_removed", "suspend": "account_action",
             "ban": "account_action"}
-STATUS = {"open": "received", "assigned": "in_review", "resolved": "resolved"}
+STATUS = {"open": "received", "assigned": "in_review", "awaiting_second": "in_review", "resolved": "resolved"}
 _USER_KINDS = ("user", "profile", "agent")
 
 

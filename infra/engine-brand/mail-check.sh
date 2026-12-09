@@ -38,5 +38,5 @@ docker exec -e MEMBER="$MEMBER" "$MC" bin/rails runner /tmp/agora-mail-trigger.r
 
 echo "== waiting for the engines' mail queues (deferred senders, sidekiq)"
 sleep "${MAIL_WAIT:-150}"  # the feed engine holds notification mails for 2 minutes
-MP="$MP" SHOTS="${ENGINE_BRAND_SHOTS:-./shots/agora-engine-brand}" node "$HERE/scripts/mail_shots.mjs" >/dev/null || echo "WARN: e-mail screenshots failed" >&2
+MP="$MP" SHOTS="${ENGINE_BRAND_SHOTS:-/mnt/project-files/agora-engine-brand}" node "$HERE/scripts/mail_shots.mjs" >/dev/null || echo "WARN: e-mail screenshots failed" >&2
 MP="$MP" python3 "$HERE/scripts/mail_scan.py"

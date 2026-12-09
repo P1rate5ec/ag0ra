@@ -28,16 +28,29 @@ class CardEscrowProvider(Protocol):
     def refund(self, hold_ref: str, amount_minor: int, idempotency_key: str,
                seller_account: str | None = None) -> dict: ...
     def parse_webhook(self, body: bytes, signature: str) -> dict: ...
+    def find_by_key(self, op: str, idempotency_key: str, *, hold_ref: str, seller_account: str | None,
+                    since: Any = None) -> dict | None:
+        """The payout ("release") / refund created with this server key, in the shape `release`/`refund` return,
+        or None if the partner has none. Asked before an interrupted payout is ever sent again."""
+        ...
 
 
 @dataclass
 class FakeCardEscrow:
-    """In-memory partner. Idempotent per key, like the real APIs."""
+    """In-memory partner. Idempotent per key, like the real APIs.
+
+    `release_status` / `refund_status_default`: what a new payout/refund reports at creation ("paid"/"refunded" by
+    default; tests set "pending" to model a partner that confirms later). `set_status(ref, status)` changes what
+    a status poll returns. `parse_webhook` fills a funding event's amount, currency, deal and account from the
+    hold it created (as the real partner object carries them) unless the body gives its own."""
 
     name: str = "fake_card"
     secret: str = "test-webhook-secret"
     calls: list[tuple[str, dict]] = field(default_factory=list)
     _done: dict[str, dict] = field(default_factory=dict)
+    release_status: str = "paid"
+    refund_status_default: str = "refunded"
+    statuses: dict[str, str] = field(default_factory=dict)
 
     def _once(self, op: str, key: str, result: Callable[[], dict]) -> dict:
         if key not in self._done:
@@ -48,16 +61,37 @@ class FakeCardEscrow:
     def create_hold(self, deal_id, amount_minor, currency, idempotency_key, seller_account=None):
         return self._once("create_hold", idempotency_key, lambda: {
             "ref": new_id("hold"), "deal_id": deal_id, "amount_minor": amount_minor, "currency": currency,
+            "seller_account": seller_account,
             "checkout_url": f"https://checkout.example.invalid/{deal_id}", "status": "requires_payment"})
 
     def release(self, hold_ref, seller_account, amount_minor, fee_minor, idempotency_key, currency="usd"):
         return self._once("release", idempotency_key, lambda: {
             "ref": new_id("tr"), "hold_ref": hold_ref, "to": seller_account, "amount_minor": amount_minor,
-            "fee_minor": fee_minor, "status": "paid"})
+            "fee_minor": fee_minor, "currency": currency, "status": self.release_status})
 
     def refund(self, hold_ref, amount_minor, idempotency_key, seller_account=None):
         return self._once("refund", idempotency_key, lambda: {
-            "ref": new_id("re"), "hold_ref": hold_ref, "amount_minor": amount_minor, "status": "refunded"})
+            "ref": new_id("re"), "hold_ref": hold_ref, "amount_minor": amount_minor,
+            "status": self.refund_status_default})
+
+    def find_by_key(self, op, idempotency_key, *, hold_ref="", seller_account=None, since=None):
+        r = self._done.get(idempotency_key)
+        return dict(r) if r is not None and any(o == op and c is r for o, c in self.calls) else None
+
+    def _lookup(self, ref):
+        return next((r for _, r in self.calls if r.get("ref") == ref), None)
+
+    def set_status(self, ref, status):
+        self.statuses[ref] = status
+
+    def payout_status(self, ref, seller_account=None):
+        r = self._lookup(ref) or {}
+        return {"ref": ref, "status": self.statuses.get(ref, r.get("status")), "amount_minor": r.get("amount_minor"),
+                "currency": r.get("currency")}
+
+    def refund_status(self, ref, seller_account=None):
+        r = self._lookup(ref) or {}
+        return {"ref": ref, "status": self.statuses.get(ref, r.get("status")), "amount_minor": r.get("amount_minor")}
 
     def onboard_seller(self, user_id, email, country, return_url, refresh_url, idempotency_key, account=None):
         acct = account or "acct_fake_" + hashlib.sha256(user_id.encode()).hexdigest()[:16]
@@ -70,7 +104,13 @@ class FakeCardEscrow:
         if not hmac.compare_digest(self.sign(body), signature or ""):
             raise ValueError("bad webhook signature")
         data = json.loads(body)
-        return {"type": data["type"], "hold_ref": data.get("hold_ref"), "deal_id": data.get("deal_id")}
+        hold = (self._lookup(data.get("hold_ref")) or {}) if data.get("type") == "funded" else {}
+        return {"type": data["type"], "hold_ref": data.get("hold_ref"),
+                "deal_id": data.get("deal_id", hold.get("deal_id")),
+                "amount_minor": data.get("amount_minor", hold.get("amount_minor")),
+                "currency": data.get("currency", hold.get("currency")),
+                "account": data.get("account", hold.get("seller_account")),
+                "object_id": data.get("object_id"), "status": data.get("status"), "event_id": data.get("event_id")}
 
 
 # --- crypto rail -----------------------------------------------------------------------------------

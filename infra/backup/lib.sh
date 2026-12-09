@@ -4,8 +4,15 @@ set -euo pipefail
 umask 077
 
 : "${BACKUP_ENV:=/etc/agora/backup.env}"
-# shellcheck disable=SC1090
-[ -r "$BACKUP_ENV" ] && . "$BACKUP_ENV"
+# Exported (set -a): restic reads RESTIC_REPOSITORY / RESTIC_PASSWORD_FILE from the environment. Under systemd the
+# EnvironmentFile= already exports them, but a manual or cron run only sourced them, and restic then stopped with
+# "cannot read both password and data from stdin" (reproduced 2026-12-07, third-pass audit N19).
+if [ -r "$BACKUP_ENV" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$BACKUP_ENV"
+  set +a
+fi
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing tool: $1" >&2; exit 2; }; }
 require_var() { [ -n "${!1:-}" ] || { echo "missing setting: $1 (see backup.env.example)" >&2; exit 2; }; }
@@ -28,7 +35,20 @@ age_args() {
 stream_to_restic() {
   local tag="$1" name="$2"
   mapfile -t args < <(age_args)
-  age "${args[@]}" | restic backup --stdin --stdin-filename "$name" --tag "$tag" --host agora-prod
+  age "${args[@]}" | restic backup --stdin --stdin-filename "$name" --tag "$tag" --host "${BACKUP_HOST_TAG:-agora-prod}"
+}
+
+# ensure_repo: the first run on a new repository must not fail. restic exits 10 when the repository does not exist
+# (restic >= 0.17); only then is it initialised (an append-only rest-server accepts init: it only adds files). Any
+# other error (wrong password, unreachable host) stops the job.
+ensure_repo() {
+  local rc=0
+  restic cat config >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) ;;
+    10) log "restic repository does not exist yet: initialising"; restic init >/dev/null ;;
+    *) echo "restic repository not usable (restic exit $rc; check RESTIC_REPOSITORY / RESTIC_PASSWORD_FILE)" >&2; exit 1 ;;
+  esac
 }
 
 # write_metric <job> : records the success time for Prometheus (alert BackupTooOld, threshold 26h).

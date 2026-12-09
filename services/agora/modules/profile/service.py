@@ -1,6 +1,7 @@
 """Profile logic: save, onboarding progress, visibility filtering, mirroring to Zulip and Mastodon."""
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 from functools import lru_cache
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
+from agora.core.config import get_settings
 from agora.core.errors import BadRequest
 from agora.core.models import User
 
@@ -71,15 +73,30 @@ def ensure_row(db: Session, user_id: str) -> Profile:
     return row
 
 
-def _is_minor(db: Session | None, user_id: str) -> bool:
-    if db is None:
-        return False
-    try:
-        from agora.modules.moderation import api as mod
+_ABSENT = object()
 
-        return bool(mod.is_minor(db, user_id))
-    except Exception:  # noqa: BLE001 - moderation module missing
-        return False
+
+def _moderation_api() -> Any:
+    """The moderation api; `_ABSENT` only when the module is not installed outside production (the explicitly
+    supported no-moderation development mode). Any other import failure raises, so callers fail closed (Kimi H5)."""
+    try:
+        return importlib.import_module("agora.modules.moderation.api")
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").startswith("agora.modules.moderation") and not get_settings().is_production:
+            return _ABSENT
+        raise
+
+
+def _is_minor(db: Session | None, user_id: str) -> bool:
+    """Younger member? When that cannot be established, answer yes: the younger-member defaults are the safe ones."""
+    if db is None:
+        return True  # detached row: cannot check, so use the conservative defaults
+    try:
+        mod = _moderation_api()
+        return False if mod is _ABSENT else bool(mod.is_minor(db, user_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_minor", exc_info=True)
+        return True
 
 
 def defaults_for(row: Profile) -> dict[str, str]:
@@ -191,29 +208,10 @@ def save_step(db: Session, user_id: str, body: OnboardingIn) -> dict[str, Any]:
 
 
 def mirror(db: Session, row: Profile) -> None:
-    """Push name/bio/research fields to Zulip and Mastodon. Only fields marked public leave Agora."""
-    user = db.get(User, row.user_id)
-    if user is None:
-        return
-    pub = {f: getattr(row, f) for f in ("display_name", "bio", "fields", "methods", "topics") if level_of(row, f) == "public"}
-    name = pub.get("display_name") or user.display_name
-    research = ", ".join(pub.get("fields", []) + pub.get("topics", []))
-    try:
-        from agora.core.bridge import get_chat_bridge, get_social_bridge
+    """Queue a mirror of the public profile to the chat and feed engines, after commit (see mirror.py, audit N13)."""
+    from . import mirror as _mirror
 
-        if user.zulip_user_id:
-            z: dict[str, Any] = {"full_name": name}
-            if "bio" in pub:
-                z["bio"] = pub["bio"]
-            if research:
-                z["research"] = research
-            get_chat_bridge().update_profile(user.zulip_user_id, z)
-        if user.mastodon_account_id:
-            m: dict[str, Any] = {"display_name": name, "note": pub.get("bio", "")}
-            m["fields"] = [{"name": k.capitalize(), "value": ", ".join(v)} for k, v in pub.items() if k in ("fields", "methods", "topics") and v]
-            get_social_bridge().update_profile(user.mastodon_account_id, m)
-    except Exception:
-        log.exception("profile mirror failed")
+    _mirror.enqueue(db, row.user_id)
 
 
 def _viewer_relation(db: Session, owner_id: str, viewer_id: str) -> tuple[bool, bool]:
@@ -233,7 +231,20 @@ def _viewer_relation(db: Session, owner_id: str, viewer_id: str) -> tuple[bool, 
             follows = owner.mastodon_account_id in get_social_bridge().following(viewer.mastodon_account_id)
     except Exception:  # noqa: BLE001
         log.debug("social lookup failed")
+    if follows and not _teen_pair_ok(db, owner_id, viewer_id):
+        follows = False  # third-pass N8: a feed follow that fails the teen rule is not a follower here
     return follows, connected
+
+
+def _teen_pair_ok(db: Session, a: str, b: str) -> bool:
+    """moderation.api.teen_pair_allowed; unknown means no (only used to withhold a follower-only field)."""
+    try:
+        from agora.modules.moderation.api import teen_pair_allowed
+
+        return bool(teen_pair_allowed(db, a, b))
+    except Exception:  # noqa: BLE001
+        log.warning("safety_check_failed check=teen_pair")
+        return False
 
 
 def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any] | None:
@@ -257,9 +268,16 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
     follows = connected = False
     if viewer_id and any(level_of(row, f) in ("followers", "matches") for f in CONTENT_FIELDS):
         follows, connected = _viewer_relation(db, owner_id, viewer_id)
-    out: dict[str, Any] = {"user_id": owner_id}
+    return filtered(row, user, follows=follows, connected=connected)
+
+
+def filtered(row: Profile, user: User | None, *, follows: bool, connected: bool,
+             levels: dict[str, str] | None = None) -> dict[str, Any]:
+    """The fields a viewer with this relation sees. `levels` overrides the saved visibility (onboarding preview of
+    choices not saved yet); the row itself is never changed."""
+    out: dict[str, Any] = {"user_id": row.user_id}
     for f in CONTENT_FIELDS:
-        lvl = level_of(row, f)
+        lvl = (levels or {}).get(f) or level_of(row, f)
         ok = lvl == "public" or (lvl == "followers" and (follows or connected)) or (lvl == "matches" and connected)
         if ok:
             out[f] = getattr(row, f)
@@ -270,29 +288,53 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
 
 
 def _blocked(db: Session, owner_id: str, viewer_id: str | None) -> bool:
+    """Blocked either way? When that cannot be established, answer yes (hide the profile)."""
     if not viewer_id or viewer_id == owner_id:
         return False
     try:
-        from agora.modules.moderation import api as mod
+        mod = _moderation_api()
+        return False if mod is _ABSENT else bool(mod.is_blocked(db, owner_id, viewer_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_blocked", exc_info=True)
+        return True
 
-        return mod.is_blocked(db, owner_id, viewer_id)
-    except Exception:  # noqa: BLE001
-        log.debug("moderation module unavailable")
-        return False
+
+MATCH_FIELDS = ("bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "languages")
 
 
-def text_for_embedding(db: Session, user_id: str) -> str:
-    row = get_row(db, user_id)
-    if row is None:
-        return ""
+def _fields_text(values: dict[str, Any]) -> str:
     parts: list[str] = []
-    for f in ("bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "languages"):
-        if level_of(row, f) == "private":
-            continue
-        v = getattr(row, f)
+    for f in MATCH_FIELDS:
+        v = values.get(f)
         if v:
             parts.append(f"{f.replace('_', ' ')}: " + (", ".join(v) if isinstance(v, list) else str(v)))
     return "\n".join(parts)
+
+
+def matching_view(db: Session, user_id: str) -> dict[str, Any] | None:
+    """The fields the member lets matching use: every field not marked private (audit N4). None if never saved."""
+    row = get_row(db, user_id)
+    if row is None:
+        return None
+    return {"user_id": user_id} | {f: getattr(row, f) for f in CONTENT_FIELDS if level_of(row, f) != "private"}
+
+
+def hidden_from_matching(db: Session, user_id: str) -> bool:
+    """True when the member marked every research field private: they are then neither suggested nor found by
+    meaning-based search (audit N4: no fallback to the raw profile)."""
+    row = get_row(db, user_id)
+    return row is not None and all(level_of(row, f) == "private" for f in MATCH_FIELDS)
+
+
+def text_for_embedding(db: Session, user_id: str) -> str:
+    view = matching_view(db, user_id)
+    return _fields_text(view) if view else ""
+
+
+def public_text(db: Session, user_id: str) -> str:
+    """Text of the fields a signed-out stranger may see (younger members: nothing). Used for the public search vector."""
+    view = visible(db, user_id, None)
+    return _fields_text(view) if view else ""
 
 
 def agent_view(db: Session, user_id: str) -> dict[str, Any] | None:

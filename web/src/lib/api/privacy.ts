@@ -1,6 +1,5 @@
 // Matches services/agora/modules/account/privacy_routes.py, router.py (export, DELETE /me) and lifecycle.py.
-import { authHeader, getSession } from "@/lib/auth/session";
-import { ApiError, buildUrl, http, isMock, request } from "./http";
+import { ApiError, authedFetch, http, isMock, request } from "./http";
 import type { AccountWire } from "./account";
 
 export interface PrivacyPrefs {
@@ -36,13 +35,13 @@ export const privacy = {
       const data = await http.post<unknown>("/account/export");
       return { blob: new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), filename: "agora-export.json" };
     }
-    let res: Response;
-    try {
-      res = await fetch(buildUrl("/account/export", { format: "zip" }), { method: "POST", headers: { ...authHeader(getSession()) } });
-    } catch {
-      throw new ApiError(0, "Could not reach Agora. Check your connection and try again.");
+    // Network failures and an ended session raise ApiError from authedFetch.
+    const res = await authedFetch("POST", "/account/export", { query: { format: "zip" } });
+    if (!res.ok) {
+      const detail = await res.json().then((b) => b?.detail, () => undefined);
+      if (detail?.code === "reauth_required") throw new ApiError(res.status, detail.message, detail);
+      throw new ApiError(res.status, "Your data could not be prepared just now. Please try again.");
     }
-    if (!res.ok) throw new ApiError(res.status, "Your data could not be prepared just now. Please try again.");
     return { blob: await res.blob(), filename: "agora-export.zip" };
   },
 };

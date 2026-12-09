@@ -22,6 +22,7 @@ def on_profile_updated(db: Session, payload: dict) -> None:
 
 
 @subscribe("integrations.synced")
+@subscribe("integrations.removed")  # a disconnect / removed claim: rebuild without the deleted works
 def on_integrations_synced(db: Session, payload: dict) -> None:
     if uid := _uid(payload, "user_id"):
         api.refresh_fingerprint(db, uid)

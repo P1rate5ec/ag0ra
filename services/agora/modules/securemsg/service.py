@@ -9,7 +9,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.groups import groups_of
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
@@ -51,26 +50,23 @@ def _is_connected(db: Session, a: str, b: str) -> bool:
     return bool(requests_api.are_connected(db, a, b))
 
 
-def _is_blocked(db: Session, a: str, b: str) -> bool:
+def _moderation():
     try:
         from agora.modules.moderation import api as moderation_api
     except Exception:  # noqa: BLE001 - module missing: fail closed
-        return True
-    return bool(moderation_api.is_blocked(db, a, b))
-
-
-def _share_group(db: Session, a: str, b: str) -> bool:
-    ga = {g.id for g in groups_of(db, a)}
-    return bool(ga) and any(g.id in ga for g in groups_of(db, b))
+        return None
+    return moderation_api
 
 
 def may_contact(db: Session, sender: str, recipient: str) -> bool:
-    """Self, or connected / in a shared group, and no block either way."""
+    """Self; or connected / sharing a group that is not self-join (discuss groups do not count), with no block either
+    way and the rule for younger members holding (same as `moderation.api.may_reach`, audit N2). Fails closed."""
     if sender == recipient:
         return True
-    if _is_blocked(db, sender, recipient):
+    mod = _moderation()
+    if mod is None or mod.is_blocked(db, sender, recipient) or not mod.teen_pair_allowed(db, sender, recipient):
         return False
-    return _is_connected(db, sender, recipient) or _share_group(db, sender, recipient)
+    return _is_connected(db, sender, recipient) or bool(mod.share_group(db, sender, recipient))
 
 
 # ---------------------------------------------------------------- devices

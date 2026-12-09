@@ -3,6 +3,7 @@ from agora.core.models import User
 from agora.modules.agents import api as agents_api
 from agora.modules.agents import rooms as rooms_mod
 from agora.modules.agents.models import Agent, AgentSettings, Approval
+from tests.agents.chat_helpers import post
 from tests.conftest import auth
 
 
@@ -65,7 +66,7 @@ def test_draft_goes_to_approvals_then_human_sends(client, db, make_user, chat, f
     assert client.post(f"/v1/agents/approvals/{appr[0]['id']}/approve", headers=auth(b)).status_code == 404
     r = client.post(f"/v1/agents/approvals/{appr[0]['id']}/approve", headers=auth(a))
     assert r.status_code == 200 and r.json()["status"] == "approved"
-    sent = chat.called("send_channel_message")[-1]
+    sent = chat.called("send_as_user")[-1]  # audit N9: sent as the member
     assert "Hello team" in sent[0][2] and "drafted with AI" in sent[0][2]
     assert client.post(f"/v1/agents/approvals/{appr[0]['id']}/reject", headers=auth(a)).status_code == 409
 
@@ -76,9 +77,9 @@ def test_brief_reads_owner_groups_only(client, db, make_user, chat, fake_llm):
     g2 = groups.create_group(db, "Theirs", b.id)
     g3 = groups.create_group(db, "Private", a.id, ai_policy="humans_only")
     db.commit()
-    chat.send_channel_message(g1.zulip_channel_id, "t", "mine-msg")
-    chat.send_channel_message(g2.zulip_channel_id, "t", "theirs-msg")
-    chat.send_channel_message(g3.zulip_channel_id, "t", "humans-only-msg")
+    post(chat, g1.zulip_channel_id, "t", a, "mine-msg")
+    post(chat, g2.zulip_channel_id, "t", b, "theirs-msg")
+    post(chat, g3.zulip_channel_id, "t", a, "humans-only-msg")
     _personal(client, a)
     r = client.post("/v1/agents/personal/brief", json={"period": "daily"}, headers=auth(a))
     assert r.status_code == 200

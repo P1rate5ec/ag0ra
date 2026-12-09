@@ -24,9 +24,15 @@ describe("session", () => {
     clearSession();
     expect(getSession()).toBeNull();
   });
-  it("drops expired sessions", () => {
+  it("drops expired sessions that cannot be refreshed", () => {
     setSession({ accessToken: "x", kind: "oidc", userId: "u", expiresAt: Date.now() - 1 });
     expect(getSession()).toBeNull();
+    setSession({ accessToken: "x", kind: "oidc", userId: "u", expiresAt: Date.now() - 1, refreshToken: "r", refreshExpiresAt: Date.now() - 1 });
+    expect(getSession()).toBeNull();
+  });
+  it("keeps an expired access token while the refresh token is valid", () => {
+    setSession({ accessToken: "x", kind: "oidc", userId: "u", expiresAt: Date.now() - 1, refreshToken: "r", refreshExpiresAt: Date.now() + 60_000 });
+    expect(getSession()?.refreshToken).toBe("r");
   });
 });
 
@@ -38,9 +44,11 @@ describe("oidc", () => {
     expect(url.searchParams.get("kc_idp_hint")).toBe("orcid");
     const state = url.searchParams.get("state")!;
     const payload = btoa(JSON.stringify({ sub: "kc-123" }));
-    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ access_token: `h.${payload}.s`, expires_in: 300 })));
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ access_token: `h.${payload}.s`, expires_in: 300, refresh_token: "rt-1", refresh_expires_in: 1800 })));
     const s = await completeLogin(new URLSearchParams({ code: "abc", state }), fetchImpl);
     expect(s.userId).toBe("kc-123");
+    expect(s.refreshToken).toBe("rt-1");
+    expect(getSession()?.refreshToken).toBe("rt-1");
     const body = new URLSearchParams(fetchImpl.mock.calls[0]![1].body as string);
     expect(body.get("code_verifier")).toBeTruthy();
     expect(body.get("grant_type")).toBe("authorization_code");

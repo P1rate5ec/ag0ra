@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/features/features_client.dart';
 import 'package:zulip/agora/features/features_hub.dart';
+import 'package:zulip/agora/features/launch_features.dart';
 import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/services.dart';
 import 'package:zulip/agora/vault/vault_crypto.dart';
@@ -146,5 +147,20 @@ void main() {
     await tester.pumpAndSettle();
     check(fake.lastBody('POST /v1/missingpiece/requests/m1/respond')).deepEquals({'response': 'help', 'note': ''});
     expect(find.text('You answered: helping'), findsOneWidget);
+  });
+
+  test('GET /v1/features drives the tools list with release labels; an error shows nothing extra', () async {
+    // The one feature client is LaunchFeatures (launch_features.dart); FeaturesClient has no features call.
+    final f = fake.services().launchFeatures;
+    await f.refresh(); // no route: 404
+    check(f.enabled).deepEquals(coreFeatures);
+    fake.on('GET /v1/features', {'modules': {'profile': 'core', 'vault': 'labs'}, 'staff': false});
+    await f.refresh();
+    check(f.channels).deepEquals({'profile': 'core', 'vault': 'labs'});
+    check(f.isOn('vault')).isTrue();
+    check(f.labelOf('vault')).equals('Labs');
+    check(f.labelOf('profile')).isNull();
+    check(releaseLabel('labs')).equals('Labs');
+    check(releaseLabel('core')).isNull();
   });
 }

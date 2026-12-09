@@ -3,22 +3,23 @@ import Link from "next/link";
 import { useState } from "react";
 import { matching, requests } from "@/lib/api";
 import type { Suggestion } from "@/lib/api/matching";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
+import { invalidate } from "@/lib/queryCache";
 import { Async, PageHeader } from "@/components/ui";
 import { SuggestionCard } from "@/components/SuggestionCard";
 import { Glyph } from "@/components/Glyph";
 
 export default function DiscoverPage() {
-  const list = useApi(() => matching.suggestions());
-  const collision = useApi(() => matching.collision());
-  const saved = useApi(() => matching.saved());
+  const list = useQuery(["matching", "suggestions"], () => matching.suggestions());
+  const collision = useQuery(["matching", "collision"], () => matching.collision());
+  const saved = useQuery(["matching", "saved"], () => matching.saved());
   const [status, setStatus] = useState<string | null>(null);
 
   const remove = (s: Suggestion) => list.setData((list.data ?? []).filter((x) => x.user_id !== s.user_id));
   async function act(s: Suggestion, kind: "save" | "skip") {
     await (kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id));
     remove(s);
-    if (kind === "save") saved.reload();
+    if (kind === "save") invalidate(["matching", "saved"]);
     setStatus(kind === "save" ? `Saved ${s.display_name}.` : `Skipped ${s.display_name}.`);
   }
   async function toggleCollision(on: boolean) {
@@ -29,6 +30,7 @@ export default function DiscoverPage() {
     try {
       await requests.send(s.user_id, note);
       remove(s);
+      invalidate(["requests"]);
       setStatus(`Request sent to ${s.display_name}.`);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Could not send request");

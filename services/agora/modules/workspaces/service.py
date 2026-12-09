@@ -322,6 +322,10 @@ def wipe(db: Session, ws: Workspace, actor_id: str | None, via: str) -> None:
         return
     provider = get_provider(ws.provider, db, ws.id)
     snaps = set(ws.snapshot_ids or [])
+    if not ws.instance_id and ws.state == "provisioning":  # rented but not yet recorded: find it by its label
+        from .lifecycle import instance_label
+
+        ws.instance_id = provider.find_by_label(instance_label(ws))
     if ws.instance_id:
         snaps |= {s.id for s in provider.list_snapshots(ws.instance_id)}
         provider.destroy(ws.instance_id)

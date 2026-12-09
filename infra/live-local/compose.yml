@@ -165,6 +165,8 @@ services:
       - ../engine-brand/edge/feed-engine.conf:/etc/nginx/agora/feed-engine.conf:ro
       - ../engine-brand/static:/srv/agora-engine:ro
       - ../branding/assets:/srv/agora-brand-assets:ro
+      - ../engine-brand/mastodon:/srv/agora-engine-source/feed-engine:ro  # AGPL source offer (N20)
+      - ../engine-brand/SOURCE-NOTICE.txt:/srv/agora-engine-source/SOURCE-NOTICE.txt:ro
     ports: ["127.0.0.1:${LIVE_LOCAL_MASTODON_PORT:-58090}:80"]
     depends_on:
       mastodon-web: {condition: service_healthy}

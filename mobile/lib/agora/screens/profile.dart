@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../features/features_hub.dart' show AssistsBadge;
+import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 
@@ -23,7 +24,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           ProfileDetails(profile: p),
-          AssistsBadge(userId: p.userId),
+          if (AgoraScope.of(context).launchFeatures.isOn(Feature.assists)) AssistsBadge(userId: p.userId),
           const SizedBox(height: 16),
           if (isMe)
             FilledButton.icon(

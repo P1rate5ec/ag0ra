@@ -520,11 +520,11 @@
       "error": {"type": "String", "example": "Invalid format"}
     }
   },
-  "errorHandlingEventTitle": "Error handling a Agora event. Retrying connection…",
+  "errorHandlingEventTitle": "Error handling an Agora event. Retrying connection…",
   "@errorHandlingEventTitle": {
     "description": "Error title on failing to handle a Zulip server event."
   },
-  "errorHandlingEventDetails": "Error handling a Agora event from {serverUrl}; will retry.\n\nError: {error}\n\nEvent: {event}",
+  "errorHandlingEventDetails": "Error handling an Agora event from {serverUrl}; will retry.\n\nError: {error}\n\nEvent: {event}",
   "@errorHandlingEventDetails": {
     "description": "Error details on failing to handle a Zulip server event.",
     "placeholders": {

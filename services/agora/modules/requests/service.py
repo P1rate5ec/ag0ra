@@ -2,19 +2,24 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime, timedelta
+from types import ModuleType
 
-from sqlalchemy import func, or_, select
+from fastapi import HTTPException
+from sqlalchemy import func, or_, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from agora.core import events, groups, meetings
-from agora.core.bridge import get_chat_bridge, get_social_bridge
+from agora.core import events, meetings, sideeffects
+from agora.core.bridge import get_social_bridge
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import new_id, utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
 from . import gate
-from .models import Connection, ConnectRequest, FitRating, Interview
+from .models import Connection, ConnectRequest, FitRating, Interview, InterviewParticipant, pair_key
+
+INTRO_DM = "requests.intro_dm"  # side-effect kind: open the pair interview's intro DM after commit
 
 
 def daily_cap() -> int:
@@ -63,8 +68,9 @@ def connection_details(db: Session, user_id: str) -> list[dict]:
 
 def my_interviews(db: Session, user_id: str) -> list[dict]:
     """Interviews I take part in. Only my own rating state is exposed, never the other side's."""
-    ivs = [iv for iv in db.execute(select(Interview).order_by(Interview.created_at.desc())).scalars().all()
-           if user_id in (iv.participant_ids or [])]
+    mine_q = select(InterviewParticipant.interview_id).where(InterviewParticipant.user_id == user_id)
+    ivs = list(db.execute(select(Interview).where(Interview.id.in_(mine_q))
+                          .order_by(Interview.created_at.desc())).scalars().all())
     rated = set(db.execute(select(FitRating.interview_id).where(FitRating.rater_id == user_id)).scalars().all())
     now = _aware(utcnow())
     out = []
@@ -95,12 +101,35 @@ def has_pending(db: Session, a: str, b: str) -> bool:
     return db.execute(stmt).first() is not None
 
 
-def _blocked(db: Session, a: str, b: str) -> bool:
+def _moderation() -> ModuleType:
+    """Fail closed: without the moderation module blocks and note checks cannot be honoured, so refuse (503)."""
     try:
-        from agora.modules.moderation.api import is_blocked
-    except ImportError:
-        return False
-    return bool(is_blocked(db, a, b))
+        from agora.modules.moderation import api
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="safety checks are unavailable; try again later") from exc
+    return api
+
+
+def _blocked(db: Session, a: str, b: str) -> bool:
+    return bool(_moderation().is_blocked(db, a, b))
+
+
+def _check_note(note: str) -> None:
+    allowed, _reasons = _moderation().check_text(note)
+    if not allowed:
+        raise BadRequest("note not allowed")
+
+
+def _lock_sender(db: Session, from_id: str) -> None:
+    """Serialize one member's sends (Postgres transaction-scoped advisory lock) so the daily cap and the pending
+    check cannot both pass in two parallel requests. SQLite runs one writer at a time already."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"requests.send:{from_id}"})
+
+
+def _add_participants(db: Session, iv: Interview) -> None:
+    for uid in dict.fromkeys(iv.participant_ids or []):
+        db.add(InterviewParticipant(interview_id=iv.id, user_id=uid))
 
 
 def _name(db: Session, user_id: str) -> str:
@@ -120,6 +149,7 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
         raise BadRequest("connect requests go to people, not AI agents")
     if _blocked(db, from_id, to_id):
         raise Forbidden("you cannot send a request to this user")
+    _lock_sender(db, from_id)
     if are_connected(db, from_id, to_id):
         raise Conflict("already connected")
     if has_pending(db, from_id, to_id):
@@ -129,21 +159,17 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
     sent = db.execute(select(func.count()).select_from(ConnectRequest).where(
         ConnectRequest.from_user_id == from_id, ConnectRequest.created_at >= since)).scalar_one()
     if sent >= daily_cap():
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=429, detail="daily connect request limit reached")
     if note:
-        try:
-            from agora.modules.moderation.api import check_text
-
-            allowed, _reasons = check_text(note)
-            if not allowed:
-                raise BadRequest("note not allowed")
-        except ImportError:
-            pass
-    req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time, folder=folder)
-    db.add(req)
-    db.flush()
+        _check_note(note)
+    req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time, folder=folder,
+                         pair_key=pair_key(from_id, to_id))
+    try:
+        with db.begin_nested():  # the unique pending-pair index catches a parallel send in the other direction
+            db.add(req)
+            db.flush()
+    except IntegrityError as exc:
+        raise Conflict("a request is already pending between you") from exc
     if folder == gate.INBOX:  # filtered requests wait quietly; the sender is not told which folder it went to
         notify(db, to_id, "connect_request", "New connect request", f"{_name(db, from_id)} would like to connect.",
                {"request_id": req.id, "from_user_id": from_id})
@@ -183,59 +209,10 @@ def decline(db: Session, request_id: str, user_id: str, note: str = "", share_no
     if req.status != "pending":
         raise Conflict("request is not pending")
     if note:
-        try:
-            from agora.modules.moderation.api import check_text
-
-            allowed, _reasons = check_text(note)
-        except ImportError:
-            allowed = True
-        if not allowed:
-            raise BadRequest("note not allowed")
+        _check_note(note)
         req.decline_note, req.decline_note_shared = note, bool(share_note)
     req.status, req.responded_at = "declined", utcnow()
     return req
-
-
-def starter_questions(db: Session, a: str, b: str) -> list[str]:
-    profiles: list[dict] = []
-    try:
-        from agora.modules.profile.api import get_profile
-
-        profiles = [p for p in (get_profile(db, a), get_profile(db, b)) if p]
-    except Exception:  # noqa: BLE001 - profile module may be missing
-        profiles = []
-
-    def items(key: str) -> list[list[str]]:
-        out = []
-        for p in profiles:
-            v = p.get(key) or []
-            out.append([str(x) for x in (v if isinstance(v, list) else [v]) if x])
-        return out
-
-    qs: list[str] = []
-    topics, methods, oqs = items("topics"), items("methods"), items("open_questions")
-    shared_topics = set(topics[0]).intersection(*topics[1:]) if len(topics) == 2 else set()
-    if shared_topics:
-        qs.append(f"You both work on {min(shared_topics)}. What drew each of you to it?")
-    for lst in methods:
-        if lst:
-            qs.append(f"Which part of {lst[0]} would you most like a second opinion on?")
-            break
-    for lst in oqs:
-        if lst:
-            qs.append(f"One open question was: \"{lst[0][:120]}\". Where are you stuck on it?")
-            break
-    generic = [
-        "What are you working on right now, in a sentence or two?",
-        "What would a good collaboration with someone look like for you?",
-        "What is one thing you could teach the other, and one thing you want to learn?",
-        "How much time can you realistically give, and when are you free?",
-    ]
-    for g in generic:
-        if len(qs) >= 4:
-            break
-        qs.append(g)
-    return qs[:5]
 
 
 MEETING_KIND = "interview"
@@ -265,38 +242,55 @@ def _blocked_from_call(db: Session, iv: Interview, viewer_id: str) -> bool:
 meetings.register_resolver(MEETING_KIND, _meeting_access)
 
 
+def _pair_interview(db: Session, request_id: str) -> Interview | None:
+    return db.execute(select(Interview).where(Interview.request_id == request_id, Interview.kind == "pair")
+                      .order_by(Interview.created_at)).scalars().first()
+
+
 def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, Interview]:
+    """Accept as the recipient. Idempotent: a second accept (double click, retry, two devices) returns the same
+    connection and interview, never a second DM. The intro DM opens after commit through the outbox
+    (`open_intro_dm`); `Interview.conversation_id` is filled then (the route waits for that when the engine is up)."""
     req = get_request(db, request_id)
     if req.to_user_id != user_id:
         raise NotFound("request not found")
+    if req.status == "accepted":
+        return _already_accepted(db, req)
     if req.status != "pending":
         raise Conflict("request is not pending")
     if _blocked(db, req.from_user_id, req.to_user_id):
         raise Forbidden("you cannot accept this request")
-    req.status, req.responded_at = "accepted", utcnow()
+    now = utcnow()
+    won = db.execute(update(ConnectRequest).where(ConnectRequest.id == req.id, ConnectRequest.status == "pending")
+                     .values(status="accepted", responded_at=now).execution_options(synchronize_session=False)).rowcount
+    db.refresh(req)
+    if not won:  # a parallel accept committed first (Postgres re-checks the WHERE after its row lock is released)
+        if req.status == "accepted":
+            return _already_accepted(db, req)
+        raise Conflict("request is not pending")
     x, y = _pair(req.from_user_id, req.to_user_id)
     if not are_connected(db, x, y):
         db.add(Connection(user_a=x, user_b=y, request_id=req.id))
-    users = [db.get(User, req.from_user_id), db.get(User, req.to_user_id)]
-    zids = [u.zulip_user_id for u in users if u and u.zulip_user_id]
     iv_id = new_id()
-    jitsi = _jitsi_url(iv_id)
-    qs = starter_questions(db, req.from_user_id, req.to_user_id)
-    when = f"\nProposed time: {_aware(req.proposed_time).isoformat()}\n" if req.proposed_time else ""
-    text = ("Welcome to your intro conversation on Agora. A few questions to get started:\n"
-            + "\n".join(f"{i}. {q}" for i, q in enumerate(qs, 1))
-            + f"{when}\nVideo call (Jitsi): {jitsi}\n\nAfterwards you will each be asked, privately, whether it was a good fit.")
-    conv = get_chat_bridge().open_dm(zids, text)
-    iv = Interview(id=iv_id, kind="pair", request_id=req.id, conversation_id=conv, jitsi_url=jitsi,
-                   participant_ids=[req.from_user_id, req.to_user_id], rate_due_at=utcnow() + rating_delay())
+    iv = Interview(id=iv_id, kind="pair", request_id=req.id, conversation_id=None, jitsi_url=_jitsi_url(iv_id),
+                   participant_ids=[req.from_user_id, req.to_user_id], rate_due_at=now + rating_delay())
     db.add(iv)
+    _add_participants(db, iv)
     db.flush()
+    sideeffects.enqueue(db, INTRO_DM, {"interview_id": iv.id}, key=f"{INTRO_DM}:{iv.id}")
     for uid, other in ((req.from_user_id, req.to_user_id), (req.to_user_id, req.from_user_id)):
         notify(db, uid, "request_accepted", "You are connected",
                f"You and {_name(db, other)} are connected. Your intro chat is open.",
-               {"request_id": req.id, "interview_id": iv.id, "conversation_id": conv})
+               {"request_id": req.id, "interview_id": iv.id})
     events.publish(db, "request.accepted", {"request_id": req.id, "from_user_id": req.from_user_id,
-                                            "to_user_id": req.to_user_id, "conversation_id": conv})
+                                            "to_user_id": req.to_user_id, "interview_id": iv.id})
+    return req, iv
+
+
+def _already_accepted(db: Session, req: ConnectRequest) -> tuple[ConnectRequest, Interview]:
+    iv = _pair_interview(db, req.id)
+    if iv is None:
+        raise Conflict("request is not pending")
     return req, iv
 
 
@@ -347,62 +341,6 @@ def due_ratings(db: Session, now: datetime | None = None) -> int:
     return sent
 
 
-# ---- group interviews --------------------------------------------------------------------------
-
-def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id: str) -> Interview:
-    groups.require_group_admin(db, group_id, admin_id)
-    if db.get(User, newcomer_id) is None:
-        raise NotFound("user not found")
-    if groups.is_member(db, group_id, newcomer_id):
-        raise Conflict("already a member")
-    members = groups.member_ids(db, group_id, humans_only=True)
-    if any(_blocked(db, m, newcomer_id) for m in members):
-        raise Forbidden("cannot interview this user")
-    real = groups.get_group(db, group_id)
-    ig = groups.create_group(db, f"Interview: {_name(db, newcomer_id)} / {real.name}"[:200], admin_id,
-                             [*members, newcomer_id], kind="interview", meta={"for_group": group_id})
-    iv_id = new_id()
-    jitsi = _jitsi_url(iv_id)
-    groups.post_to_group(db, ig.id, f"Welcome. This is a private interview channel.\nVideo call (Jitsi): {jitsi}", topic="interview")
-    iv = Interview(id=iv_id, kind="group", group_id=group_id, interview_group_id=ig.id, newcomer_id=newcomer_id, jitsi_url=jitsi,
-                   conversation_id=ig.zulip_channel_id, participant_ids=list(dict.fromkeys([*members, newcomer_id])),
-                   rate_due_at=utcnow() + rating_delay())
-    db.add(iv)
-    db.flush()
-    for uid in iv.participant_ids:
-        notify(db, uid, "group_interview", "Group interview opened", "A private interview channel is ready.", {"interview_id": iv.id})
-    return iv
-
-
-def decide_group_interview(db: Session, interview_id: str, admin_id: str, admit: bool) -> Interview:
-    iv = db.get(Interview, interview_id)
-    if iv is None or iv.kind != "group" or not iv.group_id:
-        raise NotFound("interview not found")
-    groups.require_group_admin(db, iv.group_id, admin_id)
-    if iv.decision:
-        raise Conflict("already decided")
-    iv.decision = "admitted" if admit else "declined"
-    iv.status = "closed"
-    if admit and iv.newcomer_id:
-        groups.add_member(db, iv.group_id, iv.newcomer_id)
-    if iv.newcomer_id:
-        notify(db, iv.newcomer_id, "group_interview_decision",
-               "You were admitted" if admit else "Interview result",
-               "Welcome to the group." if admit else "The group has decided not to admit you at this time.",
-               {"group_id": iv.group_id})
-    return iv
-
-
-def group_ratings_summary(db: Session, interview_id: str, admin_id: str) -> dict:
-    """For group admins deciding: counts only, never who said what."""
-    iv = db.get(Interview, interview_id)
-    if iv is None or iv.kind != "group" or not iv.group_id:
-        raise NotFound("interview not found")
-    groups.require_group_admin(db, iv.group_id, admin_id)
-    rows = db.execute(select(FitRating.good_fit).where(FitRating.interview_id == iv.id)).scalars().all()
-    return {"yes": sum(1 for r in rows if r), "no": sum(1 for r in rows if not r)}
-
-
 # ---- connections -------------------------------------------------------------------------------
 
 def remove_connection(db: Session, a: str, b: str) -> bool:
@@ -416,9 +354,9 @@ def remove_connection(db: Session, a: str, b: str) -> bool:
 
 def purge_pair(db: Session, a: str, b: str) -> None:
     remove_connection(db, a, b)
-    for r in db.execute(select(ConnectRequest).where(ConnectRequest.status == "pending")).scalars().all():
-        if {r.from_user_id, r.to_user_id} == {a, b}:
-            r.status, r.responded_at = "withdrawn", utcnow()
+    for r in db.execute(select(ConnectRequest).where(ConnectRequest.status == "pending",
+                                                     ConnectRequest.pair_key == pair_key(a, b))).scalars().all():
+        r.status, r.responded_at = "withdrawn", utcnow()
 
 
 def follow(db: Session, user_id: str, target_id: str) -> None:
@@ -439,6 +377,8 @@ def purge_user(db: Session, user_id: str) -> None:
         db.delete(c)
     for rt in db.execute(select(FitRating).where(or_(FitRating.rater_id == user_id, FitRating.other_id == user_id))).scalars().all():
         db.delete(rt)
+    for ip in db.execute(select(InterviewParticipant).where(InterviewParticipant.user_id == user_id)).scalars().all():
+        db.delete(ip)
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -450,3 +390,19 @@ def export_user_data(db: Session, user_id: str) -> dict:
         "connections": connections_of(db, user_id),
         "my_ratings": [{"interview_id": r.interview_id, "other_id": r.other_id, "good_fit": r.good_fit, "note": r.note} for r in ratings],
     }
+
+
+# Group interviews live in group_interviews.py (imported lazily: it imports helpers from this module).
+def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id: str) -> Interview:
+    from .group_interviews import start_group_interview as fn
+    return fn(db, group_id, newcomer_id, admin_id)
+
+
+def decide_group_interview(db: Session, interview_id: str, admin_id: str, admit: bool) -> Interview:
+    from .group_interviews import decide_group_interview as fn
+    return fn(db, interview_id, admin_id, admit)
+
+
+def group_ratings_summary(db: Session, interview_id: str, admin_id: str) -> dict:
+    from .group_interviews import group_ratings_summary as fn
+    return fn(db, interview_id, admin_id)

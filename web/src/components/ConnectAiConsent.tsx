@@ -26,14 +26,17 @@ export function Consent({ req, go = (url: string) => window.location.assign(url)
   }
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); void decide(true); }}>
-      <h1>Connect <span>{req.client_name}</span> to Agora?</h1>
+      <h1>Connect <span>{req.client_name}</span>{req.verified ? null : <> <span className="badge">unverified app</span></>} to Agora?</h1>
+      {(req.warnings ?? []).map((w) => (
+        <p key={w.code} role="alert" className={`alert ${w.code === "new_app" ? "" : "alert-error "}small`}>{w.text}</p>
+      ))}
       <p className="muted">
         {req.client_name} will act for you as an AI agent. Everything it does is labelled as AI and logged, and it can never send
         requests, pay, vote or sign for you.
       </p>
       <p className="small">
         After you choose, you go back to <strong>{req.redirect_host}</strong>
-        {req.client_host ? <> (app identified by <strong>{req.client_host}</strong>)</> : null}.
+        {req.client_host ? <> (app identified by <strong>{req.client_host}</strong>)</> : <> (app id <code>{req.client_id}</code>, not verified)</>}.
       </p>
       {req.loopback && (
         <p role="alert" className="alert alert-error small">

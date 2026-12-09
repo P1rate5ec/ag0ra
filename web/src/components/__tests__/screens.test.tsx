@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
@@ -72,8 +72,33 @@ describe("AppShell", () => {
     expect(nav).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Moderation" })).toHaveAttribute("href", "/moderation");
     expect(await screen.findByLabelText("2 unread")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Idea Vault" })).toHaveAttribute("href", "/vault");
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    // Non-core tools are not linked at launch (GET /v1/features; release-nav.test.tsx covers enabled ones).
+    expect(screen.queryByRole("link", { name: /Idea Vault/ })).toBeNull();
+  });
+
+  it("mobile shell: five-item bottom nav, unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {
+    setSession(devSession("u_ada"));
+    const user = userEvent.setup();
+    render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
+    const bottom = await screen.findByRole("navigation", { name: "Primary" });
+    const links = within(bottom).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/home", "/discover", "/requests", "/chats", "/notifications"]);
+    expect(within(bottom).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(await within(bottom).findByRole("link", { name: "Alerts, 2 unread" })).toHaveAttribute("href", "/notifications");
+    const menu = screen.getByRole("button", { name: "Menu" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveAttribute("aria-controls", "app-drawer");
+    await user.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Close menu" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveFocus();
+    // Every main-nav destination and the tools stay reachable from the drawer.
+    const main = screen.getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    expect(within(main).getByRole("link", { name: /All tools/ })).toHaveAttribute("href", "/tools");
   });
 
   it("hides moderation for regular users", async () => {

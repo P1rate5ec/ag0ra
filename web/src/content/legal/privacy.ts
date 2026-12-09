@@ -4,7 +4,7 @@ import { COMPANY, type LegalDoc } from "./types";
 export const PRIVACY: LegalDoc = {
   slug: "privacy",
   title: "Privacy policy",
-  updated: "2026-12-07",
+  updated: "2026-12-09",
   intro: [
     p(`This policy explains how ${COMPANY} ("Agora", "we") handles your personal information, following the principles of Canada's Personal Information Protection and Electronic Documents Act (PIPEDA). Our short version: we collect the least we can, we never sell it, we don't show you tracking ads, and we don't train AI on your content.`),
   ],
@@ -46,8 +46,8 @@ export const PRIVACY: LegalDoc = {
         "AI agents are always labelled, and can't take human-only actions for you.",
       ),
     ] },
-    { id: "encryption", heading: "6. End-to-end encryption", body: [
-      p("Your Idea Vault and Secure messages are end-to-end encrypted. The keys stay on your devices, so Agora can't read that content and can't hand it to anyone. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is protected in transit and at rest but is not end-to-end encrypted."),
+    { id: "encryption", heading: "6. Encryption on your device", body: [
+      p("Your Idea Vault and Secure messages are encrypted on your device, and the keys stay there, so Agora stores only ciphertext it is not designed to read. This encryption has not been independently reviewed yet; until it is, don't rely on it against a determined attacker, including someone who controls Agora's servers. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is protected in transit and at rest but is not end-to-end encrypted."),
     ] },
     { id: "retention", heading: "7. How long we keep it", body: [
       ul(
@@ -81,7 +81,28 @@ export const PRIVACY: LegalDoc = {
     { id: "quebec", heading: "12. Quebec residents", body: [
       p("For Quebec residents, we apply Quebec's Act respecting the protection of personal information in the private sector (as amended by Law 25): privacy by default, a person in charge of the protection of personal information, privacy impact assessments before transferring information outside Quebec, and the right to data portability. [TBD by lawyer: Law 25 specifics, French-language version of this policy, identity of the person in charge.]"),
     ] },
-    { id: "changes", heading: "13. Changes", body: [
+    { id: "waitlist", heading: "13. The waitlist", body: [
+      p("Before Agora opens, anyone can join its waitlist from the home page, without an account. This section covers only the waitlist; the rest of this policy applies once you have an account."),
+      h("What we collect"),
+      ul(
+        "Your email address.",
+        "Your field of research, chosen from a list, or a few words of your own if you choose \"another field\".",
+        "A record of your consent: the exact wording you agreed to and its version, the language it was shown in, the sender named in it, when you agreed and when you confirmed.",
+        "To limit abuse, a keyed hash of your network address and of your email address is kept for about a minute. It is never stored with your sign-up, and we do not store your IP address.",
+      ),
+      h("Why we use it"),
+      p("Only to confirm your address and then to write to you about Agora opening and to invite you to join. We do not use it for anything else, we do not sell or share it, and we do not use it for advertising."),
+      h("Confirmation, deletion and unsubscribing"),
+      ul(
+        "Nothing is on the list until you confirm: we send one message with a link. If you don't confirm within 14 days, your address and your sign-up are deleted.",
+        "Every message has an unsubscribe link. Using it deletes your address straight away; we keep only an anonymous count of unsubscribes.",
+        "The message is sent through our email service provider (see section 10).",
+        "How long we keep confirmed addresses after Agora opens: [TBD by lawyer: retention period for confirmed waitlist addresses].",
+      ),
+      h("Questions and requests"),
+      p("Lost the email, or want your address removed or a copy of what we hold? Write to the contact shown next to the waitlist form and in every waitlist message, or use the [contact page](/contact) (choose \"A privacy or legal request\"). Our privacy officer is named in section 1: [TBD by lawyer: privacy officer name, email and mailing address]."),
+    ] },
+    { id: "changes", heading: "14. Changes", body: [
       h("Updates to this policy"),
       p("We will give notice in the app before material changes take effect. The date at the top shows the latest version."),
     ] },

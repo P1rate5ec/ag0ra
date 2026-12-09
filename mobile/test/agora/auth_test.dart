@@ -18,6 +18,7 @@ import 'fake_http.dart';
 
 class FakeBrowser implements OidcBrowser {
   int authorizeCalls = 0;
+  bool? lastFreshLogin;
   int endCalls = 0;
   String? endedIdToken;
   List<String>? scopes;
@@ -26,8 +27,9 @@ class FakeBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes}) async {
+      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
     authorizeCalls++;
+    lastFreshLogin = freshLogin;
     this.scopes = scopes;
     return result;
   }
@@ -82,6 +84,16 @@ void main() {
     final again = provider();
     check(await again.restore()).isTrue();
     check(await again.accessToken()).equals('a1');
+  });
+
+  test('signInAgain forces the login form (fresh auth_time for vault key changes)', () async {
+    final kc = provider();
+    await kc.signIn();
+    check(browser.lastFreshLogin).equals(false);
+    await kc.signInAgain();
+    check(browser.lastFreshLogin).equals(true);
+    check(browser.authorizeCalls).equals(2);
+    check(await kc.accessToken()).equals('a1');
   });
 
   test('refresh keeps the old refresh token when Keycloak omits one, and persists', () async {
@@ -154,7 +166,7 @@ void main() {
     fake
       ..on('GET /v1/account/me', {'user_id': 'u1', 'adult_confirmed': true})
       ..on('GET /v1/profile/onboarding', {'completed': true})
-      ..on('GET /api/v1/timelines/home', <Object>[]);
+      ..on('GET /v1/feed/home', {'items': <Object>[], 'feed_linked': true});
     final kc = provider();
     final services = AgoraServices(tokens: kc, store: store,
       agora: AgoraClient(JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: kc, client: fake.client)),
@@ -174,10 +186,13 @@ void main() {
     expect(find.text('Sign in or create an account'), findsOneWidget);
   });
 
-  testWidgets('Home asks to connect the feed when there is no Mastodon token', (tester) async {
+  testWidgets('Home reads through Agora; a like asks for the feed token first', (tester) async {
     fake
       ..on('POST /api/v1/apps', {'client_id': 'cid', 'client_secret': 'sec'})
-      ..on('GET /api/v1/timelines/home', <Object>[]);
+      ..on('GET /v1/feed/home', {'feed_linked': true, 'items': [
+        {'id': 's1', 'account_id': 'a1', 'text': 'Hello', 'favourites': 0,
+         'author': {'user_id': 'u2', 'display_name': 'Bob'}}]})
+      ..on('POST /api/v1/statuses/s1/favourite', statusJson('s1', favourited: true));
     final base = fake.services();
     final mt = MastodonTokenProvider(baseUrl: Uri.parse('http://social.test'),
       store: store, browser: browser, httpClient: fake.client);
@@ -186,9 +201,13 @@ void main() {
     await tester.pumpWidget(AgoraScope(services: services,
       child: const MaterialApp(home: Scaffold(body: HomeFeedScreen()))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connect feed'));
+    // The list comes from Agora's API with the Agora token, never from the feed engine.
+    check(fake.last('GET /v1/feed/home').headers['Authorization']).equals('Bearer dev:alice');
+    check(fake.requests.where((r) => r.url.path == '/api/v1/timelines/home')).isEmpty();
+    expect(find.text('Bob'), findsOneWidget);
+    await tester.tap(find.byTooltip('Like'));
     await tester.pumpAndSettle();
-    check(fake.last('GET /api/v1/timelines/home').headers['Authorization']).equals('Bearer masto-token');
-    expect(find.textContaining('Your feed is empty'), findsOneWidget);
+    check(fake.last('POST /api/v1/statuses/s1/favourite').headers['Authorization']).equals('Bearer masto-token');
+    expect(find.byTooltip('Unlike'), findsOneWidget);
   });
 }

@@ -104,7 +104,7 @@ const PENDING = { key: "status", values: ["pending"] };
 const WAVE1_FEATURES: Feature[] = [
   {
     slug: "vault", label: "Idea Vault", group: "Trust and deals", module: "vault", custom: true,
-    description: "End-to-end encrypted ideas with proof of priority. Encryption happens in your browser.",
+    description: "Ideas encrypted on your device, with proof of priority. Encryption happens in your browser (not independently reviewed yet).",
     notices: ["A timestamp proves existence, it is not a patent and not legal advice."], sections: [],
   },
   {

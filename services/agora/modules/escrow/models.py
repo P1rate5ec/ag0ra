@@ -11,6 +11,8 @@ from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
 
 class EscrowDeal(IdMixin, TimestampMixin, Base):
     __tablename__ = "escrow_deals"
+    # a passed `escrow_fund` group vote funds exactly one deal (Kimi C2): single use enforced by the database
+    __table_args__ = (UniqueConstraint("group_vote_id", name="uq_escrow_deal_group_vote"),)
 
     created_by: Mapped[str] = mapped_column(String(64), index=True)
     buyer_id: Mapped[str | None] = mapped_column(String(64), index=True)  # a user, or the acting admin of a group
@@ -42,6 +44,7 @@ class EscrowDeal(IdMixin, TimestampMixin, Base):
     # disputes / compliance
     dispute_id: Mapped[str | None] = mapped_column(String(64), index=True)
     group_vote_id: Mapped[str | None] = mapped_column(String(64))
+    arbiter_id: Mapped[str | None] = mapped_column(String(64), index=True)  # last nominated arbiter (meta has status)
     kyc_cleared: Mapped[bool] = mapped_column(Boolean, default=False)
     outcome: Mapped[str | None] = mapped_column(String(24))
     meta: Mapped[dict] = mapped_column(JSONType, default=dict)
@@ -88,3 +91,33 @@ class EscrowDispute(IdMixin, TimestampMixin, Base):
     mediator_id: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16), default="open")
     resolution: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
+class EscrowPayout(IdMixin, TimestampMixin, Base):
+    """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
+    ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.
+
+    status: requested (claimed, not sent) -> sending (committed just before the partner call) -> pending (partner accepted, unconfirmed) -> paid | failed;
+            paid -> reversed (a confirmed payout that the bank later returned). Ledger transfers are paid at once."""
+
+    __tablename__ = "escrow_payouts"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    milestone_id: Mapped[str] = mapped_column(String(64), index=True)
+    rail: Mapped[str] = mapped_column(String(16))  # card | group_wallet
+    op: Mapped[str] = mapped_column(String(16))  # release | refund
+    key: Mapped[str] = mapped_column(String(160), unique=True)  # server-only idempotency key sent to the partner
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    fee_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    currency: Mapped[str] = mapped_column(String(8))
+    destination: Mapped[str] = mapped_column(String(128), default="")  # connected account / wallet id
+    ref_name: Mapped[str] = mapped_column(String(16), default="ref")
+    provider_ref: Mapped[str | None] = mapped_column(String(128), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="requested", index=True)
+    provider_status: Mapped[str | None] = mapped_column(String(32))
+    last_event_id: Mapped[str | None] = mapped_column(String(128))
+    last_error: Mapped[str | None] = mapped_column(String(200))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # set when the row goes `sending` (committed before the partner call; see payoutsend.py)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

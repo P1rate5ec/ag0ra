@@ -63,8 +63,8 @@ describe("ListInput", () => {
   });
 });
 
-describe("Onboarding", () => {
-  it("walks the steps and saves each one", async () => {
+describe("Onboarding (three parts, server-saved, Kimi V1 phase 2 #9)", () => {
+  it("saves each part, previews what others see, imports verified works and finishes", async () => {
     const onDone = vi.fn();
     const user = userEvent.setup();
     render(<Onboarding onDone={onDone} />);
@@ -72,19 +72,59 @@ describe("Onboarding", () => {
     await waitFor(() => expect(screen.getByLabelText("Display name")).toHaveValue("Ada Okafor"));  // prefilled (review #8)
     await user.clear(screen.getByLabelText("Display name"));
     await user.type(screen.getByLabelText("Display name"), "Ada O.");
-    await user.type(screen.getByLabelText("Short bio"), "Ecologist");
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByRole("heading", { name: "Your fields" })).toBeInTheDocument();
-    expect(mockDb().profiles.u_ada!.display_name).toBe("Ada O.");
     await user.type(screen.getByLabelText("Fields"), "Neuroscience{enter}");
-    await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByRole("heading", { name: "Methods and skills" })).toBeInTheDocument();
-    expect(mockDb().profiles.u_ada!.fields).toEqual(["Neuroscience"]);
-    for (let i = 0; i < 7; i++) await user.click(await screen.findByRole("button", { name: "Skip" }));
-    expect(await screen.findByRole("heading", { name: "Import your papers" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Import my works from ORCID"));
-    expect(screen.getByLabelText(/Your ORCID iD/)).toBeInTheDocument();  // review #13: the iD can be given here
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByRole("heading", { name: "What you are looking for" })).toBeInTheDocument();
+    expect(mockDb().profiles.u_ada!.display_name).toBe("Ada O.");
+    expect(mockDb().profiles.u_ada!.fields).toContain("Neuroscience");
+    expect(mockDb().onboarding.chapters.you).toBeTruthy();
+    await user.click(screen.getByLabelText("mentor"));
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByRole("heading", { name: "Privacy and papers" })).toBeInTheDocument();
+    expect(mockDb().profiles.u_ada!.goals).toContain("mentor");
+    // Preview: bio is public, so any member sees it; making it private hides it everywhere (nothing saved yet).
+    const member = await screen.findByRole("article", { name: "Any member" });
+    await waitFor(() => expect(member).toHaveTextContent("Computational ecologist"));
+    await user.selectOptions(screen.getByLabelText("Bio"), "private");
+    await waitFor(() => expect(screen.getByRole("article", { name: "Any member" })).not.toHaveTextContent("Computational ecologist"));
+    expect(screen.getByRole("article", { name: "A connection" })).not.toHaveTextContent("Computational ecologist");
+    expect(mockDb().profiles.u_ada!.visibility.bio).toBe("public");
+    // Verified import: Ada signed in with ORCID.
+    await user.click(await screen.findByRole("button", { name: "Import verified works" }));
+    expect(await screen.findByText("Works imported: 2.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Finish" }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mockDb().profiles.u_ada!.visibility.bio).toBe("private");
+    expect(mockDb().onboarding.finished).toBe(true);
+  });
+
+  it("resumes at the first part not saved after a reload", async () => {
+    mockDb().onboarding.chapters = { you: { saved_at: "2026-12-07T00:00:00Z", skipped: false } };
+    render(<Onboarding onDone={() => undefined} />);
+    expect(await screen.findByRole("heading", { name: "What you are looking for" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Welcome back");
+  });
+
+  it("'I'll finish this later' saves the part and lets the member in", async () => {
+    const onLater = vi.fn();
+    const user = userEvent.setup();
+    render(<Onboarding onDone={() => undefined} onLater={onLater} />);
+    await waitFor(() => expect(screen.getByLabelText("Display name")).toHaveValue("Ada Okafor"));
+    await user.type(screen.getByLabelText("Short bio"), " More.");
+    await user.click(screen.getByRole("button", { name: "I'll finish this later" }));
+    await vi.waitFor(() => expect(onLater).toHaveBeenCalled());
+    expect(mockDb().onboarding.deferred).toBe(true);
+    expect(mockDb().profiles.u_ada!.bio).toMatch(/More\.$/);
+  });
+
+  it("shows a save error and stays on the part", async () => {
+    const { profile } = await import("@/lib/api/profile");
+    vi.spyOn(profile, "saveChapter").mockRejectedValueOnce(new Error("Server down"));
+    const user = userEvent.setup();
+    render(<Onboarding onDone={() => undefined} />);
+    await waitFor(() => expect(screen.getByLabelText("Display name")).toHaveValue("Ada Okafor"));
+    await user.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server down");
+    expect(screen.getByRole("heading", { name: "About you" })).toBeInTheDocument();
   });
 });

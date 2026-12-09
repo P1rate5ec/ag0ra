@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core import groups as core_groups
-from agora.core.errors import Conflict, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
@@ -72,6 +72,7 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
     payload = dict(appr.payload or {})
     if edited_text is not None:
         payload["text"] = edited_text
+    screen_text(str(payload.get("text") or ""))  # audit N9: the approved (possibly edited) text is what goes out
     now = utcnow()
     target = target_of(appr.action, payload)
     digest = params_hash(owner_id, appr.agent_id, appr.action, target, payload, APPROVAL_POLICY_VERSION)
@@ -85,6 +86,25 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
     if res.rowcount != 1:
         raise Conflict("approval expired" if appr.status == "pending" else "already decided")
     return appr
+
+
+def screen_text(text: str) -> None:
+    """The content filter for AI-drafted text a human approved: refused (400) when it fails, so contact harvesting,
+    threats or scams can never go out through the AI path. The member can still write it themselves in the chat,
+    where the normal filters and the teen rule apply. Fails closed in production when moderation is missing."""
+    if not text.strip():
+        return
+    try:
+        from agora.modules.moderation import api as moderation_api
+    except ImportError:
+        from agora.core.config import get_settings
+
+        if get_settings().is_production:
+            raise Forbidden("the content filter is unavailable") from None
+        return
+    allowed, reasons = moderation_api.check_text(text)
+    if not allowed:
+        raise BadRequest("this text is not allowed: " + ", ".join(reasons))
 
 
 def reject(db: Session, owner_id: str, approval_id: str) -> Approval:
@@ -188,10 +208,10 @@ def execute(db: Session, owner_id: str, approval_id: str) -> Approval:
 
 def _act(db: Session, appr: Approval) -> None:
     p = appr.payload or {}
+    screen_text(str(p.get("text") or ""))  # again at execution: filters may have changed since approval
     if appr.action == "post" and p.get("group_id"):
-        # Sent by the human (approved); marked as AI-drafted so readers know.
-        core_groups.post_to_group(db, p["group_id"], f"{p.get('text', '')}\n\n_(drafted with AI, approved by the author)_",
-                                  topic=p.get("topic") or "general")
+        _post_as_owner(db, appr.owner_id, p["group_id"], f"{p.get('text', '')}\n\n_(drafted with AI, approved by the author)_",
+                       p.get("topic") or "general")
     elif appr.action in ("connect_request", "accept_request", "intro_note"):
         try:
             from agora.modules.requests import api as requests_api
@@ -206,3 +226,20 @@ def _act(db: Session, appr: Approval) -> None:
                 fn(db, appr.owner_id, p.get("target_user_id"), p.get("text", ""))
     events.publish(db, "agents.approval_approved", {"approval_id": appr.id, "owner_id": appr.owner_id,
                                                     "action": appr.action, "payload": p})
+
+
+def _post_as_owner(db: Session, owner_id: str, group_id: str, content: str, topic: str) -> None:
+    """Audit N9: the approved post is sent AS the member (so the chat engine's inbound filters, the teen rule and
+    reports see a real author), never as an anonymous system message. Bridges without per-user posting name the
+    author in the text."""
+    from agora.core.bridge import get_chat_bridge
+
+    group = core_groups.get_group(db, group_id)
+    owner = db.get(User, owner_id)
+    chat = get_chat_bridge()
+    send_as = getattr(chat, "send_as_user", None)
+    if group.zulip_channel_id and owner is not None and owner.zulip_user_id and send_as is not None:
+        send_as(owner.zulip_user_id, group.zulip_channel_id, content, topic=topic)
+        return
+    name = (owner.display_name if owner else "") or "A member"
+    core_groups.post_to_group(db, group_id, f"**{name}** (via Agora): {content}", topic=topic)

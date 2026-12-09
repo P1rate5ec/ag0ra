@@ -2,14 +2,16 @@
 (Zulip/Mastodon fake bridges, fake LLM, hashing embedder, fake ORCID/OpenAlex client)."""
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import select
 
 from agora.core.config import get_settings
 from agora.core.models import User
+from agora.modules.account import webhook
+from tests.agents.chat_helpers import post as chat_post
 from tests.conftest import auth
-
-SECRET = {"X-Agora-Secret": "dev-secret-change-me"}
 
 WORKS_A = [{"external_id": "W1", "doi": "10.1/a1", "title": "Graph neural networks for protein folding",
             "abstract": "We apply graph neural networks and message passing to protein structure prediction.",
@@ -20,8 +22,9 @@ WORKS_B = [{"external_id": "W2", "doi": "10.1/b1", "title": "Message passing gra
 
 
 def signup(client, sub: str, email: str, name: str) -> str:
-    r = client.post("/v1/account/keycloak/events", headers=SECRET,
-                    json={"type": "REGISTER", "userId": sub, "details": {"email": email, "username": name}})
+    raw = json.dumps({"type": "REGISTER", "userId": sub, "details": {"email": email, "username": name}}).encode()
+    r = client.post("/v1/account/keycloak/events", content=raw,
+                    headers={"Content-Type": "application/json", **webhook.sign(raw)})
     assert r.status_code == 200, r.text
     return r.json()["user_id"]
 
@@ -40,10 +43,12 @@ def link_feed(client, social, uid: str, email: str) -> None:
 
 def onboard(client, uid: str, name: str, fields: list[str], methods: list[str], topics: list[str]) -> None:
     h = auth(uid)
-    assert client.post("/v1/account/confirm-adult", headers=h, json={"confirm": True}).status_code == 200
+    assert client.post("/v1/account/confirm-age", headers=h, json={"birth_date": "1990-01-01"}).status_code == 200
     steps = [
         ("basics", {"display_name": name, "bio": f"{name} studies graph neural networks", "languages": ["English"]}),
-        ("research", {"fields": fields, "methods": methods, "topics": topics}),
+        # public research fields, so a stranger's suggestion card may name them (third-pass N4)
+        ("research", {"fields": fields, "methods": methods, "topics": topics,
+                      "visibility": {"fields": "public", "methods": "public", "topics": "public"}}),
         ("goals", {"career_stage": "postdoc", "goals": ["collaborate"]}),
         ("open", {"open_questions": ["How do message passing networks scale?"]}),
     ]
@@ -67,9 +72,14 @@ def test_mvp_loop(world):
     client = world["client"]
     assert get_settings().dev_auth
 
-    # 1. sign-up -> chat account provisioned; the feed account is linked after the member's first SSO sign-in there
+    # 1. sign-up -> age check -> chat account provisioned (third-pass N5: nothing on an engine before the age check);
+    # the feed account is linked after the member's first SSO sign-in there
     a = signup(client, "kc-a", "ada@example.org", "ada")
     b = signup(client, "kc-b", "bo@example.org", "bo")
+    assert client.get("/v1/account/me", headers=auth(a)).json()["provisioning"]["zulip"] == "pending"
+    assert client.get("/v1/groups", headers=auth(a)).status_code == 403  # one front door: the age check comes first
+    for uid in (a, b):
+        assert client.post("/v1/account/confirm-age", headers=auth(uid), json={"birth_date": "1990-01-01"}).status_code == 200
     assert client.get("/v1/account/me", headers=auth(a)).json()["provisioning"] == {"zulip": "ok", "mastodon": "not_linked"}
     link_feed(client, world["social"], a, "ada@example.org")
     link_feed(client, world["social"], b, "bo@example.org")
@@ -142,8 +152,11 @@ def _group_part(world, a: str, b: str) -> None:
     channel = db.get(Group, gid).zulip_channel_id
     assert channel and sorted(chat.channels[channel]["members"]) == sorted(db.get(User, u).zulip_user_id for u in (a, b))
     assert client.post(f"/v1/agents/groups/{gid}/assistant", headers=auth(a), json={"enabled": True}).status_code == 200
-    chat.send_as_user(db.get(User, a).zulip_user_id, channel, "Let us read the AlphaFold paper first.", topic="general")
-    chat.send_as_user(db.get(User, b).zulip_user_id, channel, "Agreed, then message passing on contact maps.", topic="general")
+    for u in (a, b):  # review safety #5: AI reads only members who turned AI on themselves
+        assert client.put("/v1/agents/settings", headers=auth(u), json={"ai_opt_in": True}).status_code == 200
+    # posted as the members, with real engine timestamps (AI context is forward-only per sender, third-pass N9)
+    chat_post(chat, channel, "general", db.get(User, a), "Let us read the AlphaFold paper first.")
+    chat_post(chat, channel, "general", db.get(User, b), "Agreed, then message passing on contact maps.")
     r = client.post(f"/v1/agents/groups/{gid}/ask", headers=auth(b), json={"text": "summarize", "topic": "general", "post": True})
     assert r.status_code == 200, r.text
     assert "AlphaFold" in r.json()["answer"] and r.json()["delivered"] == "posted"
@@ -178,8 +191,9 @@ def _mastodon_webhook(client, status: dict) -> None:
     import hashlib
     import hmac
     import json as _json
+    from datetime import UTC, datetime
 
-    body = _json.dumps({"event": "status.created", "object": {
+    body = _json.dumps({"event": "status.created", "created_at": datetime.now(UTC).isoformat(), "object": {
         "id": status["id"], "account": {"id": status["account_id"]}, "content": status["text"], "url": status["url"],
         "created_at": status["created_at"], "visibility": "public"}}).encode()
     sig = "sha256=" + hmac.new(get_settings().internal_webhook_secret.encode(), body, hashlib.sha256).hexdigest()
@@ -251,6 +265,9 @@ def _export_and_delete(world, a: str, b: str) -> None:
     assert (zid,) in [args for args, _ in chat.called("deactivate_user")]
     assert (mid,) in [args for args, _ in social.called("delete_account")]
     db.expire_all()
+    from agora.modules.account import api as account_api
+
+    assert account_api.erasure_status(db, a)["deleted"] is True  # every step, incl. chat/feed/Keycloak, is done
     leftovers = rows_referencing(db, a)
     assert not leftovers, f"rows still referencing the deleted user: {leftovers}"
 
@@ -258,6 +275,8 @@ def _export_and_delete(world, a: str, b: str) -> None:
 # Tables that may keep the id by design (audit trails, tombstones, the core user row itself).
 KEEP = {"users", "event_log", "moderation_audit", "moderation_reports", "moderation_actions", "agents_audit",
         "account_provisioning", "core_job_runs",
+        # The erasure completion record (audit H4): ids and step statuses only, it proves the deletion finished.
+        "account_erasures",
         # Staff access audit is append-only by design and survives member deletion (ids only, no content):
         # see agora/modules/staffaudit/models.py and docs/security/STAFF_ACCESS.md.
         "staffaudit_access", "staffaudit_subjects"}

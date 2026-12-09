@@ -1,5 +1,5 @@
 """HTTP hardening middleware: request ids + access log (no bodies), security headers, CORS from settings,
-and a per-IP rate limit for unauthenticated requests (in-process; put a shared limiter at the proxy for >1 replica).
+and rate limits by client IP (all requests), for anonymous requests, and per member (agora.core.ratelimit).
 
 Log hygiene (OPSEC P1-2): logs never say who looked at whom. `RedactingLogFilter` (installed on the app's and
 uvicorn's loggers and handlers) drops client IPs, query strings, and replaces id path segments with `{id}`."""
@@ -7,15 +7,28 @@ from __future__ import annotations
 
 import logging
 import re
-import threading
 import time
 import uuid
-from collections import defaultdict, deque
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import Settings
+from .ratelimit import (  # noqa: F401 - re-exported for existing imports
+    DEFAULT_IP_PER_MINUTE,
+    DEFAULT_USER_PER_MINUTE,
+    DEFAULT_WEBHOOK_PER_MINUTE,
+    WEBHOOK_PATHS,
+    WEBHOOK_REJECTED,
+    AnonRateLimiter,
+    RateLimits,
+    RedisRateLimiter,
+    allow_async,
+    blocked_async,
+    build_rate_limits,
+    check_user_rate,
+    has_plausible_credential,
+)
 
 log = logging.getLogger("agora.http")
 
@@ -96,31 +109,17 @@ def install_log_redaction() -> None:
                 h.addFilter(_REDACTOR)
 
 
-class AnonRateLimiter:
-    """Sliding one-minute window per client key."""
 
-    def __init__(self, per_minute: int) -> None:
-        self.per_minute = per_minute
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-        self._lock = threading.Lock()
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        if self.per_minute <= 0:
-            return True
-        now = time.monotonic() if now is None else now
-        with self._lock:
-            q = self._hits[key]
-            while q and q[0] <= now - 60:
-                q.popleft()
-            if len(q) >= self.per_minute:
-                return False
-            q.append(now)
-            return True
+def _too_many(rid: str, path: str) -> JSONResponse:
+    resp = JSONResponse(status_code=429, content={"detail": "too many requests"}, headers={"Retry-After": "60"})
+    _decorate(resp, rid, path)
+    return resp
 
 
 def install_middleware(app: FastAPI, settings: Settings) -> None:
-    limiter = AnonRateLimiter(settings.anon_rate_limit_per_minute)
-    app.state.anon_limiter = limiter
+    limits = build_rate_limits(settings)
+    app.state.rate_limits = limits
+    app.state.anon_limiter = limits.anon
     install_log_redaction()
 
     @app.middleware("http")
@@ -129,13 +128,23 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
         if len(rid) > 64 or not rid.replace("-", "").isalnum():
             rid = uuid.uuid4().hex
         start = time.perf_counter()
-        if not request.headers.get("authorization") and request.method != "OPTIONS":
+        hook_client: str | None = None
+        if request.method != "OPTIONS":
             client = request.client.host if request.client else "unknown"
-            if not limiter.allow(client):
-                resp = JSONResponse(status_code=429, content={"detail": "too many requests"}, headers={"Retry-After": "60"})
-                _decorate(resp, rid, request.url.path)
-                return resp
+            if request.method == "POST" and limits.webhook is not None and WEBHOOK_PATHS.match(request.url.path):
+                if await blocked_async(limits.webhook_fail, f"whf:{client}") or not await allow_async(
+                        limits.webhook, f"wh:{client}"):
+                    return _too_many(rid, request.url.path)
+                hook_client = client
+            else:
+                if not await allow_async(limits.ip, f"ip:{client}"):
+                    return _too_many(rid, request.url.path)
+                if not has_plausible_credential(request.headers.get("authorization")) and not await allow_async(
+                        limits.anon, f"anon:{client}"):
+                    return _too_many(rid, request.url.path)
         response = await call_next(request)
+        if hook_client is not None and response.status_code in WEBHOOK_REJECTED:
+            await allow_async(limits.webhook_fail, f"whf:{hook_client}")  # unverified: counts like anonymous traffic
         _decorate(response, rid, request.url.path)
         # Path only, ids replaced: no query string (may carry tokens), no member ids, no client IP, never bodies.
         log.info("rid=%s %s %s %s %.1fms", rid, request.method, redact_path(request.url.path), response.status_code,

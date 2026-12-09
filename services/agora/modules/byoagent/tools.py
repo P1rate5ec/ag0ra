@@ -103,7 +103,8 @@ def search_people(db: Session, p: AgentPrincipal, a: dict) -> dict:
         from agora.modules.matching import api as matching
         from agora.modules.profile import api as profile
 
-        hits = matching.search_people(db, q, exclude_user_ids=_blocked_ids(db, p.owner_id) | {p.owner_id, p.user_id}, limit=limit)
+        hits = matching.search_people(db, q, exclude_user_ids=_blocked_ids(db, p.owner_id) | {p.owner_id, p.user_id}, limit=limit,
+                                      viewer_id=p.owner_id, basis="public")  # typed query: public fields only (N4)
     except ImportError:
         return _wrap_result({"people": []})
     people = []
@@ -129,6 +130,12 @@ def read_group_messages(db: Session, p: AgentPrincipal, a: dict) -> dict:
     group = _granted_group(db, p, str(a.get("group_id", "")), "read")
     limit = max(1, min(int(a.get("limit", 20) or 20), 50))
     msgs = get_chat_bridge().get_messages(group.zulip_channel_id, a.get("topic") or None, limit) if group.zulip_channel_id else []
+    try:  # audit N9: consented senders only, and only messages written after the group allowed AI
+        from agora.modules.agents.api import ai_visible_messages
+
+        msgs = ai_visible_messages(db, group, msgs)
+    except ImportError:
+        msgs = []  # fail closed: without the consent filter an outside AI reads nothing
     return _wrap_result({"group_id": group.id, "messages": [
         {"id": m.get("id"), "sender": m.get("sender_name"), "topic": m.get("topic"), "content": untrusted("group-message", m.get("content", ""))}
         for m in msgs]})

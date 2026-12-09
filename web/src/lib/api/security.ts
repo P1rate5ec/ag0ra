@@ -21,6 +21,7 @@ export interface SecurityOverview {
   recovery_codes_left: number | null;
   two_factor: boolean;
   sessions_count: number;
+  /** True only while Agora actually receives sign-in events (audit N16). */
   login_alerts: boolean;
   checkup: CheckupItem[];
 }
@@ -39,6 +40,16 @@ export const security = {
   overview: () => http.get<SecurityOverview>("/security/overview"),
   sessions: async () => (await http.get<{ items: SignedInSession[] }>("/security/sessions")).items,
   endSession: (id: string) => http.del<{ ended: boolean }>(`/security/sessions/${encodeURIComponent(id)}`),
-  signOutEverywhere: () => http.post<{ ended: number }>("/security/sign-out-everywhere"),
+  /** Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).
+   *  `ended` is null while the sign-in service is unreachable (the logout is queued and retried). */
+  signOutEverywhere: () => http.post<SignOutEverywhere>("/security/sign-out-everywhere"),
   setup: (method: SetupMethod) => http.get<SetupLink>(`/security/setup/${method}`),
 };
+
+export interface SignOutEverywhere {
+  ended: number | null;
+  sign_in: "queued" | "no_sign_in_account";
+  revoked: { ai_connections: number; agent_tokens: number; push_devices: number };
+  chat: "queued" | "not_supported" | "no_account";
+  feed: "queued" | "not_supported" | "no_account";
+}

@@ -4,7 +4,8 @@ Tiers map to models, each overridable by env:
   fast     -> AGORA_LLM_MODEL_FAST      (default claude-haiku-5-5)
   standard -> AGORA_LLM_MODEL_STANDARD  (default claude-sonnet-5-5)
   deep     -> AGORA_LLM_MODEL_DEEP      (default claude-opus-5-5)
-The SDK retries transient errors (429/5xx/connection) itself (`max_retries`, default 3 here);
+The SDK retries transient errors (429/5xx/connection) itself (AGORA_LLM_MAX_RETRIES, default 2) with a per-request
+timeout (AGORA_LLM_TIMEOUT_SECONDS, default 60): a slow provider holds a request for minutes at most, not forever;
 anything left is raised as `LLMError` with no prompt text in the message (prompts may be private).
 """
 from __future__ import annotations
@@ -37,9 +38,32 @@ def model_for_tier(tier: str) -> str:
     return os.environ.get(f"AGORA_LLM_MODEL_{tier.upper()}") or DEFAULT_MODELS[tier]
 
 
+DEFAULT_TIMEOUT_SECONDS = 60.0
+DEFAULT_MAX_RETRIES = 2
+
+
+def _env_number(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, "") or default)
+    except ValueError:
+        return default
+
+
+def timeout_seconds() -> float:
+    """Per-request timeout for the model call: AGORA_LLM_TIMEOUT_SECONDS (default 60, at least 5)."""
+    return max(5.0, _env_number("AGORA_LLM_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
+
+
+def retries_setting() -> int:
+    """SDK retries of transient errors: AGORA_LLM_MAX_RETRIES (default 2, 0..5)."""
+    return min(5, max(0, int(_env_number("AGORA_LLM_MAX_RETRIES", DEFAULT_MAX_RETRIES))))
+
+
 class AnthropicLLM:
-    def __init__(self, client: Any | None = None, api_key: str | None = None, max_retries: int = 3, timeout: float = 120.0,
-                 use_fallbacks: bool | None = None):
+    def __init__(self, client: Any | None = None, api_key: str | None = None, max_retries: int | None = None,
+                 timeout: float | None = None, use_fallbacks: bool | None = None):
+        max_retries = retries_setting() if max_retries is None else max_retries
+        timeout = timeout_seconds() if timeout is None else timeout
         if client is None:
             import anthropic
 

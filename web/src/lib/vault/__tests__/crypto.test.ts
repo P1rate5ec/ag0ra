@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import v from "./vectors.json";
 import {
-  b64d, b64e, decryptEntry, decryptMeta, encryptEntry, exportIdentity, generateIdentity, importIdentity,
-  importIdentityRaw, sha256Hex, unwrapKey, wrapKey, type Envelope,
+  b64d, b64e, COMMIT_LEGACY, COMMIT_V2, commitment, commitSalt, decryptEntry, decryptMeta, encryptEntry, exportIdentity,
+  generateIdentity, importIdentity, importIdentityRaw, sha256Hex, unwrapKey, verifyCommitment, wrapKey, type Envelope,
 } from "../crypto";
 
 describe("agora-vault/v1 against the Python reference vectors", () => {
@@ -55,5 +55,42 @@ describe("web round trips", () => {
     const env = await wrapKey(new Uint8Array(32).fill(7), id.publicKeyB64);
     expect(Array.from(await unwrapKey(env, back))).toEqual(Array(32).fill(7));
     await expect(importIdentity(w, "wrong passphrase!")).rejects.toThrow(/passphrase/);
+  });
+});
+
+describe("salted content commitment (hmac-sha256-salted/v2, Kimi H3)", () => {
+  const te = new TextEncoder();
+
+  it("matches the Python reference commitment", async () => {
+    expect(await commitment(te.encode(v.plaintext_utf8), b64d(v.commit_salt_b64))).toBe(v.commitment_v2);
+  });
+
+  it("seals a keyed commitment, never the plain SHA-256, and keeps the salt inside encrypted_meta", async () => {
+    const owner = await generateIdentity();
+    const { body, key } = await encryptEntry("yes", owner.publicKeyB64, { title: "t" });
+    expect(body.commit_alg).toBe(COMMIT_V2);
+    expect(body.sha256).not.toBe(await sha256Hex(te.encode("yes")));
+    expect(JSON.stringify(body)).not.toContain("commit_salt");
+    const meta = await decryptMeta(body.encrypted_meta, key);
+    expect(meta.title).toBe("t");
+    const salt = commitSalt(meta);
+    expect(salt).toHaveLength(32);
+    expect(await verifyCommitment(body.sha256, te.encode("yes"), salt)).toBe(true);
+    expect(await verifyCommitment(body.sha256, te.encode("no"), salt)).toBe(false);
+    expect(await verifyCommitment(body.sha256, te.encode("yes"), new Uint8Array(32))).toBe(false);
+  });
+
+  it("gives unrelated commitments for equal plaintexts and always sends encrypted_meta", async () => {
+    const owner = await generateIdentity();
+    const a = await encryptEntry("same", owner.publicKeyB64);
+    const b = await encryptEntry("same", owner.publicKeyB64);
+    expect(a.body.sha256).not.toBe(b.body.sha256);
+    expect(a.body.encrypted_meta.ct).toBeTruthy();
+    expect(commitSalt(await decryptMeta(a.body.encrypted_meta, a.key))).toHaveLength(32);
+  });
+
+  it("still verifies legacy sha256 entries", async () => {
+    expect(await verifyCommitment(v.sha256, te.encode(v.plaintext_utf8), null, COMMIT_LEGACY)).toBe(true);
+    expect(commitSalt({ title: "Fungi" })).toBeNull();
   });
 });

@@ -63,7 +63,8 @@ def build(db: Session, user_id: str) -> dict[str, Any]:
             included.append({"section": key, "what": what, "count": str(len(items))})
     base["chat_messages"] = chat
     base["feed_posts"] = feed
-    base["manifest"] = {"format": FORMAT, "included": included, "not_included": missing, "export_elsewhere": ELSEWHERE}
+    base["manifest"] = {"format": FORMAT, "complete": base["complete"], "included": included, "not_included": missing,
+                        "export_elsewhere": ELSEWHERE}
     return base
 
 

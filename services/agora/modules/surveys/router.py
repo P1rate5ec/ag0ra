@@ -17,6 +17,7 @@ from agora.core.auth import (
     require_moderator,
 )
 from agora.core.db import get_db
+from agora.modules.tripwire.api import exports_open
 
 from . import ads, social, taking
 from . import results as res
@@ -203,7 +204,7 @@ def results(survey_id: str, p: Principal = Depends(get_principal), db: Session =
     return res.results(db, survey_id, p.user_id)
 
 
-@router.get("/{survey_id}/export")
+@router.get("/{survey_id}/export", dependencies=[Depends(exports_open)])
 def export(survey_id: str, format: str = "json", p: Principal = Depends(require_human),
            db: Session = Depends(get_db)) -> Response:
     media, body = res.export(db, survey_id, p.user_id, "csv" if format == "csv" else "json")

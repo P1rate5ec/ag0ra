@@ -31,7 +31,11 @@ export interface Me {
   age_confirmed: boolean;
   /** 18 or older: may use paid, payment, escrow and contract features. */
   is_adult: boolean;
+  /** Done with onboarding, or chose "I'll finish this later" (then `onboarding_deferred`): the app stops sending
+   * them to /onboarding. */
   onboarded: boolean;
+  /** Chose "I'll finish this later": a reminder offers to continue. */
+  onboarding_deferred?: boolean;
   zulip_user_id?: string | null;
   orcid?: string | null;
 }
@@ -40,12 +44,15 @@ async function me(): Promise<Me> {
   // Sequential on purpose: the first authenticated request creates the member's row, and two parallel first
   // requests race to insert it (docs/DEFECTS.md LIVE-050).
   const a = await http.get<AccountWire>("/account/me");
-  const prof = await http.get<{ onboarding?: { completed: boolean } }>("/profile/me").catch(() => undefined);
+  const prof = await http.get<{ onboarding?: { completed: boolean; needs_onboarding?: boolean; deferred?: boolean } }>("/profile/me")
+    .catch(() => undefined);
+  const ob = prof?.onboarding;
   const roles = new Set(sessionRoles(getSession()));
   if (a.is_admin) roles.add("admin");
   return {
     user_id: a.user_id, display_name: a.display_name, email: a.email, roles: [...roles],
-    age_confirmed: a.age_checked ?? a.adult_confirmed, is_adult: a.adult_confirmed, onboarded: prof?.onboarding?.completed ?? false, zulip_user_id: a.zulip_user_id,
+    age_confirmed: a.age_checked ?? a.adult_confirmed, is_adult: a.adult_confirmed, onboarded: ob ? (ob.needs_onboarding === undefined ? ob.completed : !ob.needs_onboarding) : false,
+    onboarding_deferred: Boolean(ob?.deferred), zulip_user_id: a.zulip_user_id,
     orcid: a.orcid,
   };
 }

@@ -1,9 +1,21 @@
-.PHONY: dev test lint compose-config secrets docker-build web-check live-local live-local-up live-local-down live-money live-money-up live-money-down
+.PHONY: ci ci-postgres lock lock-check dev test lint compose-config secrets docker-build web-check live-local live-local-up live-local-down live-money live-money-up live-money-down
 SERVICES := services
 PY := $(SERVICES)/.venv/bin
 
 dev:  ## run the API with dev auth and in-memory fakes on :8000
 	cd $(SERVICES) && AGORA_DEV_AUTH=true .venv/bin/uvicorn agora.main:app --reload --port 8000
+
+ci:  ## every CI job locally (docs/TESTING.md); GitHub Actions run the same script
+	scripts/ci_local.sh
+
+ci-postgres:  ## backend suite, concurrency pack and migrations on a throwaway Postgres 16 + pgvector
+	scripts/ci_local.sh services-postgres concurrency migrations
+
+lock:  ## regenerate services/requirements*.lock (hashed) after editing services/pyproject.toml
+	scripts/ci_local.sh lock
+
+lock-check:  ## fail if the locks do not match services/pyproject.toml
+	scripts/ci_local.sh lock-check
 
 test:  ## all service tests
 	cd $(SERVICES) && .venv/bin/pytest
@@ -21,7 +33,7 @@ compose-config:  ## statically validate the stack (no containers started); uses 
 secrets:  ## create infra/.env with random secrets
 	infra/scripts/gen-secrets.sh
 
-docker-build:  ## build the API image
+docker-build:  ## build the API image (hashed lock, base image by digest)
 	docker build -t agora-api:dev $(SERVICES)
 
 web-check:  ## web app: install, lint, test, build

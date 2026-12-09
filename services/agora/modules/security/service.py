@@ -111,18 +111,14 @@ def end_session(db: Session, user_id: str, session_id: str) -> None:
     events.publish(db, "security.session_ended", {"user_id": user_id, "scope": "one"})
 
 
-def sign_out_everywhere(db: Session, user_id: str) -> int:
-    sub = _sub(db, user_id)
-    if not sub:
-        return 0
-    admin = keycloak.get_admin()
-    n = len(admin.list_sessions(sub))
-    admin.logout_all(sub)
-    events.publish(db, "security.session_ended", {"user_id": user_id, "scope": "all"})
-    return n
+def sign_out_everywhere(db: Session, user_id: str) -> dict[str, Any]:
+    """Third-pass audit N6: Keycloak sessions AND every other credential (signout.py)."""
+    from . import signout
+
+    return signout.sign_out_everywhere(db, user_id, _sub(db, user_id))
 
 
-def checkup(creds: dict[str, Any], session_count: int) -> list[dict[str, Any]]:
+def checkup(creds: dict[str, Any], session_count: int, alerts: bool = False) -> list[dict[str, Any]]:
     left = creds.get("recovery_codes_left")
     low = creds["recovery_codes"] and isinstance(left, int) and left <= LOW_RECOVERY_CODES
     two_step = creds["authenticator_app"] or creds["security_keys"] > 0
@@ -136,7 +132,9 @@ def checkup(creds: dict[str, Any], session_count: int) -> list[dict[str, Any]]:
          "action": "passkey"},
         {"key": "sessions", "done": session_count <= MANY_SESSIONS, "title": "Review your signed-in devices",
          "action": "sessions"},
-        {"key": "login_alerts", "done": True, "title": "Sign-in alerts are on", "action": None},
+        # Truthful (audit N16): "on" only while Keycloak's events actually reach Agora (eventfeed.py).
+        {"key": "login_alerts", "done": alerts,
+         "title": "Sign-in alerts are on" if alerts else "Sign-in alerts are not available right now", "action": None},
     ]
     if creds["password"]:
         items.insert(0, {"key": "password", "done": True, "title": "Your password is set", "action": "password"})
@@ -146,8 +144,11 @@ def checkup(creds: dict[str, Any], session_count: int) -> list[dict[str, Any]]:
 def overview(db: Session, user_id: str, current_sid: str | None = None) -> dict[str, Any]:
     creds = credentials_status(db, user_id)
     sessions = list_sessions(db, user_id, current_sid)
+    from .eventfeed import alerts_active
+
+    alerts = alerts_active(db)
     return {**creds, "two_factor": creds["authenticator_app"] or creds["security_keys"] > 0,
-            "sessions_count": len(sessions), "login_alerts": True, "checkup": checkup(creds, len(sessions))}
+            "sessions_count": len(sessions), "login_alerts": alerts, "checkup": checkup(creds, len(sessions), alerts)}
 
 
 def setup_url(method: str) -> dict[str, Any]:

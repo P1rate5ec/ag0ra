@@ -1,18 +1,21 @@
 # Agora web app. Listens on :3000. NEXT_PUBLIC_* values are read at request time (see src/lib/config.ts),
 # so the same image works for any domain.
-FROM node:22-alpine AS deps
+# Node is pinned to web/.nvmrc (audit Kimi H9: the locked test/build toolchain needs ^22.22.2 || ^24.15.0).
+ARG NODE_VERSION=22.23.5
+FROM node:${NODE_VERSION}-alpine AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json package-lock.json .npmrc .nvmrc ./
+COPY scripts/check-node.mjs ./scripts/
+RUN node scripts/check-node.mjs && npm ci
 
-FROM node:22-alpine AS build
+FROM node:${NODE_VERSION}-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:${NODE_VERSION}-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 COPY --from=build /app/package.json /app/package-lock.json ./

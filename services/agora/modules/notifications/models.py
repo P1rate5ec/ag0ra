@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -13,6 +13,12 @@ from agora.core.ids import utcnow
 
 class NotificationItem(Base, IdMixin):
     __tablename__ = "notifications_items"
+    __table_args__ = (
+        # One item per (member, external reference): concurrent creators of the same reference collide here
+        # (NULL refs never collide). The second index backs the stable (created_at, id) keyset cursor.
+        UniqueConstraint("user_id", "ref", name="uq_notifications_items_user_ref"),
+        Index("ix_notifications_items_user_created_id", "user_id", "created_at", "id"),
+    )
 
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     kind: Mapped[str] = mapped_column(String(64), index=True)
@@ -60,10 +66,13 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
     item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     message: Mapped[dict] = mapped_column(JSONType, default=dict)  # minimal push payload
     remaining: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # device ids still to try
-    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sent|failed|no_devices
+    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")
+    claimed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the sender's claim token
+    claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # lease expiry
 
 
 class EmailOutbox(Base, IdMixin, TimestampMixin):
@@ -75,7 +84,9 @@ class EmailOutbox(Base, IdMixin, TimestampMixin):
     kind: Mapped[str] = mapped_column(String(64))  # the notification kind, or "digest"
     subject: Mapped[str] = mapped_column(String(300))
     text: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sent|failed|skipped
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sending|sent|failed|skipped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")
+    claimed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

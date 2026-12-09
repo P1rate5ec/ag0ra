@@ -34,3 +34,8 @@ the secret ones; they are not covered by `Settings.problems()`.
 
 Testing against Postgres: `AGORA_TEST_DATABASE_URL=postgresql+psycopg://user@/db?host=/sock&port=5432 pytest ...`
 (tables created once, truncated between tests).
+
+Release channels (`release.py`, `release_gate.py`, `release_routes.py`; docs/RELEASE.md): every module has a channel in
+`agora/release_manifest.json` (core | off | labs | alpha | beta | ga). Off modules answer 404, run no handlers, jobs or
+side effects, and their `api.py` raises `FeatureUnavailable`. `GET /v1/features` lists what the caller may use;
+`GET /v1/admin/release` is the staff release manifest. Money modules stay off until AGORA_PAYMENTS_ACTIVATED=1.

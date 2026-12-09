@@ -35,8 +35,10 @@ def test_idempotency_conflict(db):
     api.credit_wallet(db, w, 500, "x", "same")
     with pytest.raises(ledger.IdempotencyConflict):
         api.credit_wallet(db, w, 501, "x", "same")
-    with pytest.raises(ledger.IdempotencyConflict):
-        api.charge_wallet(db, w, 500, "x", "same")
+    # Keys are namespaced per operation kind and wallet (Kimi C1): a charge with the credit's key is its own operation.
+    assert api.charge_wallet(db, w, 500, "x", "same") is True
+    assert api.charge_wallet(db, w, 500, "x", "same") is True  # replay
+    assert api.wallet_balance(db, w) == 0
 
 
 def test_entries_balance_to_zero(db):

@@ -10,6 +10,7 @@ import 'screens/requests.dart';
 import 'screens/settings.dart';
 import 'services.dart';
 import 'features/features_hub.dart';
+import 'features/launch_features.dart';
 import 'widgets/agora_glyph.dart';
 
 export 'push/push.dart' show AgoraTab;
@@ -75,8 +76,12 @@ class _AgoraShellState extends State<AgoraShell> {
       appBar: title == null ? null : AppBar(title: Text(title), actions: [
         IconButton(tooltip: 'Groups', icon: const AgoraGlyph('group'),
           onPressed: () => _push(const GroupsScreen())),
-        IconButton(tooltip: 'Tools', icon: const AgoraGlyph('tool'),
-          onPressed: () => _push(const FeaturesHub())),
+        // Non-core tools are hidden at launch; shown once the server enables one (GET /v1/features).
+        ListenableBuilder(listenable: AgoraScope.of(context).launchFeatures,
+          builder: (context, _) => AgoraScope.of(context).launchFeatures.anyOn(Feature.tools)
+            ? IconButton(tooltip: 'Tools', icon: const AgoraGlyph('tool'),
+                onPressed: () => _push(const FeaturesHub()))
+            : const SizedBox.shrink()),
         IconButton(tooltip: 'Settings', icon: const AgoraGlyph('setup'),
           onPressed: () => _push(const SettingsScreen())),
       ]),

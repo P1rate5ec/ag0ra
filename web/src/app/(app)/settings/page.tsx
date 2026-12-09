@@ -20,6 +20,9 @@ import { NotificationExtrasSection } from "@/components/notifications/Notificati
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
 import { DataControlsSection } from "@/components/privacy/DataControls";
 import { SupportTicketsSection } from "@/components/help/SupportTicketsSection";
+import { WhenEnabled } from "@/components/WhenEnabled";
+import { useFeatures } from "@/lib/useFeatures";
+import { isEnabled } from "@/lib/release";
 import { useT, type MessageKey } from "@/lib/i18n";
 
 const VIS_FIELDS: ProfileField[] = [
@@ -41,26 +44,27 @@ export default function SettingsPage() {
   const p = useApi(() => profile.me());
   const ai = useApi(() => agents.settings());
   const prefs = useApi(() => notifications.prefs());
+  const features = useFeatures();
   return (
     <>
       <PageHeader title={t("settings.title")} />
       <nav className="row settings-jump small" aria-label="Settings sections">
-        {[["#security", "Security"], ["#vault-recovery", "Vault recovery"], ["#safety", "Safety"], ["#notification-extras", "Pause and quiet hours"],
-          ["#accessibility", "Accessibility"], ["#data", "Your data"]].map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+        {[["#security", "Security"], ["#safety", "Safety"], ["#notification-extras", "Pause and quiet hours"],
+          ["#accessibility", "Accessibility"], ["#data", "Your data"], ...(isEnabled(features.data, "vault") ? [["#vault-recovery", "Vault recovery"]] : [])].map(([href, label]) => <a key={href} href={href}>{label}</a>)}
       </nav>
       <div className="stack">
         <FeedLinkCard result={result} />
         <PrivacyCheckup />
         <SecuritySection />
-        <VaultRecoverySection />
+        <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
         <Async state={p}>{(prof) => <PrivacySection initial={prof} />}</Async>
         <SafetySection />
-        <Async state={ai}>{(s) => <AiSection initial={s} />}</Async>
+        <WhenEnabled module="agents"><Async state={ai}>{(s) => <AiSection initial={s} />}</Async></WhenEnabled>
         <Async state={prefs}>{(s) => <NotifSection initial={s} />}</Async>
         <NotificationExtrasSection />
         <LanguageSection />
         <AccessibilitySection />
-        <ReputationSettingsSection />
+        <WhenEnabled module="reputation"><ReputationSettingsSection /></WhenEnabled>
         <CodePrefsSection />
         <SupportTicketsSection />
         <DataControlsSection />

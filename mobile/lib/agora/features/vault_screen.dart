@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services.dart';
 import '../vault/vault_crypto.dart';
+import '../vault/vault_fingerprint.dart';
 import '../vault/vault_keys.dart';
 import '../widgets/loader.dart';
 import 'features_client.dart';
+import 'vault_key_change.dart';
 import '../widgets/agora_glyph.dart';
 
 /// Idea Vault: list, create, open. Content is encrypted on the phone;
@@ -25,23 +27,44 @@ class VaultScreen extends StatelessWidget {
         tooltip: 'New entry', child: const Icon(Icons.add),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => NewVaultEntryScreen(keys: keys))))),
-      body: AgoraLoader<(VaultIdentity, List<(VaultEntry, String)>)>(
+      body: AgoraLoader<(VaultIdentity?, VaultKeyExists?, List<(VaultEntry, String)>)>(
         load: () async {
-          final me = await keys.identity();
+          VaultIdentity? me;
+          VaultKeyExists? exists;
+          try {
+            me = await keys.identity();
+          } on VaultKeyExists catch (e) {
+            exists = e;  // another key is registered: never replaced without the member's say-so
+          }
           final list = await s.features.vaultEntries();
-          return (me, [for (final e in list) (e, await _title(e, me, s.features))]);
+          return (me, exists, [for (final e in list) (e, await _title(e, me, s.features))]);
         },
         builder: (context, data, reload) {
-          final (me, entries) = data;
+          final (me, exists, entries) = data;
           return ListView(children: [
             const ListTile(leading: AgoraGlyph('key'), title: Text(
-              'End-to-end encrypted. The timestamp proves the entry existed then; it is not a patent '
+              'Encrypted on your device; not independently reviewed yet. The timestamp proves the entry existed then; it is not a patent '
               'or legal advice.')),
+            if (me != null) ListTile(
+              title: const Text('This phone\'s vault key'),
+              subtitle: SelectableText(formatFingerprint(vaultFingerprint(me.publicKeyB64))),
+              isThreeLine: true),
+            if (exists != null) ListTile(
+              leading: const Icon(Icons.warning_amber),
+              title: const Text('Your account has a vault key from another device'),
+              subtitle: Text('Fingerprint ${formatFingerprint(exists.currentFingerprint ?? '')}\n'
+                'Entries locked to it cannot be opened on this phone. Replacing it is possible but has consequences.'),
+              isThreeLine: true,
+              trailing: TextButton(
+                onPressed: () async {
+                  if (await replaceVaultKeyFlow(context, keys, exists) != null) await reload();
+                },
+                child: const Text('Replace'))),
             if (entries.isEmpty) const ListTile(title: Text('No entries yet.')),
             for (final (e, title) in entries) ListTile(
               title: Text(title),
               subtitle: Text([e.kind, if (e.timestamp != null) 'sealed ${e.timestamp}'].join(' · ')),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              onTap: me == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => VaultEntryScreen(entryId: e.id, identity: me)))),
           ]);
         }));
@@ -49,8 +72,9 @@ class VaultScreen extends StatelessWidget {
 
   /// Titles are in `encrypted_meta`, so they need the entry key: list rows
   /// carry no wrapped key, so fetch the entry. Falls back to a generic title.
-  static Future<String> _title(VaultEntry e, VaultIdentity me, FeaturesClient c) async {
+  static Future<String> _title(VaultEntry e, VaultIdentity? me, FeaturesClient c) async {
     if (e.encryptedMeta == null) return 'Untitled ${e.kind}';
+    if (me == null) return 'Locked entry (key on another device)';
     try {
       final full = await c.vaultEntry(e.id);
       final k = await unwrapKey(full.ownerWrappedKey!, me);
@@ -89,7 +113,15 @@ class _NewVaultEntryScreenState extends State<NewVaultEntryScreen> {
     setState(() => _busy = true);
     final features = AgoraScope.of(context).features;
     try {
-      final me = await widget.keys.identity();
+      VaultIdentity me;
+      try {
+        me = await widget.keys.identity();
+      } on VaultKeyExists catch (e) {
+        if (!mounted) return;
+        final replaced = await replaceVaultKeyFlow(context, widget.keys, e);
+        if (replaced == null) return;
+        me = replaced;
+      }
       final enc = await encryptEntry(utf8.encode(_body.text), me.publicKeyB64,
         title: _title.text.trim().isEmpty ? null : _title.text.trim());
       await features.createVaultEntry(enc.body);

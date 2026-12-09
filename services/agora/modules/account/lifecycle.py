@@ -18,7 +18,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import service
+from . import remote, service
 from .models import AccountLifecycle, AccountPrivacy
 
 log = logging.getLogger("agora.account.lifecycle")
@@ -113,7 +113,7 @@ def deactivate(db: Session, user_id: str, now: datetime | None = None) -> dict[s
     db.flush()
     service.deactivate_everywhere(db, user)
     events.publish(db, "user.deactivated", {"user_id": user_id})
-    return state(db, user_id)
+    return {**state(db, user_id), "engines": remote.status(db, user_id)}
 
 
 def reactivate(db: Session, user_id: str) -> dict[str, Any]:
@@ -128,7 +128,7 @@ def reactivate(db: Session, user_id: str) -> dict[str, Any]:
     db.flush()
     service.reactivate_everywhere(db, user)
     events.publish(db, "user.reactivated", {"user_id": user_id})
-    return {"status": user.status, **state(db, user_id)}
+    return {"status": user.status, **state(db, user_id), "engines": remote.status(db, user_id)}
 
 
 # ---- deletion with grace ---------------------------------------------------------------------
@@ -170,7 +170,7 @@ def perform_due_deletions(db: Session, now: datetime | None = None) -> dict[str,
     done = 0
     for row in rows:
         user = db.get(User, row.user_id)
-        if user is not None and user.status != "deleted" and service.delete_account(db, row.user_id):
+        if user is not None and user.status != "deleted" and service.delete_account(db, row.user_id, source="scheduled"):
             done += 1
         else:
             row.deletion_scheduled_at = None

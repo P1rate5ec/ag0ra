@@ -1,34 +1,46 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { groups, requests } from "@/lib/api";
 import type { AiPolicy } from "@/lib/api/groups";
 import type { Connection } from "@/lib/api/requests";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
+import { invalidate } from "@/lib/queryCache";
 import { Async, Avatar, PageHeader } from "@/components/ui";
 import { channelUrl, dmUrl } from "@/lib/chatLinks";
 import { config } from "@/lib/config";
 import { Glyph } from "@/components/Glyph";
 import { GroupInvitations, JoinGroupForm } from "@/components/GroupMembership";
+import { MyMembershipStates } from "@/components/groups/MembershipState";
 import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
+import { ChatList } from "@/components/ChatList";
 
 export default function ChatsPage() {
-  const gs = useApi(() => groups.mine());
-  const dms = useApi(() => requests.connections());
+  return <Suspense fallback={<p className="muted" role="status">Loading…</p>}><Chats /></Suspense>;
+}
+
+function Chats() {
+  const focus = useSearchParams()?.get("c") ?? null;
+  const gs = useQuery(["groups", "mine"], () => groups.mine());
+  const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader title="Chats & groups" subtitle="Conversations happen in the Agora chat app."
+      <PageHeader title="Chats & groups" subtitle="Your recent conversations. They open in the Agora chat app."
         actions={<div className="row">
           <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>New group</button>
-          <a className="btn" href={config.chatUrl} target="_blank" rel="noreferrer">Open chat</a>
+          <Link className="btn" href="/groups/explore">Find a group</Link>
+          <a className="btn" href={config.chatUrl} target="_blank" rel="noreferrer">Open chat app</a>
         </div>} />
-      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); gs.reload(); }} />}
-      <GroupInvitations onJoined={gs.reload} />
+      <ChatPrivacyNote />
+      <ChatList focus={focus} />
+      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
+      <GroupInvitations onJoined={() => invalidate(["groups"])} />
+      <MyMembershipStates />
       <section aria-labelledby="groups-h">
-        <h2 id="groups-h" className="gh"><Glyph k="group" />Groups</h2>
-        <ChatPrivacyNote />
+        <h2 id="groups-h" className="gh" style={{ marginTop: 24 }}><Glyph k="group" />Groups</h2>
         <Async state={gs} empty={(d) => d.length === 0}>
           {(items) => items.map((g) => (
             <article key={g.id} className="card spread">
@@ -42,7 +54,7 @@ export default function ChatsPage() {
         </Async>
       </section>
       <section aria-labelledby="dms-h" style={{ marginTop: 24 }}>
-        <h2 id="dms-h" className="gh"><Glyph k="talk" />Direct messages</h2>
+        <h2 id="dms-h" className="gh"><Glyph k="person" />People you can message</h2>
         <p className="small muted">DMs open only with people who accepted your connect request. Like group chat, they are not end-to-end encrypted.</p>
         <Async state={dms} empty={(d) => d.length === 0}>
           {(items) => items.map((c) => (

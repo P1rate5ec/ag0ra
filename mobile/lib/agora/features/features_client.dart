@@ -183,6 +183,8 @@ class FeaturesClient {
   final JsonHttp http;
   static const _v = '/v1';
 
+  // Which features are on (GET /v1/features) lives in launch_features.dart (LaunchFeatures), the one client.
+
   // Over My Shoulder
   Future<HelpRequest> requestHelp({required String instrument, required String problem,
       String urgency = 'normal'}) async =>
@@ -263,8 +265,12 @@ class FeaturesClient {
       body: {'about': about, 'found': found, 'matters': matters, 'confused': confused});
 
   // Idea Vault (ciphertext only; see vault/vault_crypto.dart)
-  Future<void> putVaultKey(String publicKeyB64) =>
-    http.put('$_v/vault/keys/me', body: {'public_key': publicKeyB64});
+  /// `PUT /vault/keys/me`. Replacing an existing key needs [expectedFingerprint]
+  /// (the fingerprint of the key being replaced; 409 `key_exists` otherwise,
+  /// with `current_fingerprint`) and a recent sign-in (401 `reauth_required`).
+  Future<void> putVaultKey(String publicKeyB64, {String? expectedFingerprint}) =>
+    http.put('$_v/vault/keys/me', body: {'public_key': publicKeyB64,
+      'expected_fingerprint': ?expectedFingerprint});
 
   Future<VaultEntry> createVaultEntry(Map<String, Object?> body) async =>
     VaultEntry.fromJson(obj(await http.post('$_v/vault/entries', body: body)));

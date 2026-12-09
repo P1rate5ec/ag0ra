@@ -15,6 +15,17 @@ def is_blocked(db: Session, a: str, b: str) -> bool:
     return service.is_blocked(db, a, b)
 
 
+def blocked_by(db: Session, user_id: str) -> set[str]:
+    """Ids of users who blocked `user_id` (one direction only)."""
+    return service.blocked_by(db, user_id)
+
+
+def may_reach(db: Session, a: str, b: str) -> bool:
+    """No block either way and the rule for younger members holds (audit N2). Use on every path that creates contact
+    or a shared space: invites, interviews, AI rooms, paper rooms, secure messages, chat DMs."""
+    return _safety.may_reach(db, a, b)
+
+
 def blocked_ids(db: Session, user_id: str) -> set[str]:
     """Ids of users blocked by, or blocking, `user_id`."""
     return service.blocked_ids(db, user_id)
@@ -85,5 +96,20 @@ def share_group(db: Session, a: str, b: str) -> bool:
 
 
 def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
-    """False when exactly one is a younger member and they neither share a group nor are connected."""
+    """False when exactly one is a younger member and they are neither connected nor in a group the younger member
+    chose (see moderation/teen.py)."""
     return _safety.teen_pair_allowed(db, a, b)
+
+
+def reconcile_engine_blocks(db: Session) -> dict[str, int]:
+    """Nightly reconciliation (reconcile module): queue engine fixes where chat/feed disagree with Agora's blocks."""
+    return service.reconcile_engine_blocks(db)
+
+
+def staff_action(db: Session, actor_id: str, actor_is_admin: bool, user_id: str, action: str,
+                 reason: str = "") -> dict[str, Any]:
+    """Two-person direct ban / suspend / unban (staff_actions.py). The first staff call proposes, a different staff
+    member's call applies. Returns {"state": "proposed" | "applied", "report_id"}. Raises Forbidden/NotFound/Conflict."""
+    from . import staff_actions
+
+    return staff_actions.act(db, actor_id, actor_is_admin, user_id, action, reason)

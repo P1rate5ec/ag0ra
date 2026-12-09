@@ -76,8 +76,14 @@ def test_accepted_finding_is_paid_through_escrow(client, db, make_user, monkeypa
     # the bounty is the owner GROUP's money: no spending without a passed governance vote and a funded group wallet
     assert client.post(f"{deal}/fund", json={}, headers=ho).status_code == 403
     assert client.post(f"{deal}/fund", json={"vote_id": "vote_made_up"}, headers=ho).status_code == 403
-    prop = client.post(f"/v1/governance/groups/{gid}/proposals", headers=ho,
-                       json={"title": "Pay the accepted bounty", "action": "custom", "payload": {"deal_id": acc["deal_id"]}})
+    # Kimi C2: a generic `custom` vote never authorises money; the deal's own `escrow_fund` vote does
+    custom = client.post(f"/v1/governance/groups/{gid}/proposals", headers=ho,
+                         json={"title": "Pay the accepted bounty", "action": "custom", "payload": {"deal_id": acc["deal_id"]}})
+    assert custom.status_code == 201, custom.text
+    assert client.post(f"/v1/governance/proposals/{custom.json()['id']}/vote", headers=ho,
+                       json={"choice": "yes"}).status_code == 201
+    assert client.post(f"{deal}/fund", json={"vote_id": custom.json()["id"]}, headers=ho).status_code == 403
+    prop = client.post(f"{deal}/funding-vote", headers=ho)
     assert prop.status_code == 201, prop.text
     vote_id = prop.json()["id"]
     assert client.post(f"/v1/governance/proposals/{vote_id}/vote", headers=ht, json={"choice": "yes"}).status_code == 403
@@ -100,9 +106,12 @@ def test_accepted_finding_is_paid_through_escrow(client, db, make_user, monkeypa
     assert done.status_code == 200 and done.json()["state"] == "closed" and done.json()["outcome"] == "released", done.text
     payout = done.json()["milestones"][0]["payout"]
     assert payout["seller_net"] + payout["fee"] == 10_000 and 0 < payout["fee"] < 1_000
+    # Kimi C3: the group-wallet deal settles on the internal ledger (seller's wallet + fee pool), never the card partner
     calls = providers.get_card_provider().calls
-    released = [c[1] for c in calls if c[0] == "release"]
-    assert len(released) == 1 and released[0]["amount_minor"] == 10_000 and released[0]["to"] == f"seller:{tester.id}"
-    assert not [c for c in calls if c[0] == "refund"]
+    assert not [c for c in calls if c[0] in ("release", "refund")]
+    from agora.modules.payments import api as payments
+
+    seller_wallet = payments.get_or_create_wallet(db, "user", tester.id, "USD")["wallet_id"]
+    assert payments.wallet_balance(db, seller_wallet) == payout["seller_net"]
     badge = client.get(f"{base}/{pid}/badge").json()
     assert tester.id not in str(badge) and "Tester" not in str(badge)  # counts only

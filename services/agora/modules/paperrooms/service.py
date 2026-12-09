@@ -44,6 +44,21 @@ def _blocked(db: Session, a: str, b: str) -> bool:
         return False
 
 
+def _may_join(db: Session, group_id: str, user_id: str) -> bool:
+    """Joining a room shares a channel with everyone in it, so the joiner must be able to reach each human member
+    (no block either way, the rule for younger members; moderation.api.may_reach), and an admin's removal stands
+    (third-pass audit N2, N14). Fails closed when either module is missing."""
+    try:
+        from agora.modules.groups import api as gapi
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return False
+    if gapi.is_removed(db, group_id, user_id):
+        return False
+    humans = groups.member_ids(db, group_id, humans_only=True)
+    return all(mod.may_reach(db, user_id, m) for m in humans if m != user_id)
+
+
 def _find_existing(db: Session, ids: list[tuple[str, str]], user_id: str, audience: str) -> PaperRoom | None:
     conds = []
     for col, val in ids:
@@ -53,7 +68,8 @@ def _find_existing(db: Session, ids: list[tuple[str, str]], user_id: str, audien
     for r in rooms:
         if groups.is_member(db, r.group_id, user_id):
             return r
-        if audience == "network" and r.created_by in conns and not _blocked(db, user_id, r.created_by):
+        if (audience == "network" and r.created_by in conns and not _blocked(db, user_id, r.created_by)
+                and _may_join(db, r.group_id, user_id)):
             groups.add_member(db, r.group_id, user_id)
             return r
     return None
@@ -158,7 +174,8 @@ def join_room(db: Session, room_id: str, user_id: str) -> PaperRoom:
         raise NotFound("paper room not found")
     if groups.is_member(db, room.group_id, user_id):
         return room
-    allowed = room.created_by in _connections(db, user_id) and not _blocked(db, user_id, room.created_by)
+    allowed = (room.created_by in _connections(db, user_id) and not _blocked(db, user_id, room.created_by)
+               and _may_join(db, room.group_id, user_id))
     if not allowed:
         raise NotFound("paper room not found")
     groups.add_member(db, room.group_id, user_id)

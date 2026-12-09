@@ -11,6 +11,7 @@ from agora.core.bridge import get_chat_bridge
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.models import Group, User
 
+from . import consent
 from . import runtime as rt
 from .models import Agent
 
@@ -50,15 +51,16 @@ def _active_assistant(db: Session, group: Group) -> Agent:
     return agent
 
 
-def _thread(group: Group, topic: str | None, limit: int = 80) -> list[tuple[str, str]]:
+def _thread(db: Session, group: Group, topic: str | None, limit: int = 80) -> list[tuple[str, str]]:
     if not group.zulip_channel_id:
         return []
-    msgs = get_chat_bridge().get_messages(group.zulip_channel_id, topic=topic, limit=limit)
+    # Audit N9: only messages written after the group allowed AI, from senders who agreed (consent.py).
+    msgs = consent.ai_visible(db, group, get_chat_bridge().get_messages(group.zulip_channel_id, topic=topic, limit=limit))
     return [(f"chat message from {m.get('sender_name') or 'member'}", m.get("content") or "") for m in msgs]
 
 
-def _chat_block(group: Group, topic: str | None) -> list[tuple[str, str]]:
-    lines = _thread(group, topic)
+def _chat_block(db: Session, group: Group, topic: str | None) -> list[tuple[str, str]]:
+    lines = _thread(db, group, topic)
     if not lines:
         return []
     text = "\n".join(f"- {label.removeprefix('chat message from ')}: {content}" for label, content in lines)
@@ -67,7 +69,8 @@ def _chat_block(group: Group, topic: str | None) -> list[tuple[str, str]]:
 
 def _llm(db: Session, agent: Agent, group: Group, purpose: str, task: str, blocks: list[tuple[str, str]],
          actor_id: str | None, topic: str | None = None, tier_owner: str | None = None) -> str:
-    mem = rt.get_memory(db, agent.id, f"group:{group.id}:{topic or '*'}")
+    # Audit N9: memory is per asker, so one member's private question never reaches another member's answer.
+    mem = rt.get_memory(db, agent.id, f"group:{group.id}:{topic or '*'}:{actor_id or 'group'}")
     tier = rt.tier_for(db, tier_owner, f"assistant.{purpose}", "fast" if purpose == "summarize" else "standard")
     text = rt.call_llm(db, purpose=f"assistant.{purpose}", system=rt.system_prompt("You are the shared assistant of a study group."),
                        messages=rt.build_messages(task, blocks, mem), tier=tier, group_id=group.id, agent=agent,
@@ -79,7 +82,7 @@ def _llm(db: Session, agent: Agent, group: Group, purpose: str, task: str, block
 def summarize(db: Session, group_id: str, topic: str | None = None, actor_id: str | None = None) -> str:
     group = core_groups.get_group(db, group_id)
     agent = _active_assistant(db, group)
-    blocks = _chat_block(group, topic)
+    blocks = _chat_block(db, group, topic)
     if not blocks:
         return "There is nothing to summarize yet."
     return _llm(db, agent, group, "summarize", "Summarize the discussion above: key points, decisions, open questions, "
@@ -89,7 +92,7 @@ def summarize(db: Session, group_id: str, topic: str | None = None, actor_id: st
 def answer(db: Session, group_id: str, question: str, asker_id: str, topic: str | None = None) -> str:
     group = core_groups.get_group(db, group_id)
     agent = _active_assistant(db, group)
-    blocks = _chat_block(group, topic)[-1:] + [(f"question from member {asker_id}", question)]
+    blocks = _chat_block(db, group, topic)[-1:] + [(f"question from member {asker_id}", question)]
     return _llm(db, agent, group, "answer", "Answer the member's question, using the group chat as context if relevant.",
                 blocks, asker_id, topic, tier_owner=asker_id)
 
@@ -123,7 +126,7 @@ def find_papers(db: Session, group_id: str, query: str, asker_id: str) -> str:
 def quiz(db: Session, group_id: str, topic: str | None, asker_id: str) -> str:
     group = core_groups.get_group(db, group_id)
     agent = _active_assistant(db, group)
-    blocks = _chat_block(group, topic) or [("quiz topic", topic or "the group's subject")]
+    blocks = _chat_block(db, group, topic) or [("quiz topic", topic or "the group's subject")]
     return _llm(db, agent, group, "quiz", "Write a short 3-question quiz (with answers at the end) on the material above.",
                 blocks, asker_id, topic)
 
@@ -131,7 +134,7 @@ def quiz(db: Session, group_id: str, topic: str | None, asker_id: str) -> str:
 def reading_schedule(db: Session, group_id: str, request: str, asker_id: str) -> str:
     group = core_groups.get_group(db, group_id)
     agent = _active_assistant(db, group)
-    blocks = _chat_block(group, None)[-1:] + [(f"schedule request from member {asker_id}", request)]
+    blocks = _chat_block(db, group, None)[-1:] + [(f"schedule request from member {asker_id}", request)]
     return _llm(db, agent, group, "schedule", "Propose a weekly reading schedule for the group based on the request.",
                 blocks, asker_id)
 

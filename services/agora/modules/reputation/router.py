@@ -10,6 +10,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.modules.tripwire.api import exports_open
 
 from . import awards, rules, service
 
@@ -66,7 +67,7 @@ def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> 
             "settings": service.settings_view(db, p.user_id), "proposal": True}
 
 
-@router.get("/me/export")
+@router.get("/me/export", dependencies=[Depends(exports_open)])
 def export_me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     return service.export_user_data(db, p.user_id)
 

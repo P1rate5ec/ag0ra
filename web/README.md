@@ -44,7 +44,7 @@ With mock on and dev auth off, the app signs you in as the fixture user `u_ada` 
 
 `src/lib/auth/`: OIDC Authorization Code + PKCE (S256) against Keycloak (`/protocol/openid-connect/{auth,token,logout}`),
 redirect URI `<origin>/auth/callback`, `kc_idp_hint=orcid` for the ORCID button. Tokens are kept in `sessionStorage`.
-After sign-in the shell calls `GET /v1/account/me`; if `age_confirmed` is false it shows the 18+ confirmation, if
+After sign-in the shell calls `GET /v1/account/me`; if `age_confirmed` is false it shows the one-time age check (date of birth, `POST /account/confirm-age`), if
 `onboarded` is false it sends you to `/onboarding`. The Keycloak client `agora-web` must allow that redirect URI and
 web origin (see `infra/` when it exists).
 
@@ -60,7 +60,7 @@ to what screens need (e.g. `account.me()` merges `/account/me` + `/profile/me` o
 `requests.*` resolves user ids to names via `/profile/{id}`; list endpoints that return `{items}` are unwrapped).
 Routes used:
 
-- account: `GET|POST /account/feed/link` (Connect your feed: status, and the address to open; the browser comes back to `/?feed=linked|error&reason=...`, which the root page forwards to Settings), `GET /account/me`, `POST /account/confirm-adult {confirm}`, `POST /account/export`, `DELETE /account/me`
+- account: `GET|POST /account/feed/link` (Connect your feed: status, and the address to open; the browser comes back to `/?feed=linked|error&reason=...`, which the root page forwards to Settings), `GET /account/me`, `POST /account/confirm-age {birth_date}` (`/confirm-adult` only reports the derived status), `POST /account/export`, `DELETE /account/me`
 - profile: `GET|PATCH /profile/me`, `GET /profile/{id}`, `GET|PUT /profile/onboarding {step, data, skip}`, `GET /profile/taxonomy`.
   UI onboarding steps map to API steps basics/research/goals/open; visibility is saved with `PATCH /profile/me`.
 - integrations: `POST /integrations/{orcid|openalex}/connect {consent: true}`, `POST /integrations/{source}/sync`, `GET /integrations/works`

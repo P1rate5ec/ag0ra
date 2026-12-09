@@ -20,7 +20,7 @@ export const WHATS_NEW: ChangeEntry[] = [
     date: "2026-12-06",
     title: "Secure messages and reputation",
     items: [
-      "Secure messages: end-to-end encrypted messages Agora can't read, with bring-your-own PGP keys.",
+      "Secure messages: messages encrypted on your device (not independently reviewed yet), with bring-your-own PGP keys.",
       "Reputation: ranks and awards, private unless you choose to show them.",
     ],
   },

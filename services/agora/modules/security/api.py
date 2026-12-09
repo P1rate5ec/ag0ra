@@ -30,5 +30,21 @@ def prune_fingerprints(db: Session, now: Any = None) -> int:
     return service.prune_fingerprints(db, now=now)
 
 
+
+
+def poll_keycloak_events(db: Session, now: Any = None) -> dict[str, int]:
+    from . import eventfeed
+
+    return eventfeed.poll(db, now=now)
+
+
+def mark_webhook_ok(db: Session) -> None:
+    """The account module calls this after a verified Keycloak webhook call (sign-in alerts are flowing)."""
+    from . import eventfeed
+
+    eventfeed.mark_ok(db, "webhook")
+
+
 # Picked up by agora.jobs (module convention).
-PERIODIC_JOBS = [("security.prune_fingerprints", prune_fingerprints, 86400)]
+PERIODIC_JOBS = [("security.prune_fingerprints", prune_fingerprints, 86400),
+                 ("security.poll_keycloak_events", poll_keycloak_events, 60)]
