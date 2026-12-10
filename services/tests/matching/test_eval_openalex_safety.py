@@ -131,6 +131,21 @@ def test_client_factory_prefers_the_public_one_and_falls_back(monkeypatch):
     assert oa_http._client() is sentinel
 
 
+def test_builder_runs_where_live_clients_refuse_a_missing_contact(monkeypatch):
+    """Found on the test server: production with live imports on and no contact address makes the integrations
+    factory raise. The harness only needs the base URL from it, so it must fall back (no contact is sent)."""
+    from agora.modules.integrations import api as integrations_api
+    from agora.modules.integrations.settings import IntegrationsConfigError
+
+    def refuse():
+        raise IntegrationsConfigError("contact address required")
+
+    monkeypatch.setattr(integrations_api, "openalex_client", refuse, raising=False)
+    monkeypatch.delenv("AGORA_INTEGRATIONS_CONTACT_EMAIL", raising=False)
+    http = OpenAlexHttp(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"ok": r.url.host})))
+    assert http.get_json("/topics") == {"ok": "api.openalex.org"}
+
+
 def test_parse_work_matches_the_integrations_parser():
     r = {"id": "https://openalex.org/W9", "doi": "https://doi.org/10.1/X", "title": "<b>T</b>", "publication_year": 2019,
          "abstract_inverted_index": {"deep": [0], "protein": [1], "folds": [2]},
@@ -150,16 +165,58 @@ def _page(ids, nxt, count):
 
 
 def _paged(total, per=2):
+    """Cursor paging with an API key; without one, OpenAlex refuses cursor paging past page 1 (401, seen on the
+    test server 2026-12-09) and only `page=` paging works."""
     ids = [f"W{i}" for i in range(total)]
 
     def handler(req):
-        cur = req.url.params["cursor"]
-        start = 0 if cur == "*" else int(cur)
+        if "cursor" in req.url.params:
+            if "api_key" not in req.url.params and req.url.params["cursor"] != "*":
+                return httpx.Response(401, json={"error": "API key required for cursor paging"})
+            cur = req.url.params["cursor"]
+            start = 0 if cur == "*" else int(cur)
+        else:
+            start = (int(req.url.params.get("page", "1")) - 1) * per
         chunk = ids[start:start + per]
         nxt = str(start + per) if start + per < total else None
         return httpx.Response(200, json=_page(chunk, nxt, total))
 
     return handler
+
+
+def test_history_pages_without_an_api_key_and_with_one(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGORA_INTEGRATIONS_OPENALEX_API_KEY", raising=False)
+    h = fetch_history(OpenAlexHttp(transport=_transport(tmp_path / "a", _paged(9))), "A1", hard_limit=100, per_page=2)
+    assert h.complete and h.n_fetched == 9 and len({w["external_id"] for w in h.works}) == 9
+    monkeypatch.setenv("AGORA_INTEGRATIONS_OPENALEX_API_KEY", KEY)
+    h = fetch_history(OpenAlexHttp(transport=_transport(tmp_path / "b", _paged(9))), "A1", hard_limit=100, per_page=2)
+    assert h.complete and h.n_fetched == 9
+
+
+def test_seed_selection_pages_without_an_api_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGORA_INTEGRATIONS_OPENALEX_API_KEY", raising=False)
+    pages: list[str] = []
+
+    def handler(req):
+        if req.url.path == "/topics":
+            return httpx.Response(200, json={"results": [{"id": "https://openalex.org/T1", "display_name": "T"}]})
+        flt = req.url.params.get("filter", "")
+        if flt.startswith("primary_topic"):
+            if "cursor" in req.url.params and req.url.params["cursor"] != "*":
+                return httpx.Response(401, json={})
+            page = int(req.url.params.get("page", "1"))
+            pages.append(str(page))
+            w = {"id": f"https://openalex.org/W{page}", "publication_year": 2018,
+                 "authorships": [{"author": {"id": f"https://openalex.org/A{page}"}},
+                                 {"author": {"id": "https://openalex.org/A9"}}]}
+            return httpx.Response(200, json={"results": [w] * 2 if page < 3 else [w], "meta": {"count": 5}})
+        return httpx.Response(200, json={"results": [], "meta": {"count": 0}})
+
+    http = OpenAlexHttp(transport=_transport(tmp_path, handler))
+    ds = openalex.build_openalex_dataset(http, ["t"], (2016, 2023), seed_pages=10, log=lambda s: None,
+                                         per_page_seed=2)
+    assert pages == ["1", "2", "3"] and ds.meta["seed_works"] == 5
+    assert next(a.id for a in ds.authors) == "A9"
 
 
 def test_history_is_complete_beyond_the_integrations_three_page_limit(tmp_path):

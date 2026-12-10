@@ -71,3 +71,7 @@ a warning with the orphan count (no ids or e-mails).
 - #1: `membership.apply_feed_privacy` also sets the younger member's feed notification policy (`TEEN_NOTIFICATION_POLICY`, Mastodon 4.3+ `PATCH /api/v2/notifications/policy`), re-applied by the daily `reconcile_feed_privacy`.
 - #9: the Keycloak webhook accepts each signed call once (`webhook.remember`, table `account_webhook_replays`); a replay within the window answers 409.
 - #10: an under-13 refusal also stores a keyed hash of the verified e-mail (same table), so deleting and signing up again with that e-mail meets the cooldown.
+
+## Personas walk fixes (test server, 2026-12-09)
+- Younger members' feed notification policy drops (not filters) everyone they do not follow: a filtered mention from an unconnected adult was still one tap away.
+- Hold (`membership.py` section 4): a 13-17 member's feed account that Agora has not linked (they opened the feed site directly) is kept suspended by `sweep_feed_orphans` (every 5 minutes, in every sweep mode) until they connect it in Agora; `feedlink.start_link` lifts it for the consent, `remote.sync` never does. Residual: up to one sweep interval between the account's creation and the hold.

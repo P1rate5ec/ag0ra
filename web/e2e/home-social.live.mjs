@@ -7,6 +7,9 @@
 //   local:    AGORA_LIVE_DEV_USERS="u_a,u_b"  (API with AGORA_DEV_AUTH=true, both users feed-linked)
 //   deployed: AGORA_LIVE_KC_USERS="tester1:pw,tester2:pw" plus AGORA_LIVE_KEYCLOAK_URL (members already onboarded
 //             and feed-linked)
+//   fresh:    without AGORA_LIVE_KC_USERS, the two fresh members infra/deploy/test-server/e2e.sh makes
+//             (AGORA_LIVE_ADA, AGORA_LIVE_BEA, AGORA_LIVE_WEB_PASSWORD): each does the age check, is onboarded through
+//             the API and connects the feed through the real consent screen first.
 // Also: AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_WEB_SHOTS (screenshots, deviceScaleFactor 2) and, in
 // the local harness only, AGORA_LIVE_MASTODON_EDGE (the feed engine's https://localhost served on plain http).
 // Each step prints PASS/FAIL; the exit code is the number of failed steps.
@@ -22,7 +25,9 @@ const KC = env.AGORA_LIVE_KEYCLOAK_URL;
 const MEDGE = env.AGORA_LIVE_MASTODON_EDGE;
 const SHOTS = env.AGORA_LIVE_WEB_SHOTS || "/tmp/agora-home-social";
 const DEV = (env.AGORA_LIVE_DEV_USERS || "").split(",").filter(Boolean);
-const KCU = (env.AGORA_LIVE_KC_USERS || "").split(",").filter(Boolean).map((x) => x.split(":"));
+let KCU = (env.AGORA_LIVE_KC_USERS || "").split(",").filter(Boolean).map((x) => x.split(":"));
+const FRESH = !KCU.length && !DEV.length && !!(env.AGORA_LIVE_ADA && env.AGORA_LIVE_BEA && env.AGORA_LIVE_WEB_PASSWORD);
+if (FRESH) KCU = [[env.AGORA_LIVE_ADA, env.AGORA_LIVE_WEB_PASSWORD], [env.AGORA_LIVE_BEA, env.AGORA_LIVE_WEB_PASSWORD]];
 if (!(WEB && API && (DEV.length >= 2 || (KCU.length >= 2 && KC)))) {
   console.log("SKIP: needs AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL and two members (see the header)");
   process.exit(0);
@@ -93,10 +98,49 @@ async function member(browser, i, viewport = { width: 1280, height: 900 }) {
   await page.fill("#username", username);
   await page.fill("#password", password);
   await page.click("#kc-login");
-  await page.waitForURL(/\/home|\/onboarding/, { timeout: 30000 });
-  await page.goto(`${WEB}/home`);
+  const ageCheck = page.getByText("One quick check");
+  await Promise.race([page.waitForURL(/\/home|\/onboarding/, { timeout: 30000 }), ageCheck.waitFor({ timeout: 30000 })]);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  // a fresh member: the one-time age check (a returning member is sent on once their account has loaded)
+  if (/\/signin/.test(page.url()) && await ageCheck.isVisible().catch(() => false)) {
+    await page.getByLabel("Date of birth").fill("1990-04-12");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL(/\/home|\/onboarding/, { timeout: 30000 });
+  }
   const token = await page.evaluate(() => JSON.parse(window.sessionStorage.getItem("agora.session") || "{}").accessToken);
-  return { context, page, token };
+  const m = { context, page, token, username };
+  if (FRESH && !prepared.has(username)) {
+    prepared.add(username);
+    await prepare(m, i);
+  }
+  await page.goto(`${WEB}/home`);
+  return m;
+}
+
+const prepared = new Set();
+/** A fresh member: profile through the API, then Settings > Connect your feed through the feed engine's consent. */
+async function prepare(m, i) {
+  const name = i === 0 ? `Ada ${RUN}` : `Lin ${RUN}`;
+  for (const [step, data] of [["basics", { display_name: name, bio: "Testing Home." }], ["research", { fields: ["Ecology"], topics: ["soil fungi"] }],
+    ["goals", { career_stage: "postdoc", goals: ["collaborator"] }], ["open", { open_questions: ["How do fungal networks respond to drought?"] }]]) {
+    const r = await api(m, "PUT", "/profile/onboarding", { step, data });
+    assert(r.status < 300, `onboarding ${step}: ${r.status}`);
+  }
+  const { page } = m;
+  await page.goto(`${WEB}/settings`);
+  await page.getByText("Status: not connected yet.").waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Connect your feed" }).click();
+  for (let n = 0; n < 12 && !page.url().startsWith(`${WEB}/settings?feed=`); n++) {
+    await page.waitForLoadState("load").catch(() => undefined);
+    const u = new URL(page.url());
+    const authorize = page.getByRole("button", { name: /Authori[sz]e/ });
+    if (u.pathname === "/auth/sign_in") await page.locator("a.button-openid_connect, form[action*='openid_connect'] button").first().click();
+    else if (page.url().startsWith(KC) && (await page.locator("#username").count())) {
+      await page.fill("#username", m.username); await page.fill("#password", KCU[i][1]); await page.click("#kc-login");
+    } else if (u.pathname.startsWith("/oauth/authorize") && (await authorize.count())) await authorize.click();
+    await page.waitForURL((x) => x.href !== u.href, { timeout: 20000 }).catch(() => undefined);
+  }
+  assert(page.url().startsWith(`${WEB}/settings?feed=linked`), `feed not linked: ${page.url()}`);
 }
 
 async function api(m, method, path, body) {

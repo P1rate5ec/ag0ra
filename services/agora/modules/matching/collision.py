@@ -115,7 +115,7 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
             db, Fingerprint, Fingerprint.vector, fp.vector, k=NEIGHBOURS,
             where=[Fingerprint.user_id.in_(sorted(others))],
         ):
-            if uid > other.user_id or sim < MIN_SIMILARITY:
+            if uid > other.user_id or ranking.calibrate(sim, ranking.sim_floor()) < MIN_SIMILARITY:
                 continue  # each unordered pair once
             feats = ranking.features(fp, other, sim)
             if not _distant(feats) or pair_key(uid, other.user_id) in used_pairs:

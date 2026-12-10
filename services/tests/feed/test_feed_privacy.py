@@ -15,6 +15,9 @@ def fake_module(monkeypatch, name, **fns):
     for k, v in fns.items():
         setattr(mod, k, v)
     monkeypatch.setitem(sys.modules, name, mod)
+    parent, _, attr = name.rpartition(".")
+    if parent in sys.modules:  # `from pkg import api` reads the package attribute once the real module was imported
+        monkeypatch.setattr(sys.modules[parent], attr, mod, raising=False)
 
 
 def _author(db, make_user, levels: dict[str, str]):

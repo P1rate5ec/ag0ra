@@ -5,8 +5,10 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { security } from "@/lib/api/security";
 import { setupDestination, SecuritySection } from "../SecuritySection";
+import { devSession, getSession, setSession } from "@/lib/auth/session";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { setMockMode(true); resetMock(); });
 
 describe("security api (mock)", () => {
@@ -57,7 +59,17 @@ describe("SecuritySection", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
     const ask = screen.getByRole("group", { name: /every device/ });
     await userEvent.click(within(ask).getByRole("button", { name: "Sign out everywhere" }));
-    await waitFor(() => expect(screen.getByText("No other signed-in devices.")).toBeInTheDocument());
     expect(await security.sessions()).toHaveLength(0);
+  });
+
+  it("sign out everywhere also ends the session on this device and goes to sign-in", async () => {
+    setSession(devSession("u_ada"));
+    replace.mockReset();
+    render(<SecuritySection />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+    const ask = screen.getByRole("group", { name: /every device/ });
+    await userEvent.click(within(ask).getByRole("button", { name: "Sign out everywhere" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin"));
+    expect(getSession()).toBeNull();
   });
 });

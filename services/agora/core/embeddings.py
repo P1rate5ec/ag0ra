@@ -22,6 +22,7 @@ _STOP = frozenset(
 
 class Embedder(Protocol):
     dim: int
+    # Optional attribute `similarity_floor: float`: the cosine of two unrelated texts (0 when absent).
 
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
@@ -32,6 +33,8 @@ def tokenize(text: str) -> list[str]:
 
 class HashingEmbedder:
     """Feature hashing over words and word pairs, L2-normalised. Similar wording gives similar vectors."""
+
+    similarity_floor = 0.0  # unrelated texts share no words: cosine about 0
 
     def __init__(self, dim: int = 256):
         self.dim = dim

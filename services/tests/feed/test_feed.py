@@ -118,7 +118,7 @@ def test_export_and_user_deleted(db, make_user):
     db.flush()
     assert len(api.export_user_data(db, a.id)["posts"]) == 1
     events.publish(db, "user.deleted", {"user_id": a.id})
-    assert api.export_user_data(db, a.id) == {"posts": [], "dead_ends": []}
+    assert api.export_user_data(db, a.id) == {"for_you": {"preferences": None, "signals": []}, "posts": [], "dead_ends": []}
     assert db.query(Group).count() == 0
 
 

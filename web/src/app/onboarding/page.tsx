@@ -4,6 +4,7 @@ import { Onboarding } from "@/components/Onboarding";
 import { AgoraMark } from "@/components/AgoraMark";
 import { MOTTO } from "@/components/ui";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
+import { takeReturnTo } from "@/lib/auth/returnTo";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -13,7 +14,8 @@ export default function OnboardingPage() {
         <span className="brand"><AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span></span>
         <span className="row"><span className="motto-sm muted" lang="ja">{MOTTO}</span><LanguageSwitch /></span>
       </div>
-      <Onboarding onDone={() => router.replace("/discover")} onLater={() => router.replace("/home")} />
+      {/* Back to where the member was going before the one-time steps (an invite link), else Discover / Home. */}
+      <Onboarding onDone={() => router.replace(takeReturnTo("/discover"))} onLater={() => router.replace(takeReturnTo("/home"))} />
     </main>
   );
 }

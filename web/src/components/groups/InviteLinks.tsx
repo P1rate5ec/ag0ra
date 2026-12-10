@@ -145,10 +145,10 @@ export function GroupVisibilityForm({ groupId, initial }: { groupId: string; ini
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend><h3 style={{ margin: 0 }}>Who can find this group</h3></legend>
-      <label className="row"><input type="radio" name={`vis-${groupId}`} checked={v === "private"} onChange={() => save("private")} />
-        Private: not listed; people join with an invite or an invite link</label>
-      <label className="row"><input type="radio" name={`vis-${groupId}`} checked={v === "public"} onChange={() => save("public")} />
-        Public: listed in the group directory and search; people ask to join and an admin approves</label>
+      <label className="check"><input type="radio" name={`vis-${groupId}`} checked={v === "private"} onChange={() => save("private")} />
+        <span>Private: not listed; people join with an invite or an invite link</span></label>
+      <label className="check"><input type="radio" name={`vis-${groupId}`} checked={v === "public"} onChange={() => save("public")} />
+        <span>Public: listed in the group directory and search; people ask to join and an admin approves</span></label>
       {v === "public" && (
         <div className="row">
           <span className="small muted">Directory link:</span>

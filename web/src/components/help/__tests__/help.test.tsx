@@ -6,7 +6,9 @@ import { resetMock } from "@/lib/api/mock/router";
 import { setMockHealth } from "@/lib/api/mock/support";
 import { HELP_ARTICLES, searchArticles } from "@/content/help";
 import { blocksText } from "@/content/help/types";
-import { WHATS_NEW } from "@/content/help/whatsNew";
+import { itemText, WHATS_NEW } from "@/content/help/whatsNew";
+import { setMockFeatures } from "@/lib/api/mock/features";
+import WhatsNewPage from "@/app/help/whats-new/page";
 import { TERMS } from "@/content/legal/terms";
 import { PRIVACY } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
@@ -29,14 +31,14 @@ beforeEach(() => { setMockMode(true); resetMock(); auth.session = null; });
 
 const legalText = (d: LegalDoc) => blocksText([...d.intro, ...d.sections.flatMap((s) => s.body)]) + d.sections.map((s) => s.heading).join(" ");
 const helpText = () => HELP_ARTICLES.map((a) => `${a.title} ${a.summary} ${a.keywords.join(" ")} ${blocksText(a.body)}`).join(" ")
-  + WHATS_NEW.map((e) => `${e.title} ${e.items.join(" ")}`).join(" ");
+  + WHATS_NEW.map((e) => `${e.title} ${e.items.map(itemText).join(" ")}`).join(" ");
 
 describe("help content", () => {
   it("has every article the brief lists", () => {
     const titles = HELP_ARTICLES.map((a) => a.title);
     for (const t of ["Getting started", "Account security", "Vault recovery key and trusted contacts", "Safety tools", "Reporting and appeals",
       "Notifications", "Privacy checkup and your data", "Accessibility and language", "Keyboard shortcuts", "Connect your AI", "Contact us",
-      "Chat and secure messages", "The feed", "Groups and AI agents in groups", "Matching and connect requests", "Your profile and who sees each field"]) {
+      "Chat", "The feed", "Groups", "Matching and connect requests", "Your profile and who sees each field"]) {
       expect(titles).toContain(t);
     }
     expect(new Set(HELP_ARTICLES.map((a) => a.slug)).size).toBe(HELP_ARTICLES.length);
@@ -117,15 +119,53 @@ describe("components", () => {
   });
 
   it("HelpSearch filters", async () => {
+    setMockFeatures({ vault: "ga" });
     render(<HelpSearch />);
     await userEvent.type(screen.getByLabelText("Search help"), "recovery key");
-    expect(screen.getByRole("link", { name: "Vault recovery key and trusted contacts" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Vault recovery key and trusted contacts" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "The feed" })).toBeNull();
+  });
+
+  it("lists no article about a switched-off feature at launch", async () => {
+    render(<HelpSearch />);
+    await screen.findByRole("link", { name: "Getting started" });
+    await new Promise((r) => setTimeout(r, 50));
+    for (const name of ["Vault recovery key and trusted contacts", "Connect your AI"]) {
+      expect(screen.queryByRole("link", { name }), name).toBeNull();
+    }
+    expect(screen.getByRole("link", { name: "Groups" })).toBeInTheDocument();
+  });
+
+  it("an article leaves out the parts about switched-off features, and an off article is not shown", async () => {
+    const { unmount } = render(await HelpArticlePage({ params: Promise.resolve({ slug: "chat-and-secure-messages" }) }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.body.textContent).not.toMatch(/secure messages/i);
+    unmount();
+    render(await HelpArticlePage({ params: Promise.resolve({ slug: "connect-your-ai" }) }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Not available yet" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/ChatGPT/);
+  });
+
+  it("shows those parts once the feature is on", async () => {
+    setMockFeatures({ securemsg: "ga", byoagent: "ga" });
+    const { unmount } = render(await HelpArticlePage({ params: Promise.resolve({ slug: "chat-and-secure-messages" }) }));
+    expect(await screen.findByRole("heading", { name: "Secure messages" })).toBeInTheDocument();
+    unmount();
+    render(await HelpArticlePage({ params: Promise.resolve({ slug: "connect-your-ai" }) }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Connect your AI" })).toBeInTheDocument();
+  });
+
+  it("What's new lists no switched-off feature at launch", async () => {
+    render(<WhatsNewPage />);
+    await screen.findByRole("heading", { name: "Help, safety and account tools" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.body.textContent).not.toMatch(/vault|secure messages|reputation|surveys|AI assistant/i);
   });
 
   it("renders an article page and 404s unknown slugs", async () => {
     render(await HelpArticlePage({ params: Promise.resolve({ slug: "keyboard-shortcuts" }) }));
-    expect(screen.getByRole("heading", { level: 1, name: "Keyboard shortcuts" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Keyboard shortcuts" })).toBeInTheDocument();
     await expect(HelpArticlePage({ params: Promise.resolve({ slug: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 

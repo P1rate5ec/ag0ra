@@ -12,6 +12,12 @@ Learner (deterministic, documented in README): each outcome has a label weight
     w_f = default_f * clip(1 + LR * sum(label * (x_f - mean_f)) / sum(|label|), MIN_MULT, MAX_MULT)
 so features that are higher on positive outcomes than on average gain weight, and vice versa.
 Until MIN_OUTCOMES outcomes exist the defaults are used.
+
+`sim` is the cosine CALIBRATED to the embedder: (cosine - floor) / (1 - floor), clipped to [0, 1], where the floor
+is the cosine of two unrelated texts for that model (`similarity_floor` on the embedder; 0 for the word-overlap
+stand-in, whose unrelated texts score about 0). Without it a model whose unrelated texts already score 0.6 lets the
+fixed bonuses (cross-field, shared methods/topics) outweigh real similarity: found on the test server 2026-12-10,
+a same-field near-twin (cosine 0.93) ranked below twenty cross-field strangers.
 """
 from __future__ import annotations
 
@@ -71,6 +77,24 @@ def complement_items(viewer: Fingerprint, other: Fingerprint) -> list[str]:
     return [m for m in (other.methods or []) if needs & set(m.split()) and m not in (viewer.methods or [])]
 
 
+# Evaluation override for the similarity floor (None: the active embedder's own `similarity_floor`).
+SIM_FLOOR: float | None = None
+
+
+def sim_floor() -> float:
+    if SIM_FLOOR is not None:
+        return SIM_FLOOR
+    from agora.core.embeddings import get_embedder
+
+    return float(getattr(get_embedder(), "similarity_floor", 0.0) or 0.0)
+
+
+def calibrate(sim: float, floor: float) -> float:
+    if floor <= 0.0:
+        return max(0.0, float(sim))
+    return min(1.0, max(0.0, (float(sim) - floor) / (1.0 - floor)))
+
+
 def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None) -> dict:
     if sim is None:
         sim = cosine(viewer.vector, other.vector) if viewer.vector and other.vector else 0.0
@@ -79,7 +103,7 @@ def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None) 
     shared_c = set(viewer.coauthors or []) & set(other.coauthors or [])
     comp = complement_items(viewer, other)
     return {
-        "sim": max(0.0, float(sim)),
+        "sim": calibrate(float(sim), sim_floor()),
         "cross": cross_field(viewer, other),
         "methods": _cap(len(shared_m), 3),
         "topics": _cap(len(shared_t), 3),

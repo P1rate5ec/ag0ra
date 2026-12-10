@@ -28,7 +28,10 @@ def rank_for_you(db: Session, user_id: str, limit: int = 40, weights: Weights | 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     posts = db.execute(select(FeedPost).where(FeedPost.user_id == user_id)).scalars().all()
     ends = db.execute(select(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id)).scalars().all()
+    from .foryou import prefs
+
     return {
+        "for_you": prefs.export(db, user_id),
         "posts": [{"status_id": p.status_id, "text": p.text, "visibility": p.visibility, "posted_at": p.posted_at} for p in posts],
         "dead_ends": [{"id": d.id, "title": d.title, "body": d.body, "methods": d.methods, "visibility": d.visibility,
                        "created_at": d.created_at} for d in ends],
@@ -39,6 +42,10 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(FeedPost).where(FeedPost.user_id == user_id))
     db.execute(delete(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id))
     from sqlalchemy import update
+
+    from .foryou import prefs
+
+    prefs.erase(db, user_id)
 
     from .models import FeedDiscussion
 

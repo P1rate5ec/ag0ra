@@ -8,6 +8,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
 import { VisibilitySelect } from "@/components/VisibilitySelect";
 import { FeedLinkCard } from "@/components/FeedLink";
+import { FeedSettingsSection } from "@/components/feed/FeedSettings";
 import { CodePrefsSection } from "@/components/CodePrefs";
 import { Glyph } from "@/components/Glyph";
 import { ReputationSettingsSection } from "@/components/Reputation";
@@ -42,14 +43,13 @@ export default function SettingsPage() {
     return feed ? { feed, reason: q.get("reason") ?? undefined } : null;
   });
   const p = useApi(() => profile.me());
-  const ai = useApi(() => agents.settings());
   const prefs = useApi(() => notifications.prefs());
   const features = useFeatures();
   return (
     <>
       <PageHeader title={t("settings.title")} />
       <nav className="row settings-jump small" aria-label="Settings sections">
-        {[["#security", "Security"], ["#safety", "Safety"], ["#notification-extras", "Pause and quiet hours"],
+        {[["#security", "Security"], ["#safety", "Safety"], ["#feed", "Home feed"], ["#notification-extras", "Pause and quiet hours"],
           ["#accessibility", "Accessibility"], ["#data", "Your data"], ...(isEnabled(features.data, "vault") ? [["#vault-recovery", "Vault recovery"]] : [])].map(([href, label]) => <a key={href} href={href}>{label}</a>)}
       </nav>
       <div className="stack">
@@ -59,8 +59,9 @@ export default function SettingsPage() {
         <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
         <Async state={p}>{(prof) => <PrivacySection initial={prof} />}</Async>
         <SafetySection />
-        <WhenEnabled module="agents"><Async state={ai}>{(s) => <AiSection initial={s} />}</Async></WhenEnabled>
-        <Async state={prefs}>{(s) => <NotifSection initial={s} />}</Async>
+        <FeedSettingsSection />
+        <WhenEnabled module="agents"><AiSettings /></WhenEnabled>
+        <Async state={prefs}>{(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} />}</Async>
         <NotificationExtrasSection />
         <LanguageSection />
         <AccessibilitySection />
@@ -73,33 +74,61 @@ export default function SettingsPage() {
   );
 }
 
-function Saved({ msg }: { msg: string | null }) {
-  return <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>;
+function Saved({ msg, error }: { msg: string | null; error?: string | null }) {
+  return (
+    <>
+      {error && <p role="alert" className="alert alert-error small">{error}</p>}
+      <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
+    </>
+  );
+}
+
+/** Saves a settings card: the confirmation, or what went wrong (a refusal or no connection), never silence. */
+function useSave(): { msg: string | null; error: string | null; save: (fn: () => Promise<unknown>, done: string) => Promise<void> } {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function save(fn: () => Promise<unknown>, done: string) {
+    setMsg(null);
+    setError(null);
+    try {
+      await fn();
+      setMsg(done);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save. Try again.");
+    }
+  }
+  return { msg, error, save };
 }
 
 function PrivacySection({ initial }: { initial: Profile }) {
   const t = useT();
   const [vis, setVis] = useState(initial.visibility);
-  const [msg, setMsg] = useState<string | null>(null);
+  const { msg, error, save } = useSave();
   return (
-    <form id="privacy" className="card stack" aria-labelledby="privacy-h" onSubmit={async (e) => { e.preventDefault(); await profile.update({ visibility: vis }); setMsg(t("settings.privacy.saved")); }}>
+    <form id="privacy" className="card stack" aria-labelledby="privacy-h" onSubmit={(e) => { e.preventDefault(); void save(() => profile.update({ visibility: vis }), t("settings.privacy.saved")); }}>
       <h2 id="privacy-h" className="gh"><Glyph k="key" />{t("settings.privacy.title")}</h2>
       <p className="small muted">{t("settings.privacy.intro")}</p>
       {VIS_FIELDS.map((f) => (
         <VisibilitySelect key={f} id={`set-vis-${f}`} label={t(`field.${f}` as MessageKey)} value={vis[f] ?? "public"} onChange={(v) => setVis({ ...vis, [f]: v })} />
       ))}
       <div className="row"><button className="btn btn-primary btn-sm" type="submit">{t("settings.privacy.save")}</button></div>
-      <Saved msg={msg} />
+      <Saved msg={msg} error={error} />
     </form>
   );
+}
+
+/** Loads the AI settings only when the agents module is on (its routes answer 404 while it is off). */
+function AiSettings() {
+  const ai = useApi(() => agents.settings());
+  return <Async state={ai}>{(s) => <AiSection initial={s} />}</Async>;
 }
 
 function AiSection({ initial }: { initial: AiSettings }) {
   const t = useT();
   const [s, setS] = useState(initial);
-  const [msg, setMsg] = useState<string | null>(null);
+  const { msg, error, save } = useSave();
   return (
-    <form id="ai" className="card stack" aria-labelledby="ai-h" onSubmit={async (e) => { e.preventDefault(); await agents.update(s); setMsg(t("settings.ai.saved")); }}>
+    <form id="ai" className="card stack" aria-labelledby="ai-h" onSubmit={(e) => { e.preventDefault(); void save(() => agents.update(s), t("settings.ai.saved")); }}>
       <h2 id="ai-h" className="gh"><Glyph k="know" />{t("settings.ai.title")}</h2>
       <p className="small muted">{t("settings.ai.intro")}</p>
       <label className="check"><input type="checkbox" checked={s.ai_opt_in} onChange={(e) => setS({ ...s, ai_opt_in: e.target.checked })} />
@@ -109,7 +138,7 @@ function AiSection({ initial }: { initial: AiSettings }) {
       <label className="check"><input type="checkbox" checked={s.allow_rooms} onChange={(e) => setS({ ...s, allow_rooms: e.target.checked })} />
         <span>{t("settings.ai.rooms")}</span></label>
       <div className="row"><button className="btn btn-primary btn-sm" type="submit">{t("settings.ai.save")}</button></div>
-      <Saved msg={msg} />
+      <Saved msg={msg} error={error} />
     </form>
   );
 }
@@ -119,25 +148,27 @@ const COMMON_KINDS = [
   "connect_request", "request_accepted", "chat.message", "feed.mention", "feed.follow", "group_invite",
   "group_join_request", "escrow_funded", "escrow_delivered",
 ];
+/** Kinds that belong to a feature module: listed only while that module is on for the member. */
+const KIND_MODULE: Record<string, string> = { escrow_funded: "escrow", escrow_delivered: "escrow" };
 
-function NotifSection({ initial }: { initial: NotificationPrefs }) {
+function NotifSection({ initial, enabled }: { initial: NotificationPrefs; enabled: (module: string) => boolean }) {
   const t = useT();
   const [kinds, setKinds] = useState(initial.kinds);
   const [includeBody, setIncludeBody] = useState(initial.push_include_body);
-  const [msg, setMsg] = useState<string | null>(null);
+  const { msg, error, save } = useSave();
   const flag = (k: string, ch: keyof ChannelFlags) => kinds[k]?.[ch] ?? initial.defaults[ch];
   const setFlag = (k: string, ch: keyof ChannelFlags, v: boolean) => setKinds({ ...kinds, [k]: { ...kinds[k], [ch]: v } });
   return (
-    <form id="notifications" className="card stack" aria-labelledby="notif-h" onSubmit={async (e) => {
+    <form id="notifications" className="card stack" aria-labelledby="notif-h" onSubmit={(e) => {
       e.preventDefault();
-      await notifications.setPrefs({ kinds, push_include_body: includeBody });
-      setMsg(t("settings.notif.saved"));
+      void save(() => notifications.setPrefs({ kinds, push_include_body: includeBody }), t("settings.notif.saved"));
     }}>
       <h2 id="notif-h" className="gh"><Glyph k="report" />{t("settings.notif.title")}</h2>
       <label className="check"><input type="checkbox" checked={includeBody} onChange={(e) => setIncludeBody(e.target.checked)} />
         <span>{t("settings.notif.body")}</span></label>
       <p className="small muted">{t("settings.notif.defaults")}</p>
-      {[...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))].map((k) => (
+      {[...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
+        .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k])).map((k) => (
         <fieldset key={k} className="row">
           <legend>{COMMON_KINDS.includes(k) ? t(`settings.notif.kind.${k}` as MessageKey) : k}</legend>
           {(["in_app", "push", "email_digest"] as const).map((ch) => (
@@ -147,7 +178,7 @@ function NotifSection({ initial }: { initial: NotificationPrefs }) {
         </fieldset>
       ))}
       <div className="row"><button className="btn btn-primary btn-sm" type="submit">{t("settings.notif.save")}</button></div>
-      <Saved msg={msg} />
+      <Saved msg={msg} error={error} />
     </form>
   );
 }

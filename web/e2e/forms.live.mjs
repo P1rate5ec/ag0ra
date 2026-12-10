@@ -1,7 +1,9 @@
 // Live check of the registry screens fixed after the review of 736d350 (LIVE-06x): opens each screen in Chromium as a
 // signed-in Keycloak member against the REAL API (fresh database, feature flags on) and submits its main form once,
-// asserting a 2xx from the API; group-scoped lists that used to 422 must load. Also checks the age gate (a member who
-// has not confirmed gets 403 on group create) and group join requests. Run by scripts/live_forms.sh; skipped (exit 0)
+// asserting a 2xx from the API; group-scoped lists that used to 422 must load. Launch-aware: the server's GET
+// /v1/features decides; a screen whose module is switched off is not submitted (that would only test a 404) but must
+// show "Not available yet" and must not be linked; nothing off is counted as a pass of its form. Also checks the
+// age gate (a member who has not confirmed gets 403 on group create) and group join requests. Run by scripts/live_forms.sh; skipped (exit 0)
 // without its env vars. The exit code is the number of failed steps.
 //   AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_KEYCLOAK_URL, AGORA_LIVE_WEB_PASSWORD
 import { createRequire } from "node:module";
@@ -35,6 +37,16 @@ async function step(name, fn) {
   }
 }
 const check = (c, m) => { if (!c) throw new Error(m); };
+let FEATURES = null;  // GET /v1/features for ada: { modules: { name: channel } }
+const offChecked = new Set();
+/** A switched-off screen opened directly: the route guard shows "Not available yet" and nothing links to it. (The API
+ * side, 404 for every route of an off module, is tested in services/tests/release and by the sweep walk.) */
+async function offScreen(m, slug) {
+  const { page } = m;
+  await page.goto(`${WEB}/${slug}`);
+  await page.getByRole("heading", { name: "Not available yet" }).waitFor({ timeout: 20000 });
+  check((await page.locator(`a[href="/${slug}"]`).count()) === 0, `/${slug} is linked on the page while its module is off`);
+}
 
 async function member(browser, username) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
@@ -151,6 +163,8 @@ await step("age gate: a member who has not done the age check cannot create a gr
   const t = await ada.page.evaluate(() => document.body.innerText);
   check(!/18|adult/i.test(t), "the sign-in page mentions an age");
 }));
+FEATURES = (await apiAs(ada.page, "GET", "/features").catch(() => ({ body: null }))).body;
+console.log(`  features on for ada: ${Object.keys(FEATURES?.modules ?? {}).sort().join(", ") || "(could not read /v1/features)"}`);
 await step("bea and cy sign in and do the age check", async () => { await signIn(bea); await signIn(cy); });
 await step("setup: bea connects with ada; bea has a group ada is not in", async () => {
   const r = await apiAs(bea.page, "POST", "/requests", { to_user_id: ada.id, note: "Hello Ada, shall we work together on soils?" });
@@ -166,7 +180,8 @@ await step("groups: ada creates a group with bea from Chats & groups", async () 
   await page.goto(`${WEB}/chats`);
   await page.getByRole("button", { name: "New group" }).click();
   await page.getByLabel("Group name", { exact: true }).fill(G.ada);
-  await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
+  // scoped to the form: the chat list above also names Bea (its rows are labelled by the person)
+  await page.getByRole("form", { name: "New group" }).getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   const resp = page.waitForResponse((r) => r.url() === `${API}/v1/groups` && r.request().method() === "POST");
   await page.getByRole("button", { name: "Create group" }).click();
   const r = await resp;
@@ -178,7 +193,8 @@ await step("groups: ada creates a group with bea from Chats & groups", async () 
 await step("groups: cy asks to join Ada lab, ada approves on the group page", async () => {
   const { page } = cy;
   await page.goto(`${WEB}/chats`);
-  await page.getByLabel("Group id").fill(st.adaGroup);
+  check(st.adaGroup, "no group from the step before");
+  await page.getByLabel("Invite link or group name").fill(st.adaGroup);  // the old id path still works
   const resp = page.waitForResponse((r) => r.url().endsWith("/join-requests") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Ask to join" }).click();
   check((await resp).status() === 201, "join request not 201");
@@ -220,15 +236,32 @@ const cases = [
   ["missing-piece: post a missing piece", ada, { slug: "missing-piece", form: "Post a missing piece", values: { title: `Need a crystallographer ${RUN}` } }],
   ["payments: new split plan", ada, { slug: "payments", group: G.ada, form: "New split plan", values: { monthly_amount_minor: 2000 } }],
 ];
+const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
+  governance: "governance", "paper-rooms": "paperrooms", workspaces: "workspaces", assists: "assists", "neutral-ground": "neutralground",
+  "many-hands": "manyhands", "settle-it": "settleit", "pro-am": "proam", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear",
+  "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", score: "score", "outside-testers": "outsidetesters",
+  "look-then-pay": "lookthenpay", "if-we-vanish": "ifwevanish", "favor-loops": "favorloops", "anomaly-drawer": "anomaly",
+  "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss", publishing: "publishing",
+  "making-of": "makingof", "signed-skills": "signedskills" };
+const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
+const skipped = [];
+async function offOrRun(name, slug, run) {
+  if (isOn(slug)) return step(name, run);
+  skipped.push(name);
+  console.log(`OFF  ${name} (module ${MODULE[slug]} is switched off on this server)`);
+  if (offChecked.has(slug)) return;
+  offChecked.add(slug);
+  await step(`${slug}: hidden while ${MODULE[slug]} is off ("Not available yet", not linked)`, () => offScreen(ada, slug));
+}
 for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
-  await step(name, () => submit(who, { ...spec, values }));
+  await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
 for (const slug of ["near-miss", "publishing", "making-of", "signed-skills"])
-  await step(`${slug}: group lists load (group_id / target query)`, () => lists(ada, slug, G.ada));
+  await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} passed`);
+console.log(`\n${results.length - failed.length}/${results.length} passed; ${skipped.length} form checks not run because their module is off`);
 for (const f of failed) console.log(`  FAIL ${f.name}: ${f.why}`);
 process.exit(failed.length);

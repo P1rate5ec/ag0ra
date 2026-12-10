@@ -112,6 +112,9 @@ x-agora-bridges: &agora-bridges
   AGORA_CHAT_SAFETY_ENFORCE: ${AGORA_CHAT_SAFETY_ENFORCE:-strict}
   # The chat web app as members' browsers reach it (chat/links.py deep links).
   AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://chat.${DOMAIN}}
+  # Home "For you" ranking (feed/foryou): classic = the launch ranker (default); personal = the personalised
+  # pipeline with "Why this post?" (docs/feed/for-you-design.md). Switch back at any time; no data is lost.
+  AGORA_FEED_FOR_YOU: ${AGORA_FEED_FOR_YOU:-classic}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional
@@ -277,6 +280,9 @@ services:
     environment:
       <<: *agora-base
       DOCKER_HOST: ${AGORA_EXEC_DOCKER_HOST:-}
+      # Not in agora-base, but the production settings check refuses to start without Agora's own Jitsi (found on
+      # the test server 2026-12-10: exec-worker restarted forever with the meet.jit.si default).
+      AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
     command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@exec"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -334,6 +340,7 @@ services:
       SMTP_USER: ${SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
+      SMTP_AUTH: ${SMTP_AUTH:-true}  # realm import: "false" for a relay without a login (the test server's mail catcher)
     volumes:
       - ./keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
     networks: [edge, app, data]

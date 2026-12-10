@@ -2,13 +2,14 @@
 import type { Profile } from "@/lib/api/profile";
 import type { Work } from "@/lib/api/integrations";
 import type { FeedStatus } from "@/lib/api/feed";
-import { useT } from "@/lib/i18n";
+import { isMessageKey, useT } from "@/lib/i18n";
 import { Avatar, Tags } from "./ui";
 
 export function ProfileView({ p, works, posts, actions }: {
   p: Profile; works?: Work[]; posts?: FeedStatus[]; actions?: React.ReactNode;
 }) {
   const t = useT();
+  const career = p.career_stage ? (isMessageKey(`ob.career.${p.career_stage}`) ? t(`ob.career.${p.career_stage}` as never) : p.career_stage) : "";
   return (
     <div className="stack">
       <section className="card stack" aria-labelledby="pv-name">
@@ -17,7 +18,7 @@ export function ProfileView({ p, works, posts, actions }: {
             <Avatar name={p.display_name} large />
             <div>
               <h1 id="pv-name" style={{ margin: 0 }}>{p.display_name}</h1>
-              <span className="muted">{[p.career_stage, p.fields.join(", ")].filter(Boolean).join(" · ")}</span>
+              <span className="muted">{[career, p.fields.join(", ")].filter(Boolean).join(" · ")}</span>
               {p.mastodon_acct && <div className="small muted">@{p.mastodon_acct}</div>}
             </div>
           </div>

@@ -13,6 +13,11 @@ paths = [
   '''web/src/lib/securemsg/__fixtures__/py-vector\.json''',
   '''web/src/lib/vault/__tests__/vectors\.json''',
   '''mobile/test/agora/fixtures/vault_v1\.json''',
+  # Reviewed 2026-12-10 (public-copy CI): fixed test vectors and dummy tokens used only by tests
+  '''mobile/test/agora/vault_keys_test\.dart''',
+  '''web/src/lib/crypto/__tests__/recovery-vectors\.json''',
+  '''web/src/components/groups/__tests__/groupjoin\.test\.tsx''',
+  '''services/tests/vault/test_recovery\.py''',
   # Upstream mobile app example data (fake API keys)
   '''mobile/test/example_data\.dart''',
   # Throwaway local test harness (containers on the build machine only, never deployed)

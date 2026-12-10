@@ -3,6 +3,9 @@
 // exchange an encrypted, disappearing message and compare safety numbers; the server only ever holds ciphertext. Then a
 // free group poll: ada builds and publishes it, bea answers, ada closes it and sees the minimum-count rule (1 < 3).
 // Run by scripts/live_screens.sh; skipped (exit 0) without its env vars. The exit code is the number of failed steps.
+// Launch-aware: both features are switched off at launch (docs/RELEASE.md). The walk reads GET /v1/features; while a
+// module is off its steps are not run (listed as OFF, never counted as passes) and the walk checks instead that its
+// screen shows "Not available yet" and that the API refuses it with 404.
 //   AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_KEYCLOAK_URL, AGORA_LIVE_WEB_PASSWORD, AGORA_LIVE_WEB_SHOTS
 import { createRequire } from "node:module";
 
@@ -15,7 +18,6 @@ const PASSWORD = env.AGORA_LIVE_WEB_PASSWORD;
 // Overridable so a deployment can use fresh members per run (infra/deploy/test-server/e2e.sh).
 const ADA_U = env.AGORA_LIVE_ADA || "weblive-ada";
 const BEA_U = env.AGORA_LIVE_BEA || "weblive-bea";
-const CY_U = env.AGORA_LIVE_CY || "forms-cy";
 const SHOTS = env.AGORA_LIVE_WEB_SHOTS || "/tmp/agora-screens/shots";
 if (!(WEB && API && KC && PASSWORD)) {
   console.log("SKIP: needs the live-local harness (scripts/live_screens.sh)");
@@ -39,6 +41,26 @@ async function step(name, fn) {
   }
 }
 const check = (c, m) => { if (!c) throw new Error(m); };
+let FEATURES = null;
+const offSteps = [];
+/** Run `fn` as a step when `module` is on for this member; otherwise record it as not run. */
+async function gated(module, name, fn) {
+  if (FEATURES?.modules?.[module]) return step(name, fn);
+  offSteps.push(name);
+  console.log(`OFF  ${name} (module ${module} is switched off on this server)`);
+}
+/** While a module is off: its page shows "Not available yet", nothing links to it, and its API answers 404. */
+async function hiddenWhileOff(module, path, probe) {
+  if (FEATURES?.modules?.[module]) return;
+  await step(`${module}: hidden while off (${path} shows "Not available yet", GET ${probe} is 404)`, async () => {
+    const { page } = ada;
+    await page.goto(`${WEB}${path}`);
+    await page.getByRole("heading", { name: "Not available yet" }).waitFor({ timeout: 20000 });
+    check((await page.locator(`a[href="${path}"]`).count()) === 0, `${path} is linked while ${module} is off`);
+    const r = await apiAs(page, "GET", probe);
+    check(r.status === 404, `GET ${probe} -> ${r.status}`);
+  });
+}
 
 async function member(browser, username) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -104,12 +126,17 @@ await step("both members sign in; bea connects with ada", async () => {
   check(a.status < 300, `accept ${a.status}`);
 });
 
-await step("secure: API reports OpenPGP only (post-quantum off)", async () => {
+FEATURES = (await apiAs(ada.page, "GET", "/features").catch(() => ({ body: null }))).body;
+console.log(`  features on: ${Object.keys(FEATURES?.modules ?? {}).sort().join(", ") || "(could not read /v1/features)"}`);
+await hiddenWhileOff("securemsg", "/secure", "/securemsg/config");
+await hiddenWhileOff("surveys", "/surveys", "/surveys/mine");
+
+await gated("securemsg", "secure: API reports OpenPGP only (post-quantum off)", async () => {
   const r = await apiAs(ada.page, "GET", "/securemsg/config");
   check(r.status === 200 && r.body.pq_enabled === false && r.body.suites.join() === "openpgp", JSON.stringify(r.body));
 });
 
-await step("secure: both set up a device in the browser; only public keys reach the server", async () => {
+await gated("securemsg", "secure: both set up a device in the browser; only public keys reach the server", async () => {
   await setUpDevice(ada, `ada passphrase ${RUN}`);
   check(await ada.page.getByLabel("Encryption").count() === 0, "post-quantum choice shown while off");
   await setUpDevice(bea, `bea passphrase ${RUN}`);
@@ -118,7 +145,7 @@ await step("secure: both set up a device in the browser; only public keys reach 
   await ada.page.screenshot({ path: `${SHOTS}/secure-unlocked.png`, fullPage: true });
 });
 
-await step("secure: ada sends a disappearing message; the mailbox holds only a PGP MESSAGE", async () => {
+await gated("securemsg", "secure: ada sends a disappearing message; the mailbox holds only a PGP MESSAGE", async () => {
   const { page } = ada;
   await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   await page.getByRole("button", { name: "Start" }).click();
@@ -135,7 +162,7 @@ await step("secure: ada sends a disappearing message; the mailbox holds only a P
   check(item && item.ciphertext.startsWith("-----BEGIN PGP MESSAGE-----") && !JSON.stringify(inbox.body).includes("soil samples"), "inbox not ciphertext-only");
 });
 
-await step("secure: bea decrypts it, sees the expiry, and both see the same safety number", async () => {
+await gated("securemsg", "secure: bea decrypts it, sees the expiry, and both see the same safety number", async () => {
   const { page } = bea;
   await page.getByRole("button", { name: "Check for messages" }).click();
   await page.getByRole("button", { name: new RegExp(`${ADA_U} ${RUN}`) }).click();
@@ -153,7 +180,7 @@ await step("secure: bea decrypts it, sees the expiry, and both see the same safe
   await page.screenshot({ path: `${SHOTS}/secure-conversation.png`, fullPage: true });
 });
 
-await step("secure: bea replies; ada reads it; delivered items are deleted from the server", async () => {
+await gated("securemsg", "secure: bea replies; ada reads it; delivered items are deleted from the server", async () => {
   const thread = bea.page.getByRole("region", { name: /Conversation with/ });
   await thread.getByLabel("Message", { exact: true }).fill(`great, thanks ${RUN}`);
   await thread.getByRole("button", { name: "Send encrypted" }).click();
@@ -165,7 +192,7 @@ await step("secure: bea replies; ada reads it; delivered items are deleted from 
   check(left.body.items.length === 0, "ada's mailbox not emptied after ack");
 });
 
-await step("secure: after reload the device unlocks with the passphrase and keeps the conversation", async () => {
+await gated("securemsg", "secure: after reload the device unlocks with the passphrase and keeps the conversation", async () => {
   const { page } = ada;
   await page.reload();
   await page.getByLabel("Passphrase").fill(`ada passphrase ${RUN}`);
@@ -175,7 +202,7 @@ await step("secure: after reload the device unlocks with the passphrase and keep
   await page.getByRole("list", { name: "Messages" }).getByText(`great, thanks ${RUN}`).waitFor();
 });
 
-await step("surveys: ada builds and publishes a free group poll", async () => {
+await gated("surveys", "surveys: ada builds and publishes a free group poll", async () => {
   const g = await apiAs(ada.page, "POST", "/groups", { name: `Poll group ${RUN}`, member_ids: [bea.id] });
   check(g.status === 201, `group ${g.status}`);
   const { page } = ada;
@@ -203,7 +230,7 @@ await step("surveys: ada builds and publishes a free group poll", async () => {
   await page.getByText("live", { exact: true }).waitFor();
 });
 
-await step("surveys: bea answers anonymously from the Answer tab", async () => {
+await gated("surveys", "surveys: bea answers anonymously from the Answer tab", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/surveys`);
   await page.getByRole("link", { name: `Which paper next ${RUN}` }).click();
@@ -218,7 +245,7 @@ await step("surveys: bea answers anonymously from the Answer tab", async () => {
   await page.screenshot({ path: `${SHOTS}/survey-answered.png`, fullPage: true });
 });
 
-await step("surveys: ada closes it; one answer is below the minimum of 3, so no totals are shown", async () => {
+await gated("surveys", "surveys: ada closes it; one answer is below the minimum of 3, so no totals are shown", async () => {
   const { page } = ada;
   await page.goto(`${WEB}/surveys/${st.poll}`);
   await page.getByText("Results appear when the poll closes").or(page.getByText(/Group poll results appear/)).first().waitFor();
@@ -227,7 +254,7 @@ await step("surveys: ada closes it; one answer is below the minimum of 3, so no 
   await page.screenshot({ path: `${SHOTS}/survey-results.png`, fullPage: true });
 });
 
-await step("surveys: the ad review tab is hidden from members and the queue answers 403", async () => {
+await gated("surveys", "surveys: the ad review tab is hidden from members and the queue answers 403", async () => {
   await ada.page.goto(`${WEB}/surveys`);
   check(await ada.page.getByRole("tab", { name: "Ad review" }).count() === 0, "ad review tab visible to a member");
   const r = await apiAs(ada.page, "GET", "/surveys/review/queue");
@@ -236,5 +263,5 @@ await step("surveys: the ad review tab is hidden from members and the queue answ
 
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;
-console.log(`${results.length - failed}/${results.length} passed`);
+console.log(`${results.length - failed}/${results.length} passed; ${offSteps.length} steps not run because their module is off`);
 process.exit(failed);

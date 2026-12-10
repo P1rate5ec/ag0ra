@@ -36,6 +36,21 @@ def test_posts_fall_back_to_feed_index(client, db, make_user, monkeypatch):
     assert [r["id"] for r in _search(client, me, "kelp", "posts")["results"]] == ["s1"]
 
 
+def test_posts_index_matches_every_word_not_only_the_exact_phrase(client, db, make_user, monkeypatch):
+    me, ann = make_user("Me"), make_user("Ann")
+    monkeypatch.delattr(bridge.FakeSocialBridge, "search_statuses")
+    db.add(FeedPost(status_id="s1", account_id=ann.mastodon_account_id, user_id=ann.id,
+                    text="Drought shifts mycorrhizal hubs, field note 7"))
+    db.add(FeedPost(status_id="s2", account_id=ann.mastodon_account_id, user_id=ann.id, text="Mycorrhizal hubs in wet years"))
+    db.add(FeedPost(status_id="s3", account_id=ann.mastodon_account_id, user_id=ann.id, text="Drought, hubs, mycorrhizal: hidden",
+                    visibility="private"))
+    db.commit()
+    assert [r["id"] for r in _search(client, me, "mycorrhizal drought", "posts")["results"]] == ["s1"]
+    hits = _search(client, me, "mycorrhizal hubs", "posts")["results"]
+    assert {r["id"] for r in hits} == {"s1", "s2"}
+    assert _search(client, me, "100%_drought", "posts")["results"] == []  # wildcards stay literal
+
+
 def test_papers_deduped_and_anonymous(client, db, make_user):
     me, ann, bob, bad = make_user("Me"), make_user("Ann"), make_user("Bob"), make_user("Bad")
     for u in (ann, bob, me):

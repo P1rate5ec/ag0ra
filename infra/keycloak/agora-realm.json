@@ -45,7 +45,7 @@
     "host": "${SMTP_HOST}",
     "port": "${SMTP_PORT}",
     "from": "${SMTP_FROM}",
-    "auth": "true",
+    "auth": "${SMTP_AUTH:true}",
     "user": "${SMTP_USER}",
     "password": "${SMTP_PASSWORD}",
     "starttls": "true"

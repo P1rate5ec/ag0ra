@@ -69,3 +69,18 @@ def test_evaluate_reports_cluster_interval_as_headline_and_naive_as_labelled():
     json.dumps(r, default=str)
     md = render_markdown(r)
     assert "cluster-bootstrap" in md and "Naive per-query interval" in md and "excluded for an incomplete" in md
+
+
+def test_known_collaborator_lines_flag_degenerate_cluster_intervals():
+    """Regression (real compbio slice, 2026-12-10): in the cold-network run prior co-author edges join almost every
+    query into one component; the report printed 'recall@10 0.101 [0.101, 0.101]' (1 cluster) as if it were exact."""
+    ds = build_synthetic(seed=3, n_fields=3, topics_per_field=2, authors_per_topic=6)
+    r = evaluate(ds, [System("hashing", "production", HashingEmbedder(256), "hashing-stand-in", 256)],
+                 cutoff=2020, reps=50, seed=1)
+    pc = r["prior_check"]["hashing"]
+    for part in ("prior_coauthors", "new_coauthors_cold_network"):
+        for m in pc[part].values():
+            m["n_clusters"] = 1
+    md = render_markdown(r)
+    line = next(x for x in md.splitlines() if x.startswith("- hashing: prior co-authors"))
+    assert "1 cluster" in line and "unreliable" in line and "naive per-query" in line

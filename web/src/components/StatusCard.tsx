@@ -9,7 +9,9 @@ import { Avatar, timeAgo } from "./ui";
 import { CodeText } from "./CodeBlock";
 import { ConfirmButton } from "./Confirm";
 import { Composer } from "./feed/Composer";
+import { LessNote, WhyThisPost } from "./feed/WhyThisPost";
 import { Glyph } from "./Glyph";
+import { ReportPostForm } from "./feed/ReportPost";
 
 type Toggle = "like" | "repost" | "bookmark";
 const FIELD: Record<Toggle, { on: "favourited" | "reblogged" | "bookmarked"; count?: "favourites" | "reblogs" }> = {
@@ -33,7 +35,13 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   const [pending, setPending] = useState<Set<Toggle>>(new Set());
   const [err, setErr] = useState<string | null>(null);
   const [replying, setReplying] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  // The reply box (and its own message) closes once the reply is posted, so the card says so itself.
+  const [replied, setReplied] = useState(false);
   const [open, setOpen] = useState(detail || !initial.spoiler_text);
+  // For you feedback given on this card ("less" folds the card into a note with Undo).
+  const [feedback, setFeedback] = useState<"less" | "more" | null>(null);
   // A reloaded list brings fresh counts and state from the server (adjust state on a new prop, no effect needed).
   const [seen, setSeen] = useState(initial);
   if (seen !== initial) {
@@ -87,6 +95,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   }
 
   const threadHref = `/home/post/${encodeURIComponent(s.id)}`;
+  if (feedback === "less") return <LessNote statusId={s.id} onUndo={() => setFeedback(null)} />;
   return (
     <article className="card post" aria-labelledby={`p-${s.id}-who`}>
       {(s.boosted_by || s.timeline_id) && (
@@ -120,7 +129,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
         {s.media && s.media.length > 0 && <MediaGrid media={s.media} />}
       </div>
       <div className="post-acts" role="group" aria-label={t("post.actions")}>
-        <button type="button" className="act" aria-expanded={replying} onClick={() => setReplying((v) => !v)}>
+        <button type="button" className="act" aria-expanded={replying} onClick={() => { setReplied(false); setReplying((v) => !v); }}>
           <Glyph k="answer" />{t("post.reply")} <span className="n">{s.replies ?? 0}</span>
         </button>
         <button type="button" className="act" aria-pressed={!!s.favourited} disabled={pending.has("like")} onClick={() => toggle("like")}>
@@ -138,13 +147,21 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
           ? <Link className="act" href={`/chats/${encodeURIComponent(s.discuss_group_id)}`}>{t("post.discussion")}</Link>
           : <button type="button" className="act" onClick={discuss}>{t("post.discuss")}<span className="sr-only"> {t("post.discussHint")}</span></button>}
         {!detail && <Link className="act" href={threadHref}>{t("post.thread")}</Link>}
+        {!s.mine && !note && (
+          <button type="button" className="act" aria-expanded={reporting} aria-label={`${t("post.report")} ${t("post.reportHint", { name })}`}
+            onClick={() => setReporting((v) => !v)}>{t("post.report")}</button>
+        )}
         {s.mine && <ConfirmButton label={t("post.delete")} question={t("post.deleteAsk")} yesLabel={t("post.delete")} onConfirm={remove} className="btn-sm act" />}
       </div>
+      {s.why && !s.mine && !detail && <WhyThisPost statusId={s.id} why={s.why} name={name} feedback={feedback} onFeedback={setFeedback} />}
       <p className="sr-only" aria-live="polite">{pending.size ? t("post.working") : ""}</p>
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      {reporting && <ReportPostForm statusId={s.id} onDone={(m) => { setReporting(false); setNote(m); }} />}
+      {note && <p role="status" className="small muted">{note}</p>}
+      {replied && <p role="status" className="small muted">{t("post.replied")}</p>}
       {replying && (
         <Composer replyTo={s.id} parentAudience={s.visibility} autoFocus onCancel={() => setReplying(false)}
-          onPosted={(id) => { setReplying(false); setS((x) => ({ ...x, replies: (x.replies ?? 0) + 1 })); onReplied?.(id); }} />
+          onPosted={(id) => { setReplying(false); setReplied(true); setS((x) => ({ ...x, replies: (x.replies ?? 0) + 1 })); onReplied?.(id); }} />
       )}
     </article>
   );

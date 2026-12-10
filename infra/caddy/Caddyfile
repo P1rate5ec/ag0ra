@@ -151,17 +151,25 @@ social.{$DOMAIN} {
 	encode zstd gzip
 	# Third-pass N1: no outside probing of who is a member or what runs here. WebFinger, host-meta and nodeinfo are
 	# federation discovery, and federation is off (LIMITED_FEDERATION_MODE, no allowed domains): nobody outside needs
-	# them, so they answer 404 to everyone. The instance API names the engine and its version: only signed-in
-	# requests (bearer token or the engine's session cookie) reach it. Agora's API talks to the engine on the internal
-	# network (mastodon-web:3000), never through here. Engine settings stay untouched (the engine is unmodified).
+	# them, so they answer 404 to everyone. The instance API names the engine and its version: only a request with a
+	# token the engine ACCEPTS reaches it. A header that merely exists proves nothing (personas walk 2026-12-09: a
+	# forged "Authorization: Bearer x" or "Cookie: _mastodon_session=x" got 200 and the version), so the engine checks
+	# the token first (verify_credentials needs a valid one) and anything else answers 404. The engine's own web app
+	# sends its token as a bearer header, so signed-in pages keep working. Agora's API talks to the engine on the
+	# internal network (mastodon-web:3000), never through here. Engine settings stay untouched (unmodified engine).
 	@feed_discovery path /.well-known/webfinger /.well-known/webfinger/* /.well-known/host-meta /.well-known/host-meta.json /.well-known/nodeinfo /nodeinfo /nodeinfo/*
 	respond @feed_discovery 404
-	@feed_instance_anon {
-		path /api/v1/instance /api/v1/instance/* /api/v2/instance /api/v2/instance/*
-		not header Authorization *
-		not header_regexp Cookie _mastodon_session=
+	@feed_instance path /api/v1/instance /api/v1/instance/* /api/v2/instance /api/v2/instance/*
+	handle @feed_instance {
+		forward_auth engine-edge:8082 {
+			uri /api/v1/accounts/verify_credentials
+			@denied status 3xx 4xx 5xx
+			handle_response @denied {
+				respond 404
+			}
+		}
+		reverse_proxy engine-edge:8082
 	}
-	respond @feed_instance_anon 404
 	@streaming path /api/v1/streaming /api/v1/streaming/*
 	reverse_proxy @streaming mastodon-streaming:4000
 	# Web pages and API through the engine edge (infra/engine-brand/edge/production.conf), then mastodon-web:3000.

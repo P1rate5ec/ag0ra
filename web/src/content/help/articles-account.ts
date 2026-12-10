@@ -23,6 +23,7 @@ export const ACCOUNT: HelpArticle[] = [
   },
   {
     slug: "vault-recovery",
+    module: "vault",
     title: "Vault recovery key and trusted contacts",
     summary: "Keep access to your encrypted Idea Vault even if you lose your device.",
     keywords: ["vault", "recovery key", "trusted contacts", "lost device", "encryption", "backup", "keys"],

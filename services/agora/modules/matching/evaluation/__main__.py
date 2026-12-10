@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -27,7 +29,7 @@ def _quiet_logs() -> None:
         logging.getLogger(name).setLevel(logging.WARNING)
 
 
-def _systems(names: list[str], model: str):
+def _systems(names: list[str], model: str, vector_cache: str = ""):
     from agora.core.config import get_settings
     from agora.core.embeddings import HashingEmbedder
 
@@ -40,7 +42,7 @@ def _systems(names: list[str], model: str):
             out.append(System(n, "baseline", model="-"))
         elif n == "hashing":
             out.append(System(n, "production", HashingEmbedder(s.embedding_dim), "hashing-stand-in", s.embedding_dim))
-        elif n == "model":
+        elif n == "model" or re.fullmatch(r"model-(cap|chunk)\d+", n):
             name = model or s.embedding_model
             if not name:
                 out.append(System(n, "production", model="-", unavailable="no model: set AGORA_EMBEDDING_MODEL or "
@@ -54,14 +56,32 @@ def _systems(names: list[str], model: str):
                 continue
             from agora.core.embeddings_local import FastEmbedEmbedder
 
-            emb = FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None)
-            out.append(System(n, "production", emb, name, s.embedding_dim))
+            from .harness import MemoEmbedder
+
+            base = FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None)
+            label = name
+            if n != "model":  # labelled variant: only the text that reaches the model changes (see variants.py)
+                from .truncation import load_fastembed_tokenizer
+                from .variants import ChunkAverageEmbedder, TokenCappedEmbedder
+
+                kind, size = re.fullmatch(r"model-(cap|chunk)(\d+)", n).groups()  # type: ignore[union-attr]
+                tok = load_fastembed_tokenizer(name, s.embedding_cache_dir or None)
+                cls = TokenCappedEmbedder if kind == "cap" else ChunkAverageEmbedder
+                base = cls(base, tok, int(size))  # type: ignore[assignment]
+                label = (f"{name} (first {size} tokens only)" if kind == "cap"
+                         else f"{name} ({size}-token chunks, vectors averaged)")
+            disk = os.path.join(vector_cache, f"{n}.vectors.json") if vector_cache else None
+            out.append(System(n, "production", MemoEmbedder(base, disk), label, s.embedding_dim))
         else:
-            raise SystemExit(f"unknown system {n!r} (random, random-same-field, hashing, model)")
+            raise SystemExit(f"unknown system {n!r} (random, random-same-field, hashing, model, model-capN, model-chunkN)")
     return out
 
 
 def cmd_evaluate(a: argparse.Namespace) -> int:
+    if a.sim_floor is not None:
+        from .. import ranking
+
+        ranking.SIM_FLOOR = a.sim_floor
     from agora.main import load_modules
 
     from .evaluate import evaluate
@@ -74,7 +94,7 @@ def cmd_evaluate(a: argparse.Namespace) -> int:
         raise SystemExit("--cutoff is required for this dataset")
     if a.check_truncation:
         return cmd_truncation(a, ds, int(cutoff))
-    result = evaluate(ds, _systems(a.systems.split(","), a.model), cutoff=int(cutoff), horizon=a.horizon,
+    result = evaluate(ds, _systems(a.systems.split(","), a.model, a.vector_cache), cutoff=int(cutoff), horizon=a.horizon,
                       max_team=a.max_team, min_pre_works=a.min_pre_works, reps=a.bootstrap, seed=a.seed,
                       max_queries=a.max_queries, prior_check=not a.no_prior_check, log=_log)
     out = Path(a.out)
@@ -92,7 +112,6 @@ def cmd_truncation(a: argparse.Namespace, ds, cutoff: int) -> int:
     from agora.core.embeddings_local import FastEmbedEmbedder
 
     from .dataset import temporal_split
-    from .harness import CachedEmbedder
     from .truncation import (
         load_fastembed_tokenizer,
         record_fingerprint_texts,
@@ -115,7 +134,8 @@ def cmd_truncation(a: argparse.Namespace, ds, cutoff: int) -> int:
     texts = record_fingerprint_texts(split, a.truncation_sample, seed=a.seed)
     emb = FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None)
     tok = load_fastembed_tokenizer(name, s.embedding_cache_dir or None)
-    report = truncation_report(texts, CachedEmbedder(emb, {}), tok)
+    report = truncation_report(texts, emb, tok, full_cap=a.truncation_full_tokens or None,
+                               max_compare=a.truncation_compare or None)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "truncation.json").write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
@@ -180,6 +200,14 @@ def main(argv: list[str] | None = None) -> int:
                    help="diagnostic only: token counts of fingerprint texts vs the model's limit and the cosine "
                         "of full vs first-512-token embeddings (needs fastembed and the model; no scoring is run)")
     e.add_argument("--truncation-sample", type=int, default=100, help="authors sampled by --check-truncation")
+    e.add_argument("--truncation-full-tokens", type=int, default=0,
+                   help="compare the first N tokens (not the whole text) with the first 512: whole ~8k-token texts "
+                        "need >10 GB each on CPU")
+    e.add_argument("--truncation-compare", type=int, default=0, help="embed at most N long texts for the cosine")
+    e.add_argument("--vector-cache", default="", help="folder for model vectors (one JSON per system, keyed by text "
+                   "SHA-256): a rerun that only changes ranking settings skips the embedding")
+    e.add_argument("--sim-floor", type=float, default=None,
+                   help="override the model's similarity floor in ranking.calibrate (experiments only)")
     e.add_argument("--out", default=str(DEFAULT_OUT))
     e.set_defaults(func=cmd_evaluate)
     b = sub.add_parser("build-dataset", help="pull a dense OpenAlex slice (network; cached on disk)")
@@ -206,6 +234,9 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_synthetic)
     a = p.parse_args(argv)
     _quiet_logs()
+    from . import harness
+
+    harness.PROGRESS = _log  # "embedded i/n texts" during long CPU embedding passes
     return int(a.func(a))
 
 

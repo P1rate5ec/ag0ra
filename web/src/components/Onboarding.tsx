@@ -129,7 +129,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
             <li key={c}>
               <button type="button" className={c === chapter ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost"}
                 aria-current={c === chapter ? "step" : undefined} disabled={busy || !draft} onClick={() => void go(c)}>
-                {k + 1}. {t(`ob.ch.${c}` as MessageKey)}{saved.has(c) ? <span className="small"> ✓<span className="sr-only"> {t("ob.savedMark")}</span></span> : null}
+                {k + 1}.<span className="ob-ch-name"> {t(`ob.ch.${c}` as MessageKey)}</span>{saved.has(c) ? <span className="small"> ✓<span className="sr-only"> {t("ob.savedMark")}</span></span> : null}
               </button>
             </li>
           ))}

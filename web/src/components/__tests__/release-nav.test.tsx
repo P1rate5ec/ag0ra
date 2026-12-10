@@ -40,6 +40,18 @@ describe("release-driven navigation", () => {
     expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
 
+  it("screens outside the navigation still get a phone title", async () => {
+    path = "/search";
+    const { container, unmount } = shell();
+    await screen.findByRole("navigation", { name: "Main" });
+    expect(container.querySelector(".mobile-title")).toHaveTextContent(/^Search$/);
+    unmount();
+    path = "/join/g1";
+    const again = shell();
+    await screen.findByRole("navigation", { name: "Main" });
+    expect(again.container.querySelector(".mobile-title")).toHaveTextContent(/^Join a group$/);
+  });
+
   it("enabled long-tail tools appear with their release-state label", async () => {
     setMockFeatures({ seal: "labs", vault: "labs", surveys: "beta", missingpiece: "alpha" });
     shell();

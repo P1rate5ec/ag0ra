@@ -1,0 +1,2343 @@
+{
+  "bootstrap": {
+    "interval": "95% percentile, cluster bootstrap (queries linked by positive pairs resampled together); lo_query/hi_query in result.json are the naive per-query interval, comparison only",
+    "n_clusters": 12,
+    "n_queries": 81,
+    "reps": 1000,
+    "seed": 7
+  },
+  "dataset": {
+    "authors_failed": 0,
+    "authors_incomplete_history": 13,
+    "built_at": "2026-12-09T23:59:26+00:00",
+    "client": "agora.modules.matching.evaluation.oa_http (credentials via integrations.clients)",
+    "cutoff_hint": 2022,
+    "data": "public bibliographic data only: work ids, DOIs, titles, abstracts, years, topics, co-author keys",
+    "history_hard_limit": 1000,
+    "horizon_hint": 2,
+    "seed_works": 2000,
+    "seed_years": [
+      2016,
+      2023
+    ],
+    "selection_years": [
+      2016,
+      2021
+    ],
+    "slice": "OpenAlex primary topics Bioinformatics and Genomic Networks, Machine Learning in Bioinformatics, Genetics, Bioinformatics, and Biomedical Research; authors chosen by works in 2016-2021 (before the cut-off 2022); top 300 by those works",
+    "source": "openalex",
+    "synthetic": false,
+    "topics": [
+      {
+        "field": "Biochemistry, Genetics and Molecular Biology",
+        "id": "T10887",
+        "name": "Bioinformatics and Genomic Networks"
+      },
+      {
+        "field": "Biochemistry, Genetics and Molecular Biology",
+        "id": "T12254",
+        "name": "Machine Learning in Bioinformatics"
+      },
+      {
+        "field": "Biochemistry, Genetics and Molecular Biology",
+        "id": "T13937",
+        "name": "Genetics, Bioinformatics, and Biomedical Research"
+      }
+    ]
+  },
+  "deltas": {
+    "hashing - model-cap512": {
+      "mrr": {
+        "hi": 0.10388377835999632,
+        "hi_query": 0.12472595493061163,
+        "lo": 0.0016897656195739765,
+        "lo_query": 0.002063346447095073,
+        "mean": 0.06089896735172943,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.14249082269374197,
+        "hi_query": 0.1396148545249419,
+        "lo": 0.015614194118102614,
+        "lo_query": 0.045053206867645613,
+        "mean": 0.08844811908853381,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.3372468117029257,
+        "hi_query": 0.22886831275720154,
+        "lo": 0.046676487093153765,
+        "lo_query": 0.06583847736625514,
+        "mean": 0.1454732510288066,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.36122311827956977,
+        "hi_query": 0.26751543209876544,
+        "lo": 0.07811631944444444,
+        "lo_query": 0.0637602880658436,
+        "mean": 0.16358024691358025,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "hashing - model-chunk512": {
+      "mrr": {
+        "hi": 0.09108679065095776,
+        "hi_query": 0.09035237530314912,
+        "lo": -0.012654140431217027,
+        "lo_query": -0.0332914101147013,
+        "mean": 0.026683980455202313,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.07744163415989126,
+        "hi_query": 0.08740947311194706,
+        "lo": -0.03457849310226986,
+        "lo_query": -0.021352081207424174,
+        "mean": 0.03375755811748569,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.14705882352941177,
+        "hi_query": 0.14220164609053493,
+        "lo": -0.09259259259259259,
+        "lo_query": -0.03765946502057613,
+        "mean": 0.048971193415637854,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.26472886029411763,
+        "hi_query": 0.14447016460905343,
+        "lo": -0.03336206896551724,
+        "lo_query": -0.0031121399176954746,
+        "mean": 0.06934156378600823,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "hashing - random": {
+      "mrr": {
+        "hi": 0.16651939205638297,
+        "hi_query": 0.20808368813943692,
+        "lo": 0.02057704598557999,
+        "lo_query": 0.07589533604418391,
+        "mean": 0.13748833225008766,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.14483669243872838,
+        "hi_query": 0.16447400643632157,
+        "lo": 0.03238531596920968,
+        "lo_query": 0.06705248714986933,
+        "mean": 0.11254175199911354,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.3586236683487524,
+        "hi_query": 0.27813554526748974,
+        "lo": 0.10042743612596552,
+        "lo_query": 0.12231352880658437,
+        "mean": 0.19619341563786008,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.49820416666666645,
+        "hi_query": 0.38147608024691354,
+        "lo": 0.18564883937757198,
+        "lo_query": 0.20175385802469134,
+        "mean": 0.2849588477366255,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "hashing - random-same-field": {
+      "mrr": {
+        "hi": 0.16677279687756397,
+        "hi_query": 0.20770256061254802,
+        "lo": 0.0172058399014923,
+        "lo_query": 0.07495980986899478,
+        "mean": 0.13699061648153532,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.14523029564600448,
+        "hi_query": 0.16461482460033913,
+        "lo": 0.034358248068494766,
+        "lo_query": 0.06739665127538258,
+        "mean": 0.11263137940730493,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.3593762703252032,
+        "hi_query": 0.27874614197530867,
+        "lo": 0.10341999299719887,
+        "lo_query": 0.1232631172839506,
+        "mean": 0.19696502057613166,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.5081541666666665,
+        "hi_query": 0.382565586419753,
+        "lo": 0.18749331275720163,
+        "lo_query": 0.2056795267489712,
+        "mean": 0.2883641975308642,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-cap512 - hashing": {
+      "mrr": {
+        "hi": -0.001689765619573979,
+        "hi_query": -0.002063346447095076,
+        "lo": -0.10388377835999635,
+        "lo_query": -0.12472595493061163,
+        "mean": -0.06089896735172943,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": -0.015614194118102633,
+        "hi_query": -0.04505320686764563,
+        "lo": -0.142490822693742,
+        "lo_query": -0.13961485452494193,
+        "mean": -0.08844811908853381,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": -0.04667648709315379,
+        "hi_query": -0.06583847736625516,
+        "lo": -0.3372468117029257,
+        "lo_query": -0.2288683127572016,
+        "mean": -0.1454732510288066,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": -0.07811631944444446,
+        "hi_query": -0.06376028806584363,
+        "lo": -0.3612231182795699,
+        "lo_query": -0.26751543209876544,
+        "mean": -0.16358024691358025,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-cap512 - model-chunk512": {
+      "mrr": {
+        "hi": -0.0015388746854763206,
+        "hi_query": -0.0036614979199940333,
+        "lo": -0.04313735113482671,
+        "lo_query": -0.06819188545791971,
+        "mean": -0.03421498689652711,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": -0.02312346635024582,
+        "hi_query": -0.01172597920659069,
+        "lo": -0.085094799449214,
+        "lo_query": -0.10448216746503988,
+        "mean": -0.05469056097104811,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": -0.056798245614035084,
+        "hi_query": -0.025643004115226405,
+        "lo": -0.23684210526315788,
+        "lo_query": -0.1666923868312757,
+        "mean": -0.09650205761316873,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": -0.04834929435483874,
+        "hi_query": -0.022222222222222223,
+        "lo": -0.16666666666666666,
+        "lo_query": -0.16877572016460904,
+        "mean": -0.09423868312757201,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-cap512 - random": {
+      "mrr": {
+        "hi": 0.1001951448208291,
+        "hi_query": 0.12078149948215995,
+        "lo": -0.0023162584848105887,
+        "lo_query": 0.035878058193851634,
+        "mean": 0.07658936489835824,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.049060756661632704,
+        "hi_query": 0.0492412191735064,
+        "lo": -0.01814283599447053,
+        "lo_query": 0.0012669367772506284,
+        "mean": 0.024093632910579726,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.12635281385281377,
+        "hi_query": 0.10675668724279831,
+        "lo": -0.04037630208333333,
+        "lo_query": 0.002827160493827157,
+        "mean": 0.0507201646090535,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.24058779761904756,
+        "hi_query": 0.20230684156378598,
+        "lo": 0.01664351851851852,
+        "lo_query": 0.04616435185185185,
+        "mean": 0.12137860082304525,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-cap512 - random-same-field": {
+      "mrr": {
+        "hi": 0.10044588828696104,
+        "hi_query": 0.12045279144112357,
+        "lo": -0.005235058437178025,
+        "lo_query": 0.03566953228582084,
+        "mean": 0.0760916491298059,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.04879573229216377,
+        "hi_query": 0.049660701818102226,
+        "lo": -0.019494314844405322,
+        "lo_query": 0.001347150175018871,
+        "mean": 0.02418326031877111,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.13155368165784834,
+        "hi_query": 0.10706944444444438,
+        "lo": -0.03940656565656567,
+        "lo_query": 0.0019017489711934126,
+        "mean": 0.051491769547325095,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.25004464285714284,
+        "hi_query": 0.2072548868312757,
+        "lo": 0.02214192708333334,
+        "lo_query": 0.048249228395061725,
+        "mean": 0.12478395061728395,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-chunk512 - hashing": {
+      "mrr": {
+        "hi": 0.012654140431217008,
+        "hi_query": 0.03329141011470126,
+        "lo": -0.09108679065095777,
+        "lo_query": -0.09035237530314914,
+        "mean": -0.026683980455202313,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.03457849310226986,
+        "hi_query": 0.021352081207424167,
+        "lo": -0.07744163415989128,
+        "lo_query": -0.08740947311194708,
+        "mean": -0.03375755811748569,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.09259259259259259,
+        "hi_query": 0.03765946502057612,
+        "lo": -0.14705882352941177,
+        "lo_query": -0.14220164609053496,
+        "mean": -0.048971193415637854,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.033362068965517216,
+        "hi_query": 0.0031121399176954525,
+        "lo": -0.26472886029411763,
+        "lo_query": -0.14447016460905346,
+        "mean": -0.06934156378600823,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-chunk512 - model-cap512": {
+      "mrr": {
+        "hi": 0.04313735113482671,
+        "hi_query": 0.06819188545791971,
+        "lo": 0.001538874685476318,
+        "lo_query": 0.0036614979199940285,
+        "mean": 0.03421498689652711,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.085094799449214,
+        "hi_query": 0.10448216746503988,
+        "lo": 0.02312346635024582,
+        "lo_query": 0.011725979206590674,
+        "mean": 0.05469056097104811,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.23684210526315788,
+        "hi_query": 0.16669238683127569,
+        "lo": 0.056798245614035084,
+        "lo_query": 0.02564300411522634,
+        "mean": 0.09650205761316873,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.16666666666666666,
+        "hi_query": 0.16877572016460898,
+        "lo": 0.04834929435483871,
+        "lo_query": 0.022222222222222223,
+        "mean": 0.09423868312757201,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-chunk512 - random": {
+      "mrr": {
+        "hi": 0.1425552122460338,
+        "hi_query": 0.16387072937527214,
+        "lo": 0.005711011242859663,
+        "lo_query": 0.06462373647906858,
+        "mean": 0.11080435179488536,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.10383796150065329,
+        "hi_query": 0.12600751967049253,
+        "lo": 0.021763893911830284,
+        "lo_query": 0.03985842879948083,
+        "mean": 0.07878419388162786,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.2962406994047619,
+        "hi_query": 0.2249333847736625,
+        "lo": 0.07269309474050852,
+        "lo_query": 0.07476851851851851,
+        "mean": 0.1472222222222222,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.3859195402298851,
+        "hi_query": 0.2983690843621399,
+        "lo": 0.09054282407407406,
+        "lo_query": 0.14015997942386832,
+        "mean": 0.21561728395061724,
+        "n": 81,
+        "n_clusters": 12
+      }
+    },
+    "model-chunk512 - random-same-field": {
+      "mrr": {
+        "hi": 0.1427011477235974,
+        "hi_query": 0.16403154589569863,
+        "lo": 0.0027300475528964324,
+        "lo_query": 0.06453755973397188,
+        "mean": 0.11030663602633305,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "ndcg@10": {
+        "hi": 0.10426780745619042,
+        "hi_query": 0.12495281348034759,
+        "lo": 0.0196475379558512,
+        "lo_query": 0.03992489293529809,
+        "mean": 0.07887382128981923,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@10": {
+        "hi": 0.30154203869047613,
+        "hi_query": 0.22600874485596706,
+        "lo": 0.07061877394636017,
+        "lo_query": 0.07523456790123456,
+        "mean": 0.14799382716049383,
+        "n": 81,
+        "n_clusters": 12
+      },
+      "recall@20": {
+        "hi": 0.39382779146141217,
+        "hi_query": 0.30296913580246915,
+        "lo": 0.09513023103748909,
+        "lo_query": 0.14065303497942386,
+        "mean": 0.21902263374485595,
+        "n": 81,
+        "n_clusters": 12
+      }
+    }
+  },
+  "generated_at": "2026-12-10T00:42:04+00:00",
+  "limits": [
+    "Co-authorship is a proxy for 'these two should meet'. People who would benefit from meeting but never co-write are counted as misses, and some co-authorships come from shared labs or consortia rather than shared ideas.",
+    "It cannot measure serendipitous cross-field matches, which are the product's point: those pairs rarely co-author within two years, so a system that finds them well can still score low here.",
+    "Authors are represented by imported works only (empty profiles, default ranking weights, no learned weights, no blocks/goals/languages): profile text, outcomes and hard rules of real members are not exercised.",
+    "Only co-authors inside the sampled pool can be positives; co-authors outside it are invisible (see n_out_of_pool_future_coauthor_keys). Results depend on the slice and on the pool size reported here.",
+    "Histories: authors whose OpenAlex history could not be fetched completely (the builder's hard limit, or a count mismatch) are excluded as queries and as positives, so very prolific authors are under-represented. Without this exclusion a missing pre-cut-off work could hide a prior co-author and count a known collaborator as a first-time positive (see n_authors_excluded_incomplete_history).",
+    "Selection: evaluated authors are chosen from works dated before the cut-off only, so the held-out window does not decide who is evaluated; the pool is still a dense slice of one or two topics.",
+    "Intervals are a cluster bootstrap (queries linked by positive pairs are resampled together). It removes the double counting of each pair, but not the dependence from the one shared candidate pool, so intervals are still somewhat optimistic; with few clusters they are wide and unstable (n_clusters is reported).",
+    "OpenAlex topic labels are assigned retrospectively by OpenAlex's own classifier; a small leakage through labels of pre-cut-off works cannot be ruled out.",
+    "Design-partner ratings of real suggestions are still needed before calling matching good."
+  ],
+  "pool": {
+    "candidates_per_query": {
+      "max": 284,
+      "mean": 275.41,
+      "median": 278,
+      "min": 246
+    },
+    "positives_per_query": {
+      "max": 10,
+      "mean": 2.0,
+      "median": 1,
+      "min": 1
+    },
+    "prior_coauthors_excluded_per_query": {
+      "max": 40,
+      "mean": 10.59,
+      "median": 8,
+      "min": 2
+    }
+  },
+  "prior_check": {
+    "hashing": {
+      "n_queries_new": 81,
+      "n_queries_prior": 282,
+      "new_coauthors_cold_network": {
+        "mrr": {
+          "hi": 0.0749399913188458,
+          "hi_query": 0.11067493034201445,
+          "lo": 0.0749399913188458,
+          "lo_query": 0.049791762506093136,
+          "mean": 0.07493999131884582,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "ndcg@10": {
+          "hi": 0.05020016976749441,
+          "hi_query": 0.07718255875309137,
+          "lo": 0.05020016976749441,
+          "lo_query": 0.024328498398405653,
+          "mean": 0.05020016976749441,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@10": {
+          "hi": 0.10102880658436213,
+          "hi_query": 0.15970679012345676,
+          "lo": 0.10102880658436213,
+          "lo_query": 0.048966049382716044,
+          "mean": 0.10102880658436214,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@20": {
+          "hi": 0.30349794238683125,
+          "hi_query": 0.39507716049382713,
+          "lo": 0.30349794238683125,
+          "lo_query": 0.2222170781893004,
+          "mean": 0.3034979423868313,
+          "n": 81,
+          "n_clusters": 1
+        }
+      },
+      "prior_coauthors": {
+        "mrr": {
+          "hi": 1.0,
+          "hi_query": 0.9221562231963863,
+          "lo": 0.8916476669105695,
+          "lo_query": 0.8631260081178592,
+          "mean": 0.8933326704488843,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "ndcg@10": {
+          "hi": 1.0,
+          "hi_query": 0.707966242914713,
+          "lo": 0.6724142689128622,
+          "lo_query": 0.647050462043629,
+          "mean": 0.6780707342164951,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@10": {
+          "hi": 1.0,
+          "hi_query": 0.5669730756301283,
+          "lo": 0.5253061619871241,
+          "lo_query": 0.5029893951597353,
+          "mean": 0.534723104807866,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@20": {
+          "hi": 1.0,
+          "hi_query": 0.6968522894504244,
+          "lo": 0.659772775413629,
+          "lo_query": 0.637521418141777,
+          "mean": 0.667025890146291,
+          "n": 282,
+          "n_clusters": 3
+        }
+      }
+    },
+    "model-cap512": {
+      "n_queries_new": 81,
+      "n_queries_prior": 282,
+      "new_coauthors_cold_network": {
+        "mrr": {
+          "hi": 0.06903793980244133,
+          "hi_query": 0.10637951586101838,
+          "lo": 0.06903793980244133,
+          "lo_query": 0.03932521858409303,
+          "mean": 0.06903793980244133,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "ndcg@10": {
+          "hi": 0.024291381810805122,
+          "hi_query": 0.044313276368395806,
+          "lo": 0.024291381810805122,
+          "lo_query": 0.007757677619287039,
+          "mean": 0.024291381810805122,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@10": {
+          "hi": 0.049999999999999996,
+          "hi_query": 0.09999999999999999,
+          "lo": 0.049999999999999996,
+          "lo_query": 0.013549382716049385,
+          "mean": 0.049999999999999996,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@20": {
+          "hi": 0.18065843621399177,
+          "hi_query": 0.2576234567901235,
+          "lo": 0.18065843621399177,
+          "lo_query": 0.10843106995884773,
+          "mean": 0.18065843621399177,
+          "n": 81,
+          "n_clusters": 1
+        }
+      },
+      "prior_coauthors": {
+        "mrr": {
+          "hi": 0.9047619047619048,
+          "hi_query": 0.7799917523792128,
+          "lo": 0.3333333333333333,
+          "lo_query": 0.6968417181715632,
+          "mean": 0.7391681215912278,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "ndcg@10": {
+          "hi": 0.5207888958986204,
+          "hi_query": 0.4703033398394747,
+          "lo": 0.43666291112492833,
+          "lo_query": 0.40761529290697385,
+          "mean": 0.439263402727666,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@10": {
+          "hi": 1.0,
+          "hi_query": 0.363692293578852,
+          "lo": 0.3264505001201182,
+          "lo_query": 0.30545446811125937,
+          "mean": 0.3342942784850787,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@20": {
+          "hi": 1.0,
+          "hi_query": 0.4851170756513806,
+          "lo": 0.45048978532317746,
+          "lo_query": 0.42725161909337783,
+          "mean": 0.45638431936132656,
+          "n": 282,
+          "n_clusters": 3
+        }
+      }
+    },
+    "model-chunk512": {
+      "n_queries_new": 81,
+      "n_queries_prior": 282,
+      "new_coauthors_cold_network": {
+        "mrr": {
+          "hi": 0.09171415798165168,
+          "hi_query": 0.13143048990653777,
+          "lo": 0.09171415798165168,
+          "lo_query": 0.05864085129536443,
+          "mean": 0.09171415798165172,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "ndcg@10": {
+          "hi": 0.06385943684406196,
+          "hi_query": 0.09804674089825267,
+          "lo": 0.06385943684406196,
+          "lo_query": 0.03585211940103795,
+          "mean": 0.06385943684406195,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@10": {
+          "hi": 0.13518518518518516,
+          "hi_query": 0.20102880658436212,
+          "lo": 0.13518518518518516,
+          "lo_query": 0.07241769547325103,
+          "mean": 0.13518518518518519,
+          "n": 81,
+          "n_clusters": 1
+        },
+        "recall@20": {
+          "hi": 0.24526748971193416,
+          "hi_query": 0.327582304526749,
+          "lo": 0.24526748971193416,
+          "lo_query": 0.1676954732510288,
+          "mean": 0.24526748971193416,
+          "n": 81,
+          "n_clusters": 1
+        }
+      },
+      "prior_coauthors": {
+        "mrr": {
+          "hi": 0.9285714285714286,
+          "hi_query": 0.7492240304165823,
+          "lo": 0.005184826993337632,
+          "lo_query": 0.6684607253990609,
+          "mean": 0.7090080488994308,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "ndcg@10": {
+          "hi": 0.5227224540781643,
+          "hi_query": 0.5391675184633111,
+          "lo": 0.0,
+          "lo_query": 0.48334403343211296,
+          "mean": 0.5128604191282761,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@10": {
+          "hi": 0.4571428571428572,
+          "hi_query": 0.46014703900896303,
+          "lo": 0.0,
+          "lo_query": 0.4044359604304611,
+          "mean": 0.4303503214371556,
+          "n": 282,
+          "n_clusters": 3
+        },
+        "recall@20": {
+          "hi": 0.5798966512211858,
+          "hi_query": 0.604232621822881,
+          "lo": 0.0,
+          "lo_query": 0.5469097229493213,
+          "mean": 0.5746280819741737,
+          "n": 282,
+          "n_clusters": 3
+        }
+      }
+    }
+  },
+  "schema": 1,
+  "split": {
+    "cutoff_year": 2022,
+    "horizon_years": 2,
+    "max_team_for_positives": 25,
+    "min_pre_cutoff_works": 2,
+    "n_authors": 300,
+    "n_authors_excluded_incomplete_history": 13,
+    "n_authors_history_not_recorded": 0,
+    "n_candidates": 287,
+    "n_large_team_future_works_skipped": 562,
+    "n_out_of_pool_future_coauthor_keys": 10972,
+    "n_positive_pairs": 162,
+    "n_prior_pairs_found_only_by_shared_work_id": 34,
+    "n_prior_pairs_of_queries": 858,
+    "n_queries": 81,
+    "n_queries_scored": 81,
+    "n_undated_works_dropped": 60,
+    "n_unreachable_positives": 0
+  },
+  "systems": {
+    "hashing": {
+      "available": true,
+      "by_positive_kind": {
+        "cross_field_positives": {
+          "recall@10": {
+            "hi": 0.375,
+            "hi_query": 0.23809523809523808,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.09523809523809523,
+            "n": 21,
+            "n_clusters": 4
+          }
+        },
+        "same_field_positives": {
+          "recall@10": {
+            "hi": 0.41077251552795024,
+            "hi_query": 0.3279166666666666,
+            "lo": 0.14568750000000003,
+            "lo_query": 0.16023809523809524,
+            "mean": 0.24595238095238092,
+            "n": 70,
+            "n_clusters": 10
+          }
+        }
+      },
+      "diagnostics": {
+        "embedding_cache_misses": 0,
+        "fingerprints": 287,
+        "full_rerank_recall@10": {
+          "hi": 0.39285714285714285,
+          "hi_query": 0.33911008230452677,
+          "lo": 0.13793103448275862,
+          "lo_query": 0.17670267489711933,
+          "mean": 0.25411522633744854,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "queries_where_full_list_length_differs_from_candidate_count": 0,
+        "seconds_embedding": 3.56,
+        "seconds_ranking": 26.66,
+        "share_top10_equal_to_full_rerank_top10": 0.6543
+      },
+      "dim": 256,
+      "kind": "production",
+      "metrics": {
+        "mrr": {
+          "hi": 0.2039725085339859,
+          "hi_query": 0.24519941157668046,
+          "lo": 0.048277307514232176,
+          "lo_query": 0.10964599629977688,
+          "mean": 0.17294742937457394,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "ndcg@10": {
+          "hi": 0.16202473615450524,
+          "hi_query": 0.18531499041306515,
+          "lo": 0.048184459171784745,
+          "lo_query": 0.08764628215882558,
+          "mean": 0.13264617961650968,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@10": {
+          "hi": 0.39285714285714285,
+          "hi_query": 0.31728909465020577,
+          "lo": 0.13793103448275862,
+          "lo_query": 0.1596656378600823,
+          "mean": 0.23353909465020578,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@20": {
+          "hi": 0.5769444444444444,
+          "hi_query": 0.45498456790123454,
+          "lo": 0.2612468237468238,
+          "lo_query": 0.2748816872427984,
+          "mean": 0.36008230452674894,
+          "n": 81,
+          "n_clusters": 12
+        }
+      },
+      "model": "hashing-stand-in",
+      "per_field": {
+        "Biochemistry, Genetics and Molecular Biology": {
+          "mrr": {
+            "hi": 0.20410805501689092,
+            "hi_query": 0.25037009744817995,
+            "lo": 0.04046931949126798,
+            "lo_query": 0.10876558918633882,
+            "mean": 0.17480453327104653,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "ndcg@10": {
+            "hi": 0.17238532811169227,
+            "hi_query": 0.18376335990974899,
+            "lo": 0.04340010421481328,
+            "lo_query": 0.08510326947183217,
+            "mean": 0.13324274479513898,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@10": {
+            "hi": 0.41386494252873557,
+            "hi_query": 0.3220138888888889,
+            "lo": 0.12489224137931035,
+            "lo_query": 0.15207754629629627,
+            "mean": 0.23495370370370366,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@20": {
+            "hi": 0.57225,
+            "hi_query": 0.4592592592592592,
+            "lo": 0.23989080459770115,
+            "lo_query": 0.2731423611111111,
+            "mean": 0.3634259259259259,
+            "n": 72,
+            "n_clusters": 11
+          }
+        },
+        "Chemistry": {
+          "mrr": {
+            "hi": 0.125,
+            "hi_query": 0.125,
+            "lo": 0.125,
+            "lo_query": 0.125,
+            "mean": 0.125,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          }
+        },
+        "Computer Science": {
+          "mrr": {
+            "hi": 0.5030864197530864,
+            "hi_query": 1.0,
+            "lo": 0.09090909090909091,
+            "lo_query": 0.006172839506172839,
+            "mean": 0.3656939768050879,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.40876479517697223,
+            "hi_query": 0.8175295903539445,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.27250986345131484,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.5,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.3333333333333333,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.5,
+            "lo_query": 0.0,
+            "mean": 0.6666666666666666,
+            "n": 3,
+            "n_clusters": 2
+          }
+        },
+        "Medicine": {
+          "mrr": {
+            "hi": 0.020833333333333332,
+            "hi_query": 0.020833333333333332,
+            "lo": 0.006896551724137931,
+            "lo_query": 0.006896551724137931,
+            "mean": 0.013864942528735632,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Pharmacology, Toxicology and Pharmaceutics": {
+          "mrr": {
+            "hi": 0.14285714285714285,
+            "hi_query": 0.14285714285714285,
+            "lo": 0.011627906976744186,
+            "lo_query": 0.011627906976744186,
+            "mean": 0.07724252491694351,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.3333333333333333,
+            "hi_query": 0.3333333333333333,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.16666666666666666,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.5,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.5,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Physics and Astronomy": {
+          "mrr": {
+            "hi": 0.018518518518518517,
+            "hi_query": 0.018518518518518517,
+            "lo": 0.018518518518518517,
+            "lo_query": 0.018518518518518517,
+            "mean": 0.018518518518518517,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          }
+        }
+      }
+    },
+    "model-cap512": {
+      "available": true,
+      "by_positive_kind": {
+        "cross_field_positives": {
+          "recall@10": {
+            "hi": 0.09574468085106383,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.07142857142857142,
+            "n": 21,
+            "n_clusters": 4
+          }
+        },
+        "same_field_positives": {
+          "recall@10": {
+            "hi": 0.21469780219780182,
+            "hi_query": 0.15286309523809524,
+            "lo": 0.0,
+            "lo_query": 0.03761904761904762,
+            "mean": 0.09309523809523808,
+            "n": 70,
+            "n_clusters": 10
+          }
+        }
+      },
+      "diagnostics": {
+        "embedding_cache_misses": 0,
+        "fingerprints": 287,
+        "full_rerank_recall@10": {
+          "hi": 0.25679894179894175,
+          "hi_query": 0.23684670781893002,
+          "lo": 0.034482758620689655,
+          "lo_query": 0.0991460905349794,
+          "mean": 0.17037037037037037,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "queries_where_full_list_length_differs_from_candidate_count": 0,
+        "seconds_embedding": 547.01,
+        "seconds_ranking": 47.07,
+        "share_top10_equal_to_full_rerank_top10": 0.1358
+      },
+      "dim": 256,
+      "kind": "production",
+      "metrics": {
+        "mrr": {
+          "hi": 0.13909644419504144,
+          "hi_query": 0.15809031051490324,
+          "lo": 0.0246501152785774,
+          "lo_query": 0.07053240053062694,
+          "mean": 0.11204846202284453,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "ndcg@10": {
+          "hi": 0.0675586111957611,
+          "hi_query": 0.06903547928267371,
+          "lo": 0.0,
+          "lo_query": 0.0215286252067315,
+          "mean": 0.04419806052797587,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@10": {
+          "hi": 0.16235048901715549,
+          "hi_query": 0.14260288065843618,
+          "lo": 0.0,
+          "lo_query": 0.040318930041152265,
+          "mean": 0.08806584362139917,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@20": {
+          "hi": 0.32142857142857145,
+          "hi_query": 0.2773816872427983,
+          "lo": 0.1,
+          "lo_query": 0.12160493827160493,
+          "mean": 0.1965020576131687,
+          "n": 81,
+          "n_clusters": 12
+        }
+      },
+      "model": "nomic-ai/nomic-embed-text-v1.5 (first 512 tokens only)",
+      "per_field": {
+        "Biochemistry, Genetics and Molecular Biology": {
+          "mrr": {
+            "hi": 0.13977930050063062,
+            "hi_query": 0.1631144413191345,
+            "lo": 0.020998546310265504,
+            "lo_query": 0.06823012908058826,
+            "mean": 0.11246859863725708,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "ndcg@10": {
+            "hi": 0.07732085922795165,
+            "hi_query": 0.0763300548474654,
+            "lo": 0.0,
+            "lo_query": 0.021812142994089748,
+            "mean": 0.04726116133308329,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@10": {
+            "hi": 0.19107142857142803,
+            "hi_query": 0.1530555555555555,
+            "lo": 0.0,
+            "lo_query": 0.03726273148148148,
+            "mean": 0.09212962962962963,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@20": {
+            "hi": 0.3333333333333333,
+            "hi_query": 0.27662037037037035,
+            "lo": 0.08333333333333333,
+            "lo_query": 0.11458333333333333,
+            "mean": 0.1909722222222222,
+            "n": 72,
+            "n_clusters": 11
+          }
+        },
+        "Chemistry": {
+          "mrr": {
+            "hi": 0.5,
+            "hi_query": 0.5,
+            "lo": 0.5,
+            "lo_query": 0.5,
+            "mean": 0.5,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.16666666666666666,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.16666666666666666,
+            "lo_query": 0.16666666666666666,
+            "mean": 0.16666666666666666,
+            "n": 1,
+            "n_clusters": 1
+          }
+        },
+        "Computer Science": {
+          "mrr": {
+            "hi": 0.05555555555555555,
+            "hi_query": 0.07142857142857142,
+            "lo": 0.03770631758679567,
+            "lo_query": 0.00398406374501992,
+            "mean": 0.0436560635763823,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 3,
+            "n_clusters": 2
+          }
+        },
+        "Medicine": {
+          "mrr": {
+            "hi": 0.2,
+            "hi_query": 0.2,
+            "lo": 0.027777777777777776,
+            "lo_query": 0.027777777777777776,
+            "mean": 0.1138888888888889,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.5,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Pharmacology, Toxicology and Pharmaceutics": {
+          "mrr": {
+            "hi": 0.06666666666666667,
+            "hi_query": 0.06666666666666667,
+            "lo": 0.047619047619047616,
+            "lo_query": 0.047619047619047616,
+            "mean": 0.05714285714285714,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.17723928678404774,
+            "hi_query": 0.17723928678404774,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.08861964339202387,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.5,
+            "hi_query": 0.5,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.25,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.5,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Physics and Astronomy": {
+          "mrr": {
+            "hi": 0.005154639175257732,
+            "hi_query": 0.005154639175257732,
+            "lo": 0.005154639175257732,
+            "lo_query": 0.005154639175257732,
+            "mean": 0.005154639175257732,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          }
+        }
+      }
+    },
+    "model-chunk512": {
+      "available": true,
+      "by_positive_kind": {
+        "cross_field_positives": {
+          "recall@10": {
+            "hi": 0.5,
+            "hi_query": 0.2698412698412699,
+            "lo": 0.0392156862745098,
+            "lo_query": 0.007936507936507936,
+            "mean": 0.12698412698412698,
+            "n": 21,
+            "n_clusters": 4
+          }
+        },
+        "same_field_positives": {
+          "recall@10": {
+            "hi": 0.310540752351097,
+            "hi_query": 0.26309523809523805,
+            "lo": 0.05172413793103448,
+            "lo_query": 0.10354166666666666,
+            "mean": 0.17619047619047618,
+            "n": 70,
+            "n_clusters": 10
+          }
+        }
+      },
+      "diagnostics": {
+        "embedding_cache_misses": 0,
+        "fingerprints": 287,
+        "full_rerank_recall@10": {
+          "hi": 0.311161111111111,
+          "hi_query": 0.28047325102880655,
+          "lo": 0.07985185185185187,
+          "lo_query": 0.13413065843621397,
+          "mean": 0.20761316872427985,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "queries_where_full_list_length_differs_from_candidate_count": 0,
+        "seconds_embedding": 5941.53,
+        "seconds_ranking": 30.26,
+        "share_top10_equal_to_full_rerank_top10": 0.0123
+      },
+      "dim": 256,
+      "kind": "production",
+      "metrics": {
+        "mrr": {
+          "hi": 0.181005800548341,
+          "hi_query": 0.199672601245624,
+          "lo": 0.033208052163860344,
+          "lo_query": 0.09854968304866775,
+          "mean": 0.14626344891937165,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "ndcg@10": {
+          "hi": 0.12296373609225872,
+          "hi_query": 0.14482059167595335,
+          "lo": 0.03901630985093978,
+          "lo_query": 0.0597332104944715,
+          "mean": 0.098888621499024,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@10": {
+          "hi": 0.3393973214285713,
+          "hi_query": 0.2633847736625515,
+          "lo": 0.1086078751164958,
+          "lo_query": 0.11316872427983539,
+          "mean": 0.18456790123456787,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@20": {
+          "hi": 0.46166666666666656,
+          "hi_query": 0.3724331275720164,
+          "lo": 0.17512879720853858,
+          "lo_query": 0.21316358024691356,
+          "mean": 0.29074074074074074,
+          "n": 81,
+          "n_clusters": 12
+        }
+      },
+      "model": "nomic-ai/nomic-embed-text-v1.5 (512-token chunks, vectors averaged)",
+      "per_field": {
+        "Biochemistry, Genetics and Molecular Biology": {
+          "mrr": {
+            "hi": 0.17131990853494491,
+            "hi_query": 0.19303906886548336,
+            "lo": 0.024407520271628305,
+            "lo_query": 0.08486978155626693,
+            "mean": 0.13696284944974285,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "ndcg@10": {
+            "hi": 0.12124085589458618,
+            "hi_query": 0.148562884532584,
+            "lo": 0.03334095951009341,
+            "lo_query": 0.055964458913507806,
+            "mean": 0.09850171768151622,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@10": {
+            "hi": 0.34782608695652173,
+            "hi_query": 0.2713078703703703,
+            "lo": 0.09090909090909091,
+            "lo_query": 0.10413773148148149,
+            "mean": 0.18449074074074073,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@20": {
+            "hi": 0.43681885908897394,
+            "hi_query": 0.3791782407407407,
+            "lo": 0.1493933588761175,
+            "lo_query": 0.198125,
+            "mean": 0.2831018518518518,
+            "n": 72,
+            "n_clusters": 11
+          }
+        },
+        "Chemistry": {
+          "mrr": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 1.0,
+            "lo_query": 1.0,
+            "mean": 1.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.3026024134988135,
+            "hi_query": 0.3026024134988135,
+            "lo": 0.3026024134988135,
+            "lo_query": 0.3026024134988135,
+            "mean": 0.3026024134988135,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.16666666666666666,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.16666666666666666,
+            "lo_query": 0.16666666666666666,
+            "mean": 0.16666666666666666,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.16666666666666666,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.16666666666666666,
+            "lo_query": 0.16666666666666666,
+            "mean": 0.16666666666666666,
+            "n": 1,
+            "n_clusters": 1
+          }
+        },
+        "Computer Science": {
+          "mrr": {
+            "hi": 0.25,
+            "hi_query": 0.3333333333333333,
+            "lo": 0.17424242424242423,
+            "lo_query": 0.015151515151515152,
+            "mean": 0.19949494949494948,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.43067655807339306,
+            "hi_query": 0.43067655807339306,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.14355885269113103,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.3333333333333333,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.25,
+            "lo_query": 0.0,
+            "mean": 0.5,
+            "n": 3,
+            "n_clusters": 2
+          }
+        },
+        "Medicine": {
+          "mrr": {
+            "hi": 0.16666666666666666,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.016129032258064516,
+            "lo_query": 0.016129032258064516,
+            "mean": 0.0913978494623656,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Pharmacology, Toxicology and Pharmaceutics": {
+          "mrr": {
+            "hi": 0.16666666666666666,
+            "hi_query": 0.16666666666666666,
+            "lo": 0.034482758620689655,
+            "lo_query": 0.034482758620689655,
+            "mean": 0.10057471264367815,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.18457569677956817,
+            "hi_query": 0.18457569677956817,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.09228784838978409,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.5,
+            "hi_query": 0.5,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.25,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 1.0,
+            "hi_query": 1.0,
+            "lo": 0.5,
+            "lo_query": 0.5,
+            "mean": 0.75,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Physics and Astronomy": {
+          "mrr": {
+            "hi": 0.0035842293906810036,
+            "hi_query": 0.0035842293906810036,
+            "lo": 0.0035842293906810036,
+            "lo_query": 0.0035842293906810036,
+            "mean": 0.0035842293906810036,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 1,
+            "n_clusters": 1
+          }
+        }
+      }
+    },
+    "random": {
+      "available": true,
+      "by_positive_kind": {
+        "cross_field_positives": {
+          "recall@10": {
+            "hi": 0.03872549019607844,
+            "hi_query": 0.05277777777777778,
+            "lo": 0.0125,
+            "lo_query": 0.016666666666666666,
+            "mean": 0.033730158730158735,
+            "n": 21,
+            "n_clusters": 4
+          }
+        },
+        "same_field_positives": {
+          "recall@10": {
+            "hi": 0.050364583333333324,
+            "hi_query": 0.04394315476190475,
+            "lo": 0.030208333333333334,
+            "lo_query": 0.028332142857142858,
+            "mean": 0.0365,
+            "n": 70,
+            "n_clusters": 10
+          }
+        }
+      },
+      "dim": null,
+      "kind": "baseline",
+      "metrics": {
+        "mrr": {
+          "hi": 0.03893192749399578,
+          "hi_query": 0.04102576605969424,
+          "lo": 0.022169834426671357,
+          "lo_query": 0.0299692636294004,
+          "mean": 0.03545909712448629,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "ndcg@10": {
+          "hi": 0.022039218996585206,
+          "hi_query": 0.0244050933707521,
+          "lo": 0.012875342565808905,
+          "lo_query": 0.015478459194333792,
+          "mean": 0.020104427617396135,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@10": {
+          "hi": 0.047024289554531494,
+          "hi_query": 0.04426003086419753,
+          "lo": 0.02822481815306768,
+          "lo_query": 0.030090020576131686,
+          "mean": 0.03734567901234568,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@20": {
+          "hi": 0.09401350574712646,
+          "hi_query": 0.08478755144032922,
+          "lo": 0.06399399224806203,
+          "lo_query": 0.06559542181069958,
+          "mean": 0.07512345679012346,
+          "n": 81,
+          "n_clusters": 12
+        }
+      },
+      "model": "-",
+      "per_field": {
+        "Biochemistry, Genetics and Molecular Biology": {
+          "mrr": {
+            "hi": 0.03930342446641181,
+            "hi_query": 0.042117111132178864,
+            "lo": 0.02508921157705151,
+            "lo_query": 0.030857983387561527,
+            "mean": 0.03631512778728894,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "ndcg@10": {
+            "hi": 0.02267795953449787,
+            "hi_query": 0.025231111001724763,
+            "lo": 0.014068880462292734,
+            "lo_query": 0.01591002207385275,
+            "mean": 0.020495619162167477,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@10": {
+            "hi": 0.04722500000000001,
+            "hi_query": 0.04445978009259259,
+            "lo": 0.02853184624017957,
+            "lo_query": 0.029313657407407417,
+            "mean": 0.03703703703703704,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@20": {
+            "hi": 0.1009625,
+            "hi_query": 0.08317361111111111,
+            "lo": 0.06599699074074074,
+            "lo_query": 0.06391174768518518,
+            "mean": 0.07340277777777778,
+            "n": 72,
+            "n_clusters": 11
+          }
+        },
+        "Chemistry": {
+          "mrr": {
+            "hi": 0.05792492243754713,
+            "hi_query": 0.05792492243754713,
+            "lo": 0.05792492243754713,
+            "lo_query": 0.05792492243754713,
+            "mean": 0.05792492243754713,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.01970712131869441,
+            "hi_query": 0.01970712131869441,
+            "lo": 0.01970712131869441,
+            "lo_query": 0.01970712131869441,
+            "mean": 0.01970712131869441,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.03333333333333333,
+            "hi_query": 0.03333333333333333,
+            "lo": 0.03333333333333333,
+            "lo_query": 0.03333333333333333,
+            "mean": 0.03333333333333333,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.075,
+            "hi_query": 0.075,
+            "lo": 0.075,
+            "lo_query": 0.075,
+            "mean": 0.075,
+            "n": 1,
+            "n_clusters": 1
+          }
+        },
+        "Computer Science": {
+          "mrr": {
+            "hi": 0.05040531641601166,
+            "hi_query": 0.0837073080886367,
+            "lo": 0.0153090448733979,
+            "lo_query": 0.015309044873397898,
+            "mean": 0.03870655923514041,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.042215916518223796,
+            "hi_query": 0.06776516636978093,
+            "lo": 0.01505149978319906,
+            "lo_query": 0.015051499783199062,
+            "mean": 0.033161110939882214,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0875,
+            "hi_query": 0.125,
+            "lo": 0.05,
+            "lo_query": 0.05000000000000001,
+            "mean": 0.075,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.1375,
+            "hi_query": 0.17499999999999996,
+            "lo": 0.1,
+            "lo_query": 0.10000000000000002,
+            "mean": 0.125,
+            "n": 3,
+            "n_clusters": 2
+          }
+        },
+        "Medicine": {
+          "mrr": {
+            "hi": 0.019311379642686963,
+            "hi_query": 0.019311379642686963,
+            "lo": 0.016237345928531446,
+            "lo_query": 0.016237345928531446,
+            "mean": 0.017774362785609205,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.015773243839286438,
+            "hi_query": 0.015773243839286438,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.007886621919643219,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.025,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.2,
+            "hi_query": 0.2,
+            "lo": 0.05,
+            "lo_query": 0.05,
+            "mean": 0.125,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Pharmacology, Toxicology and Pharmaceutics": {
+          "mrr": {
+            "hi": 0.019359474001070315,
+            "hi_query": 0.019359474001070315,
+            "lo": 0.008178485034942187,
+            "lo_query": 0.008178485034942187,
+            "mean": 0.013768979518006251,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.025,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Physics and Astronomy": {
+          "mrr": {
+            "hi": 0.020366381648387073,
+            "hi_query": 0.020366381648387073,
+            "lo": 0.020366381648387073,
+            "lo_query": 0.020366381648387073,
+            "mean": 0.020366381648387073,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.01781035935540111,
+            "hi_query": 0.01781035935540111,
+            "lo": 0.01781035935540111,
+            "lo_query": 0.01781035935540111,
+            "mean": 0.01781035935540111,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.05,
+            "lo_query": 0.05,
+            "mean": 0.05,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.05,
+            "lo_query": 0.05,
+            "mean": 0.05,
+            "n": 1,
+            "n_clusters": 1
+          }
+        }
+      }
+    },
+    "random-same-field": {
+      "available": true,
+      "by_positive_kind": {
+        "cross_field_positives": {
+          "recall@10": {
+            "hi": 0.018750000000000003,
+            "hi_query": 0.009523809523809523,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0035714285714285718,
+            "n": 21,
+            "n_clusters": 4
+          }
+        },
+        "same_field_positives": {
+          "recall@10": {
+            "hi": 0.05416666666666666,
+            "hi_query": 0.05043422619047618,
+            "lo": 0.033327380952380956,
+            "lo_query": 0.03341636904761905,
+            "mean": 0.042083333333333334,
+            "n": 70,
+            "n_clusters": 10
+          }
+        }
+      },
+      "dim": null,
+      "kind": "baseline",
+      "metrics": {
+        "mrr": {
+          "hi": 0.039001400428507846,
+          "hi_query": 0.041906549668966404,
+          "lo": 0.02275409072511933,
+          "lo_query": 0.030063777587839634,
+          "mean": 0.03595681289303861,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "ndcg@10": {
+          "hi": 0.02254938876592272,
+          "hi_query": 0.02457080694333684,
+          "lo": 0.012833034086183723,
+          "lo_query": 0.01570217281721921,
+          "mean": 0.02001480020920476,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@10": {
+          "hi": 0.0460788143382353,
+          "hi_query": 0.044414351851851844,
+          "lo": 0.026532424812030074,
+          "lo_query": 0.029361882716049385,
+          "mean": 0.03657407407407407,
+          "n": 81,
+          "n_clusters": 12
+        },
+        "recall@20": {
+          "hi": 0.09037262561274509,
+          "hi_query": 0.08114223251028807,
+          "lo": 0.05684077380952381,
+          "lo_query": 0.06234182098765432,
+          "mean": 0.07171810699588478,
+          "n": 81,
+          "n_clusters": 12
+        }
+      },
+      "model": "-",
+      "per_field": {
+        "Biochemistry, Genetics and Molecular Biology": {
+          "mrr": {
+            "hi": 0.04061334596250857,
+            "hi_query": 0.044513982081292515,
+            "lo": 0.02707932727534838,
+            "lo_query": 0.03188828729185729,
+            "mean": 0.03802402242915507,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "ndcg@10": {
+            "hi": 0.025111086850729325,
+            "hi_query": 0.02685898589213846,
+            "lo": 0.015337769207612303,
+            "lo_query": 0.017368564749722103,
+            "mean": 0.02208433079801696,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@10": {
+            "hi": 0.05070425724637681,
+            "hi_query": 0.048406539351851845,
+            "lo": 0.030998809523809522,
+            "lo_query": 0.031801504629629634,
+            "mean": 0.04010416666666667,
+            "n": 72,
+            "n_clusters": 11
+          },
+          "recall@20": {
+            "hi": 0.09999999999999999,
+            "hi_query": 0.08493229166666667,
+            "lo": 0.0636659090909091,
+            "lo_query": 0.06432841435185187,
+            "mean": 0.07478009259259259,
+            "n": 72,
+            "n_clusters": 11
+          }
+        },
+        "Chemistry": {
+          "mrr": {
+            "hi": 0.05324260211133479,
+            "hi_query": 0.05324260211133479,
+            "lo": 0.05324260211133479,
+            "lo_query": 0.05324260211133479,
+            "mean": 0.05324260211133479,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.014460332821697525,
+            "hi_query": 0.014460332821697525,
+            "lo": 0.014460332821697525,
+            "lo_query": 0.014460332821697525,
+            "mean": 0.014460332821697525,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.025,
+            "hi_query": 0.025,
+            "lo": 0.025,
+            "lo_query": 0.025,
+            "mean": 0.025,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.075,
+            "hi_query": 0.075,
+            "lo": 0.075,
+            "lo_query": 0.075,
+            "mean": 0.075,
+            "n": 1,
+            "n_clusters": 1
+          }
+        },
+        "Computer Science": {
+          "mrr": {
+            "hi": 0.019810941068101683,
+            "hi_query": 0.028676586150439054,
+            "lo": 0.010418260143400271,
+            "lo_query": 0.010418260143400271,
+            "mean": 0.016680047426534544,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 3,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.0875,
+            "hi_query": 0.125,
+            "lo": 0.05,
+            "lo_query": 0.05000000000000001,
+            "mean": 0.075,
+            "n": 3,
+            "n_clusters": 2
+          }
+        },
+        "Medicine": {
+          "mrr": {
+            "hi": 0.014602679460701486,
+            "hi_query": 0.014602679460701486,
+            "lo": 0.011794529001926887,
+            "lo_query": 0.011794529001926887,
+            "mean": 0.013198604231314186,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.025,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Pharmacology, Toxicology and Pharmaceutics": {
+          "mrr": {
+            "hi": 0.018136845784990946,
+            "hi_query": 0.018136845784990946,
+            "lo": 0.008066393273018595,
+            "lo_query": 0.008066393273018595,
+            "mean": 0.01310161952900477,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "ndcg@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@10": {
+            "hi": 0.0,
+            "hi_query": 0.0,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0,
+            "n": 2,
+            "n_clusters": 2
+          },
+          "recall@20": {
+            "hi": 0.025,
+            "hi_query": 0.025,
+            "lo": 0.0,
+            "lo_query": 0.0,
+            "mean": 0.0125,
+            "n": 2,
+            "n_clusters": 2
+          }
+        },
+        "Physics and Astronomy": {
+          "mrr": {
+            "hi": 0.018889037525386655,
+            "hi_query": 0.018889037525386655,
+            "lo": 0.018889037525386655,
+            "lo_query": 0.018889037525386655,
+            "mean": 0.018889037525386655,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "ndcg@10": {
+            "hi": 0.016666666666666666,
+            "hi_query": 0.016666666666666666,
+            "lo": 0.016666666666666666,
+            "lo_query": 0.016666666666666666,
+            "mean": 0.016666666666666666,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@10": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.05,
+            "lo_query": 0.05,
+            "mean": 0.05,
+            "n": 1,
+            "n_clusters": 1
+          },
+          "recall@20": {
+            "hi": 0.05,
+            "hi_query": 0.05,
+            "lo": 0.05,
+            "lo_query": 0.05,
+            "mean": 0.05,
+            "n": 1,
+            "n_clusters": 1
+          }
+        }
+      }
+    }
+  }
+}

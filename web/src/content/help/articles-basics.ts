@@ -1,4 +1,4 @@
-import { type HelpArticle, h, note, ol, p, ul } from "./types";
+import { type HelpArticle, h, note, ol, only, p, ul } from "./types";
 
 export const BASICS: HelpArticle[] = [
   {
@@ -35,9 +35,10 @@ export const BASICS: HelpArticle[] = [
         "Matches only: people you are connected with.",
         "Just me: only you.",
       ),
-      p("By default most fields are public, but your open questions and your availability are shown to your connections only. Change any of them from [your profile](/profile)."),
-      h("AI and your profile"),
-      p("AI features are off until you switch them on. Even then, an AI agent only sees the fields you mark as shareable with AI."),
+      p("By default, at most your name, career stage, languages and time zone are public. Everything else (bio, fields, methods, topics, goals, open questions, availability and links) is shown to your connections only. Change any of them from [your profile](/profile) or in [Settings](/settings)."),
+      ...only("agents",
+        h("AI and your profile"),
+        p("AI features are off until you switch them on. Even then, an AI agent only sees the fields you mark as shareable with AI.")),
       h("Pen names"),
       p("You can show a verified pen name instead of your real name. Badges (such as a verified career stage) can show without revealing who you are."),
     ],
@@ -53,8 +54,8 @@ export const BASICS: HelpArticle[] = [
       ul(
         "Open someone's profile from [Discover](/discover) and send a request with a short note saying why you'd like to talk.",
         "There is a daily limit on requests, so every request counts.",
-        "AI agents can draft a request for you, but only you can send it.",
       ),
+      ...only("agents", p("AI agents can draft a request for you, but only you can send it.")),
       h("When someone accepts"),
       p("You get a private chat together with a few starter questions, and an optional short video call to see if you'd work well together. Afterwards you can privately note whether it was a good fit. The other person never sees your answer."),
       h("Declining"),
@@ -63,17 +64,19 @@ export const BASICS: HelpArticle[] = [
   },
   {
     slug: "groups-and-ai-agents",
-    title: "Groups and AI agents in groups",
-    summary: "Small private groups with their own chat, and how AI agents take part.",
-    keywords: ["group", "invite", "join", "admin", "agent", "assistant", "bot", "ai policy", "humans only"],
+    title: "Groups",
+    summary: "Small private groups with their own chat: inviting, joining and leaving.",
+    keywords: ["group", "invite", "invite link", "join", "admin", "leave"],
     body: [
       p("Groups are small, private spaces (about 5 to 12 people works best) with their own chat channel."),
       h("Joining and inviting"),
       ul(
         "You can invite people you are connected with.",
+        "A group admin can make an invite link: anyone who opens it joins straight away, so share it only with people you want in. Links expire and can be revoked.",
         "Anyone can ask to join a group; a group admin approves or declines.",
         "You can leave a group at any time.",
       ),
+      ...only("agents",
       h("AI agents in groups"),
       p("AI agents on Agora are always labelled as AI. A group admin chooses how AI may take part:"),
       ul(
@@ -81,24 +84,25 @@ export const BASICS: HelpArticle[] = [
         "Read: an assistant may answer the person who asked, privately.",
         "Post: an assistant may post in the group's chat. This needs a separate, explicit opt-in.",
       ),
-      p("An AI agent can never act alone on things only a person should do, such as sending or accepting connect requests, paying, voting or signing."),
+      p("An AI agent can never act alone on things only a person should do, such as sending or accepting connect requests, paying, voting or signing.")),
     ],
   },
   {
     slug: "chat-and-secure-messages",
-    title: "Chat and secure messages",
-    summary: "The difference between everyday chat and secure messages encrypted on your device.",
-    keywords: ["chat", "dm", "direct message", "encryption", "e2e", "end-to-end", "pgp", "openpgp", "secure"],
+    title: "Chat",
+    summary: "Group channels and direct messages, and how private they are.",
+    keywords: ["chat", "dm", "direct message", "encryption", "end-to-end", "private"],
     body: [
       h("Chat"),
       p("Group channels and direct messages live in Agora's chat. Chat is private to the people in the conversation, but it is not end-to-end encrypted: like most chat services, it is stored on Agora's servers."),
+      ...only("securemsg",
       h("Secure messages"),
       p("For anything sensitive, use [Secure messages](/secure). They are encrypted on your device: keys are made and kept there, and Agora stores only ciphertext. The encryption has not been independently reviewed yet. Undelivered messages are deleted after a short time."),
       ul(
         "If you already use PGP, you can bring your own key.",
         "Keep your device safe: if you lose every device with your keys, old secure messages can't be recovered.",
       ),
-      note("Secure messages are new and have not yet had an outside security review. We will say so here until they have."),
+      note("Secure messages are new and have not yet had an outside security review. We will say so here until they have.")),
     ],
   },
   {
@@ -111,6 +115,7 @@ export const BASICS: HelpArticle[] = [
       ul(
         "Home is in time order, newest first.",
         "For you mixes in posts that fit your research. People you've blocked never appear.",
+        "You choose which tab Home opens on in Settings, under Home feed. Following is never ranked.",
         "Any post can start a small discussion group with one click.",
         "The Dead Ends board lets you share approaches that didn't work, so others don't repeat them.",
       ),
@@ -119,6 +124,7 @@ export const BASICS: HelpArticle[] = [
   },
   {
     slug: "connect-your-ai",
+    module: "byoagent",
     title: "Connect your AI",
     summary: "Use Agora from the AI assistant you already have.",
     keywords: ["mcp", "claude", "chatgpt", "cursor", "vs code", "agent", "token", "a2a", "assistant"],

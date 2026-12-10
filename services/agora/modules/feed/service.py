@@ -170,7 +170,8 @@ def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
     row.text = text
     row.visibility = status.get("visibility") or "public"
     row.posted_at = ranking.parse_time(status.get("created_at")) or utcnow()
-    row.embedding = embed_one(text) if text.strip() else None
+    # Only public and quiet-public text is ever turned into a vector; followers-only and direct posts are not.
+    row.embedding = embed_one(text) if text.strip() and row.visibility in ("public", "unlisted") else None
     db.flush()
     return row
 

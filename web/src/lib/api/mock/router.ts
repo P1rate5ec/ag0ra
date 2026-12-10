@@ -185,7 +185,6 @@ const routes: [string, RegExp, Handler][] = [
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
       other_display_name: "Ada Lovelace" }] : [])],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
-  ["GET", /^\/feed\/for-you$/, () => ({ items: db.forYou, feed_linked: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
   ["POST", /^\/feed\/follow\/([^/]+)$/, () => ({ following: true })],
   ["GET", /^\/timelines\/home$/, () => []],

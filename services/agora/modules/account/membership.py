@@ -13,6 +13,11 @@
    whose e-mail is not an eligible Agora member's is suspended. Staff accounts and AGORA_FEED_SWEEP_KEEP
    (comma-separated usernames, e.g. the bridge's admin user) are never touched. AGORA_FEED_ORPHAN_SWEEP=report
    only counts; the default is "suspend". The account's own remote.sync unsuspends it once the member is eligible.
+4. Hold on younger members' unlinked feed accounts (personas walk 2026-12-09: a 13-17 member who opened the feed
+   site directly had an UNLOCKED account, and an unconnected adult followed it without approval). Locking and the
+   teen notification policy need the member's own token, which Agora only gets when they connect the feed in Agora.
+   Until then the sweep keeps such an account suspended, in every sweep mode; remote.sync never lifts that hold,
+   only `feedlink.start_link` does, for the consent (and the sweep leaves it alone while that link is pending).
 """
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
 from agora.core.bridge import get_social_bridge
-from agora.core.ids import new_id
+from agora.core.ids import new_id, utcnow
 from agora.core.models import User
 
 log = logging.getLogger("agora.account.membership")
@@ -104,8 +109,10 @@ def sync_feed_privacy(db: Session, user_id: str) -> str | None:
 
 # Mastodon 4.3+ NotificationPolicy (docs.joinmastodon.org/entities/NotificationPolicy): accept | filter | drop.
 # Private mentions from accounts the member follows, and replies to private mentions they started, always arrive.
+# Everyone the member does not follow is DROPPED, not filtered (personas walk 2026-12-09: a filtered mention from an
+# unconnected adult still sat in the member's "filtered notifications", one tap away).
 TEEN_NOTIFICATION_POLICY: dict[str, str] = {
-    "for_private_mentions": "drop", "for_not_following": "filter", "for_not_followers": "filter",
+    "for_private_mentions": "drop", "for_not_following": "drop", "for_not_followers": "filter",
     "for_new_accounts": "filter", "for_limited_accounts": "drop"}
 
 
@@ -169,17 +176,30 @@ def _keep_usernames() -> set[str]:
     return {u.strip().lower() for u in os.environ.get("AGORA_FEED_SWEEP_KEEP", "").split(",") if u.strip()}
 
 
+def minor_feed_held(db: Session, owner: User | None, account_id: str) -> bool:
+    """Is this feed account an eligible younger member's account that Agora has not linked (section 4)? A link the
+    member started and has not finished yet (consent in progress) lifts the hold until it expires."""
+    if owner is None or not eligible(owner) or not is_minor(owner) or owner.mastodon_account_id == account_id:
+        return False
+    from .models import AccountFeedLink
+
+    return db.scalar(select(AccountFeedLink.id).where(AccountFeedLink.user_id == owner.id,
+                                                      AccountFeedLink.expires_at > utcnow())) is None
+
+
 def sweep_feed_orphans(db: Session) -> dict[str, Any]:
-    """Job: suspend local feed accounts that belong to no eligible Agora member (see module doc). Engine calls run
-    in the worker job, outside any request; a failure stops the sweep (the next run continues)."""
+    """Job: suspend local feed accounts that belong to no eligible Agora member, and hold younger members' unlinked
+    ones (see module doc; the hold runs in every mode). Engine calls run in the worker job, outside any request; a
+    failure stops the sweep (the next run continues)."""
     mode = sweep_mode()
     social = get_social_bridge()
     lister = getattr(social, "list_accounts", None)
-    if mode == "off" or lister is None:
-        return {"mode": mode if lister is not None else "unsupported", "orphans": 0, "suspended": 0}
+    if lister is None:
+        return {"mode": "unsupported", "orphans": 0, "suspended": 0, "minor_holds": 0}
     staff = {a["id"] for a in lister(staff_only=True)}
     keep = _keep_usernames()
     orphans: list[dict[str, Any]] = []
+    holds: list[dict[str, Any]] = []
     for a in lister():
         if a["suspended"] or a["id"] in staff or a["username"].lower() in keep:
             continue
@@ -187,13 +207,19 @@ def sweep_feed_orphans(db: Session) -> dict[str, Any]:
         if owner is None and a["email"]:
             owner = db.scalar(select(User).where(func.lower(User.email) == a["email"].strip().lower(),
                                                  User.is_agent.is_(False)))
-        if not eligible(owner):
+        if minor_feed_held(db, owner, a["id"]):
+            holds.append(a)
+        elif not eligible(owner) and mode != "off":
             orphans.append(a)
-    suspended = 0
+    for a in holds:
+        social.suspend_account(a["id"])
+    suspended = len(holds)
     if mode == "suspend":
         for a in orphans:
             social.suspend_account(a["id"])
             suspended += 1
     if orphans:
         log.warning("feed orphan sweep: %d account(s) without an eligible member (%s)", len(orphans), mode)
-    return {"mode": mode, "orphans": len(orphans), "suspended": suspended}
+    if holds:
+        log.info("feed sweep: held %d younger member account(s) not connected in Agora", len(holds))
+    return {"mode": mode, "orphans": len(orphans), "suspended": suspended, "minor_holds": len(holds)}

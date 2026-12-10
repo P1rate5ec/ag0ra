@@ -13,8 +13,10 @@ from agora.core.models import User
 
 from . import deadends, interactions, service
 from . import media as media_mod
+from .foryou import routes as foryou_routes
 
 router = APIRouter(prefix="/feed", tags=["feed"])
+router.include_router(foryou_routes.router)  # /for-you, /preferences, /posts/{id}/feedback, /signals
 
 
 def _me(db: Session, p: Principal) -> User:
@@ -32,14 +34,6 @@ def home(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_d
         return {"items": [], "feed_linked": False}
     items = service.home(db, me, min(max(limit, 1), 100), max_id)
     return {"items": interactions.decorate(db, me, items), "feed_linked": True}
-
-
-@router.get("/for-you")
-def for_you(limit: int = 40, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    me = _me(db, p)
-    if not me.mastodon_account_id:
-        return {"items": [], "feed_linked": False}
-    return {"items": interactions.decorate(db, me, service.rank_for_you(db, me, min(max(limit, 1), 100))), "feed_linked": True}
 
 
 @router.get("/suggestions")

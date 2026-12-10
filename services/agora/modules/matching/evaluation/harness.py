@@ -12,8 +12,13 @@ event leaves the process even where Redis is configured, and the global engine i
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json
+import os
+import random
+import statistics
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import db as core_db
 from agora.core import embeddings
+from agora.core.db import cosine
 from agora.core.embeddings import Embedder
 from agora.core.models import User
 
@@ -48,6 +54,7 @@ class CachedEmbedder:
     def __init__(self, inner: Embedder, cache: dict[str, list[float]]) -> None:
         self.inner = inner
         self.dim = inner.dim
+        self.similarity_floor = getattr(inner, "similarity_floor", 0.0)
         self.cache = cache
         self.misses = 0
 
@@ -115,18 +122,111 @@ class ProductionRun:
     embedded_texts: list[str] = field(default_factory=list)
     n_fingerprints: int = 0
     cache_misses: int = 0
+    unrelated_cosine: dict[str, float] = field(default_factory=dict)
     seconds_embedding: float = 0.0
     seconds_ranking: float = 0.0
 
 
-def _batch_embed(embedder: Embedder, texts: list[str], batch: int = 64) -> dict[str, list[float]]:
-    unique = list(dict.fromkeys(texts))
+# Memory bound for one embedding call. fastembed pads a batch to its longest text and attention memory grows with
+# batch x length^2; nomic-embed-text-v1.5 accepts 8192 tokens, and batches of 32 long fingerprint texts asked for
+# more than 20 GB on the test server (kernel OOM kill, 2026-12-10). Measured there: one text of 4096 tokens peaks
+# at ~3.7 GB RSS, so the budget is one 4096-token text per call (one 8192-token text, which production would embed
+# on its own through `embed_one`, did not fit in a 12 GB container).
+TOKEN_BUDGET = 4096 ** 2
+MAX_BATCH = 32
+
+
+def est_tokens(text: str) -> int:
+    """Conservative token estimate (about 3 characters per token; English abstracts run nearer 4.5)."""
+    return len(text) // 3 + 1
+
+
+def token_batches(texts: list[str], budget: int = TOKEN_BUDGET, max_batch: int = MAX_BATCH) -> list[list[str]]:
+    """Group texts (sorted by length) so that batch size x (longest estimated tokens)^2 stays within `budget`;
+    a text over the budget on its own goes alone."""
+    out: list[list[str]] = []
+    cur: list[str] = []
+    for t in sorted(texts, key=len):
+        longest = max(est_tokens(t), *(est_tokens(x) for x in cur)) if cur else est_tokens(t)
+        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * longest ** 2 > budget):
+            out.append(cur)
+            cur = []
+        cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+# Progress of long embedding passes (hours on CPU): the CLI sets PROGRESS to its stderr logger; silent otherwise.
+PROGRESS: Callable[[str], None] | None = None
+PROGRESS_EVERY_S = 120.0
+
+
+def _batch_embed(embedder: Embedder, texts: list[str]) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
-    for i in range(0, len(unique), batch):
-        chunk = unique[i:i + batch]
+    unique = list(dict.fromkeys(texts))
+    t0 = last = time.monotonic()
+    for chunk in token_batches(unique):
         for t, v in zip(chunk, embedder.embed(chunk), strict=True):
             out[t] = v
+        now = time.monotonic()
+        if PROGRESS is not None and (now - last >= PROGRESS_EVERY_S or len(out) == len(unique)):
+            PROGRESS(f"embedded {len(out)}/{len(unique)} texts ({now - t0:.0f} s)")
+            last = now
     return out
+
+
+class MemoEmbedder:
+    """Wraps the real model so that a text is embedded once per process (the main run and the cold-network
+    run fingerprint the same texts); new texts are embedded in memory-bounded batches. With `disk_path` the
+    vectors are also kept in a JSON file keyed by the text's SHA-256 (one file per system), so a later run that
+    only changes ranking settings skips the hours of CPU embedding."""
+
+    def __init__(self, inner: Embedder, disk_path: str | None = None) -> None:
+        self.inner = inner
+        self.dim = inner.dim
+        self.similarity_floor = getattr(inner, "similarity_floor", 0.0)
+        self.memo: dict[str, list[float]] = {}
+        self.disk_path = disk_path
+        self._disk: dict[str, list[float]] = {}
+        if disk_path and os.path.exists(disk_path):
+            with open(disk_path) as fh:
+                self._disk = json.load(fh)
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        for t in dict.fromkeys(texts):
+            if t not in self.memo and (v := self._disk.get(_text_key(t))) is not None:
+                self.memo[t] = v
+        missing = [t for t in dict.fromkeys(texts) if t not in self.memo]
+        if missing:
+            fresh = _batch_embed(self.inner, missing)
+            self.memo.update(fresh)
+            if self.disk_path:
+                self._disk.update({_text_key(t): v for t, v in fresh.items()})
+                tmp = self.disk_path + ".tmp"
+                with open(tmp, "w") as fh:
+                    json.dump(self._disk, fh)
+                os.replace(tmp, self.disk_path)
+        return [self.memo[t] for t in texts]
+
+
+def _text_key(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def unrelated_pair_cosine(vectors: list[list[float]], pairs: int = 2000, seed: int = 7) -> dict[str, float]:
+    """Cosine of random pairs of fingerprint vectors (most pairs in a slice never work together): the median is
+    the model's similarity floor that `ranking.calibrate` needs."""
+    if len(vectors) < 2:
+        return {}
+    rng = random.Random(seed)
+    sims = []
+    for _ in range(pairs):
+        a, b = rng.sample(range(len(vectors)), 2)
+        sims.append(cosine(vectors[a], vectors[b]))
+    sims.sort()
+    return {"median": round(statistics.median(sims), 4), "p10": round(sims[len(sims) // 10], 4),
+            "p90": round(sims[(9 * len(sims)) // 10], 4), "n_pairs": len(sims)}
 
 
 def run_production(split: Split, embedder: Embedder, queries: list[str], ks: tuple[int, ...] = (10, 20),
@@ -155,8 +255,10 @@ def run_production(split: Split, embedder: Embedder, queries: list[str], ks: tup
                 for uid in split.candidates:
                     if fingerprint.refresh(db, uid) is not None:
                         run.n_fingerprints += 1
-                with_vector = {uid for uid in split.candidates
-                               if (fp := fingerprint.get_fingerprint(db, uid)) is not None and fp.vector}
+                vectors = {uid: fp.vector for uid in split.candidates
+                           if (fp := fingerprint.get_fingerprint(db, uid)) is not None and fp.vector}
+                with_vector = set(vectors)
+                run.unrelated_cosine = unrelated_pair_cosine([vectors[u] for u in sorted(vectors)])
                 t0 = time.perf_counter()
                 for q in queries:
                     expected = with_vector - {q} - connected.get(q, set())

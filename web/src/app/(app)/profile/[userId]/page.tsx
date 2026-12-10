@@ -21,6 +21,17 @@ export default function UserProfilePage() {
   const posts = useQuery(["feed", "home", 40], () => feed.home(40));
   const me = useQuery(["account", "me"], () => account.me());
   const [sent, setSent] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function connect(userId: string) {
+    setErr(null);
+    try {
+      await requests.send(userId, "");
+      setSent(true);
+      invalidate(["requests"]);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not send the request. Try again.");
+    }
+  }
 
   return (
     <Async state={p}>
@@ -32,14 +43,15 @@ export default function UserProfilePage() {
             <Link className="btn btn-sm" href="/profile">Edit profile</Link>
           ) : me.data && (
             <div className="stack" style={{ alignItems: "flex-end" }}>
-              <button className="btn btn-primary btn-sm" disabled={sent} onClick={async () => { await requests.send(prof.user_id, ""); setSent(true); invalidate(["requests"]); }}>
+              <button className="btn btn-primary btn-sm" disabled={sent} onClick={() => void connect(prof.user_id)}>
                 {sent ? "Request sent" : "Connect"}
               </button>
+              {err && <p role="alert" className="small alert-error">{err}</p>}
               <BlockReport targetId={prof.user_id} userId={prof.user_id} name={prof.display_name} />
             </div>
           )} />
         <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own={me.data?.user_id === prof.user_id} /></WhenEnabled>
-        <ProfileAssists userId={prof.user_id} />
+        <WhenEnabled module="assists"><ProfileAssists userId={prof.user_id} /></WhenEnabled>
         </>
       )}
     </Async>

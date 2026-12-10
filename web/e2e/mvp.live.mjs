@@ -176,23 +176,24 @@ async function addList(page, label, values) {
 }
 
 async function onboard(m, p, shotPrefix) {
+  // Three chapters (About you / What you are looking for / Privacy and papers), each saved on "Save and continue".
   const { page } = m;
   await page.waitForURL(/\/onboarding/, { timeout: 20000 });
-  const next = () => page.getByRole("button", { name: /^(Next|Finish)$/ }).click();
-  const title = (t) => page.getByRole("heading", { name: t }).waitFor({ timeout: 15000 });
+  const next = () => page.getByRole("button", { name: /^(Save and continue|Finish)$/ }).click();
+  const title = (t) => page.getByRole("heading", { level: 1, name: t }).waitFor({ timeout: 15000 });
   await title("About you");
   await page.getByLabel("Display name").fill(p.name);
   await page.getByLabel("Short bio").fill(p.bio);
+  await addList(page, "Fields", p.fields);
+  await addList(page, "Methods", p.methods);
+  await addList(page, "Topics", p.topics);
+  await page.locator("#career").selectOption(p.career);
   if (shotPrefix) await shot(page, `${shotPrefix}-onboarding-basics`);
-  await next(); await title("Your fields");
-  await addList(page, "Fields", p.fields); await next(); await title("Methods and skills");
-  await addList(page, "Methods", p.methods); await next(); await title("Topics you work on");
-  await addList(page, "Topics", p.topics); await next(); await title("Career stage");
-  await page.locator("#career").selectOption(p.career); await next(); await title("What are you looking for?");
-  await page.getByLabel("collaborator").check(); await next(); await title("Open questions");
-  await addList(page, "Questions you are stuck on", p.questions); await next(); await title("Availability");
-  await page.getByLabel("When can you collaborate?").fill("Tuesdays and Thursdays"); await next(); await title("Who sees what");
-  await next(); await title("Import your papers");
+  await next(); await title("What you are looking for");
+  await page.getByLabel("collaborator").check();
+  await addList(page, "Questions you are stuck on", p.questions);
+  await page.getByLabel("When can you collaborate?").fill("Tuesdays and Thursdays");
+  await next(); await title("Privacy and papers");
   if (shotPrefix) await shot(page, `${shotPrefix}-onboarding-import`);
   await next();
   await page.waitForURL(/\/discover/, { timeout: 20000 });
@@ -315,10 +316,13 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
   state.groupName = `Fungal networks reading group ${RUN}`;
   await page.getByLabel("Group name", { exact: true }).fill(state.groupName);
   await page.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
-  await page.getByLabel(BEA.name).check();
+  // scoped to the form: the chat list above also has a row labelled with Bea's name
+  await page.getByRole("form", { name: "New group" }).getByLabel(BEA.name).check();
   await shot(page, "08-new-group");
   await page.getByRole("button", { name: "Create group" }).click();
-  const row = page.locator("article", { has: page.getByRole("link", { name: state.groupName, exact: true }) });
+  // the Groups list (the recent-chats list above can show the same group once it has messages)
+  const groups = page.getByRole("region", { name: "Groups", exact: true });
+  const row = groups.locator("article", { has: page.getByRole("link", { name: state.groupName, exact: true }) });
   await row.waitFor({ timeout: 20000 });
   const href = await row.getByRole("link", { name: /Open in chat/ }).getAttribute("href");
   console.log(`  group chat link: ${href}`);
@@ -333,7 +337,8 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
 await step("bea: the group shows up for Bea and its chat link opens the group channel", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("link", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
+  // In the Groups list: the recent-chats list above may name the group too (two links, strict-mode violation).
+  await page.getByRole("region", { name: "Groups", exact: true }).getByRole("link", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
   const tab = await openChat(bea, state.groupHref);
   const body = await tab.evaluate(() => document.body.innerText);
   console.log(`  chat tab at ${tab.url()}`);

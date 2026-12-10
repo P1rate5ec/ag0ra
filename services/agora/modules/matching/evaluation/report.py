@@ -24,6 +24,16 @@ def _ci(s: dict[str, Any] | None) -> str:
     return f"{_f(s.get('mean'))} [{_f(s.get('lo'))}, {_f(s.get('hi'))}]"
 
 
+def _ci_flagged(s: dict[str, Any] | None) -> str:
+    """`_ci`, plus a warning and the naive per-query interval when the cluster interval rests on < 10 clusters
+    (in the cold-network run prior co-author edges can join nearly every query into one component)."""
+    k = (s or {}).get("n_clusters")
+    if not s or k is None or k >= 10:
+        return _ci(s)
+    return (f"{_ci(s)} ({k} cluster{'s' if k != 1 else ''}: interval unreliable; naive per-query "
+            f"[{_f(s.get('lo_query'))}, {_f(s.get('hi_query'))}], too narrow)")
+
+
 def _dist(d: dict[str, Any]) -> str:
     return ", ".join(f"{k} {v:g}" if isinstance(v, int | float) else f"{k} {v}" for k, v in d.items())
 
@@ -109,13 +119,19 @@ def render_markdown(r: dict[str, Any]) -> str:
             lines.append(f"Diagnostics: top-10 equal to full re-rank top-10 in "
                          f"{_f(d['share_top10_equal_to_full_rerank_top10'])} of queries; list-length mismatches: "
                          f"{d['queries_where_full_list_length_differs_from_candidate_count']}.")
+            rc = d.get("random_pair_cosine") or {}
+            if rc:
+                lines.append(f"Random-pair cosine: median {_f(rc.get('median'))} (p10 {_f(rc.get('p10'))}, p90 "
+                             f"{_f(rc.get('p90'))}); similarity floor used in ranking: "
+                             f"{_f(d.get('similarity_floor_used', 0.0))}.")
     if r["prior_check"]:
         lines += ["", "## Known collaborators (cold network: nobody connected yet)", ""]
         for name, pc in r["prior_check"].items():
-            lines.append(f"- {name}: prior co-authors recall@10 {_ci(pc['prior_coauthors'].get('recall@10'))} "
+            prior, new = pc["prior_coauthors"], pc["new_coauthors_cold_network"]
+            lines.append(f"- {name}: prior co-authors recall@10 {_ci_flagged(prior.get('recall@10'))} "
                          f"(n={pc['n_queries_prior']}); new co-authors when competing with them: recall@10 "
-                         f"{_ci(pc['new_coauthors_cold_network'].get('recall@10'))}, MRR "
-                         f"{_ci(pc['new_coauthors_cold_network'].get('mrr'))} (n={pc['n_queries_new']}).")
+                         f"{_ci_flagged(new.get('recall@10'))}, MRR {_ci_flagged(new.get('mrr'))} "
+                         f"(n={pc['n_queries_new']}).")
     lines += ["", "## Limits", "", *[f"- {x}" for x in r["limits"]], ""]
     return "\n".join(lines)
 

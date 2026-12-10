@@ -17,13 +17,23 @@ export default function DiscoverPage() {
 
   const remove = (s: Suggestion) => list.setData((list.data ?? []).filter((x) => x.user_id !== s.user_id));
   async function act(s: Suggestion, kind: "save" | "skip") {
-    await (kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id));
+    try {
+      await (kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id));
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Could not update the suggestion. Try again.");
+      return;
+    }
     remove(s);
     if (kind === "save") invalidate(["matching", "saved"]);
     setStatus(kind === "save" ? `Saved ${s.display_name}.` : `Skipped ${s.display_name}.`);
   }
   async function toggleCollision(on: boolean) {
-    await matching.collisionOptIn(on);
+    try {
+      await matching.collisionOptIn(on);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Could not change your weekly intros. Try again.");
+      return;
+    }
     collision.reload();
   }
   async function connect(s: Suggestion, note: string) {

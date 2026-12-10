@@ -25,7 +25,7 @@ import os
 import re
 import ssl
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,6 +78,18 @@ def _client() -> Any:
         integrations_api = None
     factory = getattr(integrations_api, "openalex_client", None)
     return factory() if callable(factory) else _clients.OpenAlexClient()
+
+
+def _base_url() -> str:
+    """Base URL from `_client()`. Where the integrations factory refuses to build a live client (production with no
+    contact address configured) the harness still runs, against the public default, sending no contact."""
+    from agora.modules.integrations.settings import IntegrationsConfigError
+
+    try:
+        client = _client()
+    except IntegrationsConfigError:
+        client = None
+    return getattr(client, "base_url", "") or DEFAULT_BASE_URL
 
 
 def auth_params() -> dict[str, str]:
@@ -200,7 +212,7 @@ class OpenAlexHttp:
 
     def __init__(self, transport: httpx.BaseTransport | None = None, timeout: float = 30.0, mailto: str = "") -> None:
         scrub_http_logs()
-        base = getattr(_client(), "base_url", "") or DEFAULT_BASE_URL
+        base = _base_url()
         self.mailto = mailto.strip()
         self._http = httpx.Client(transport=transport, timeout=timeout, base_url=base, follow_redirects=False,
                                   headers={"User-Agent": _clients.user_agent()})
@@ -257,38 +269,66 @@ class History:
     reason: str = ""  # why it is incomplete
 
 
+PAGE_PAGING_LIMIT = 10_000  # OpenAlex serves at most the first 10,000 results through page= paging
+
+
+def iter_pages(http: OpenAlexHttp, path: str, per_page: int, max_pages: int,
+               **params: Any) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
+    """Yield (results, meta) page by page. With an API key: cursor paging. Without one OpenAlex refuses cursor
+    paging past the first page (HTTP 401 "API key required for cursor paging", seen 2026-12-09), so `page=1, 2, ...`
+    is used (first 10,000 results only); it stops at `meta.count` (or a short page when there is no count). An empty page with more
+    expected ends the iteration too (the caller sees the shortfall against the count)."""
+    keyed = "api_key" in auth_params()
+    cursor: str | None = "*"
+    seen = 0
+    for page in range(1, max_pages + 1):
+        if keyed:
+            data = http.get_json(path, cursor=cursor, **{"per-page": per_page}, **params)
+        else:
+            if (page - 1) * per_page >= PAGE_PAGING_LIMIT:
+                return
+            data = http.get_json(path, page=page, **{"per-page": per_page}, **params)
+        meta = data.get("meta") or {}
+        results = data.get("results") or []
+        seen += len(results)
+        yield results, meta
+        if not results:
+            return
+        if keyed:
+            cursor = meta.get("next_cursor")
+            if not cursor:
+                return
+        else:
+            count = meta.get("count")
+            if (seen >= count) if isinstance(count, int) else len(results) < per_page:
+                return
+
+
 def fetch_history(http: OpenAlexHttp, author_id: str, hard_limit: int = HISTORY_HARD_LIMIT,
                   per_page: int = HISTORY_PAGE) -> History:
-    """Every work OpenAlex lists for the author, by cursor paging, up to `hard_limit` works.
+    """Every work OpenAlex lists for the author (see `iter_pages`), up to `hard_limit` works, deduplicated by id.
 
-    Complete only when the cursor ran out AND the number fetched reaches OpenAlex's own count. Anything else
-    (hard limit hit, count mismatch, a page that comes back empty with a cursor) is reported as incomplete: the
-    caller must not use such an author, because a missing pre-cut-off work can hide a prior co-author."""
+    Complete only when paging ran out AND the number fetched reaches OpenAlex's own count. Anything else
+    (hard limit hit, count mismatch or an empty page before the count) is reported as incomplete: the caller must
+    not use such an author, because a missing pre-cut-off work can hide a prior co-author."""
     if not _AUTHOR_ID.match(author_id):
         raise ValueError("not an OpenAlex author id")
     h = History()
-    cursor: str | None = "*"
-    for _ in range(hard_limit // per_page + 2):
-        data = http.get_json("/works", filter=f"author.id:{author_id}", select=HISTORY_SELECT, cursor=cursor,
-                             **{"per-page": per_page})
-        meta = data.get("meta") or {}
+    ids: set[str] = set()
+    for results, meta in iter_pages(http, "/works", per_page, hard_limit // per_page + 2,
+                                    filter=f"author.id:{author_id}", select=HISTORY_SELECT):
         if h.n_total is None and isinstance(meta.get("count"), int):
             h.n_total = meta["count"]
-        results = data.get("results") or []
-        h.works += [parse_work(r) for r in results]
+        for r in results:
+            w = parse_work(r)
+            if w.get("external_id") and w["external_id"] in ids:
+                continue
+            ids.add(w.get("external_id") or "")
+            h.works.append(w)
         h.n_fetched = len(h.works)
-        cursor = meta.get("next_cursor")
-        if not cursor:
-            break
-        if not results:
-            h.reason = "empty page before the end of the cursor"
-            return h
-        if h.n_fetched >= hard_limit:
+        if h.n_fetched >= hard_limit and (h.n_total is None or h.n_total > h.n_fetched):
             h.reason = f"hard limit of {hard_limit} works reached"
             return h
-    else:
-        h.reason = "page budget exhausted"
-        return h
     if h.n_total is not None and h.n_fetched < h.n_total:
         h.reason = f"fetched {h.n_fetched} of {h.n_total} works"
         return h

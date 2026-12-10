@@ -55,10 +55,33 @@ def start_link(db: Session, user_id: str) -> dict[str, Any]:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(32)
     redirect_uri = get_settings().feed_oauth_redirect_uri
-    url = get_social_bridge().authorize_url(state, challenge, redirect_uri)
+    social = get_social_bridge()
+    url = social.authorize_url(state, challenge, redirect_uri)
     db.add(AccountFeedLink(state=state, user_id=user_id, code_verifier=seal_secret(verifier), expires_at=utcnow() + LINK_TTL))
     db.flush()
+    _lift_minor_hold(user)
     return {"authorize_url": url, "expires_in": int(LINK_TTL.total_seconds())}
+
+
+def _lift_minor_hold(user: User) -> None:
+    """A younger member's unlinked feed account is kept suspended (membership.py section 4) and a suspended account
+    cannot give consent: lift the hold now, for this member's own account (exact e-mail) only. The sweep leaves it
+    alone while this link is pending and holds it again if the consent is abandoned. Engine failures are logged:
+    the consent then fails on the engine side and the member can try again."""
+    from .membership import eligible, is_minor
+
+    if user.mastodon_account_id or not user.email or not eligible(user) or not is_minor(user):
+        return
+    social = get_social_bridge()
+    finder, lift = getattr(social, "find_accounts", None), getattr(social, "unsuspend_account", None)
+    if finder is None or lift is None:
+        return
+    try:
+        for a in finder(email=user.email):
+            if a.get("suspended"):
+                lift(str(a["id"]))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("feed hold could not be lifted for %s: %s", user.id, type(exc).__name__)
 
 
 def _take_state(db: Session, state: str) -> AccountFeedLink:

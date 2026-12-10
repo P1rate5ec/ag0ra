@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, require_admin
 from agora.core.db import get_db
+from agora.modules.tripwire.api import exports_open
 
 from . import limits, service, staff
 from .addresses import InvalidEmail, normalise_email
@@ -90,7 +91,7 @@ def admin_summary(p: Principal = Depends(human_admin), db: Session = Depends(get
     return staff.summary(db)
 
 
-@router.post("/admin/export")
+@router.post("/admin/export", dependencies=[Depends(exports_open)])  # audit N15: the exports kill switch
 def admin_export(body: ReasonIn, p: Principal = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
     _audit(db, p, "waitlist.export", body.reason)
     return {"items": staff.export(db)}

@@ -18,23 +18,34 @@ export default function NotificationsPage() {
     setNext(page.next_before ?? null);
     return page.items;
   });
-  async function older() {
+  const [err, setErr] = useState<string | null>(null);
+  /** Every action reports a failure where the member can see it (Kimi UI gate 6); the button stays to try again. */
+  async function attempt(fn: () => Promise<void>) {
+    setErr(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : t("notif.failed"));
+    }
+  }
+  const older = () => attempt(async () => {
     const page = await notifications.page(next);
     setNext(page.next_before ?? null);
     list.setData([...(list.data ?? []), ...page.items]);
-  }
-  async function readAll() {
+  });
+  const readAll = () => attempt(async () => {
     await notifications.markAllRead();
     list.setData((list.data ?? []).map((n) => ({ ...n, read: true })));
-  }
-  async function read(id: string) {
+  });
+  const read = (id: string) => attempt(async () => {
     await notifications.markRead(id);
     list.setData((list.data ?? []).map((n) => (n.id === id ? { ...n, read: true } : n)));
-  }
+  });
   return (
     <>
       <PageHeader title={t("notif.title")} subtitle={t("notif.subtitle")}
-        actions={<button className="btn btn-sm" onClick={readAll}>{t("notif.markAll")}</button>} />
+        actions={<button className="btn btn-sm" onClick={() => void readAll()}>{t("notif.markAll")}</button>} />
+      {err && <p role="alert" className="alert alert-error">{err}</p>}
       <Async state={list} empty={(d) => d.length === 0}>
         {(items) => (
           <ul className="stack plain">
@@ -49,7 +60,7 @@ export default function NotificationsPage() {
                   <span className="small muted">{timeAgo(n.created_at)}</span>
                 </div>
                 <p className="small note-body">{n.body}</p>
-                {!n.read && <button className="btn btn-sm btn-ghost" onClick={() => read(n.id)}>{t("notif.markRead")}<span className="sr-only">: {n.title}</span></button>}
+                {!n.read && <button className="btn btn-sm btn-ghost" onClick={() => void read(n.id)}>{t("notif.markRead")}<span className="sr-only">: {n.title}</span></button>}
               </li>
             ))}
           </ul>

@@ -125,6 +125,15 @@ describe("Sign-in age check", () => {
     expect(mockDb().me.adult_confirmed).toBe(false);
   });
 
+  it("a member who already did the check never sees the form, not even while their account loads", async () => {
+    setSession(devSession("u_ada"));
+    replace.mockReset();
+    render(<AuthProvider><SignInPage /></AuthProvider>);
+    expect(screen.queryByLabelText("Date of birth")).toBeNull();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Date of birth")).toBeNull();
+  });
+
   it("refuses under 13 with a neutral message", async () => {
     setSession(devSession("u_ada"));
     mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false };

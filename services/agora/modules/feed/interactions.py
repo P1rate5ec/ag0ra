@@ -20,7 +20,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 
 from . import service
-from .models import FeedPost
+from .models import FeedPost, FeedSignal
 
 # Narrowest last. "direct" = only the people mentioned in the post.
 AUDIENCES = ("public", "unlisted", "private", "direct")
@@ -217,10 +217,13 @@ def _state(s: dict[str, Any]) -> dict[str, Any]:
 
 
 def like(db: Session, viewer: User, status_id: str, on: bool) -> dict[str, Any]:
+    seen = None
     if on:
-        _visible_status(db, viewer, status_id)
+        seen = _visible_status(db, viewer, status_id)
         _rate(db, viewer.id, "feed.react", 600, 3600)
-    return _state(_engine(_bridge("favourite").favourite, _acct(viewer), status_id, on))
+    out = _state(_engine(_bridge("favourite").favourite, _acct(viewer), status_id, on))
+    _for_you_activity(db, viewer, status_id, "liked", on, seen)
+    return out
 
 
 def repost(db: Session, viewer: User, status_id: str, on: bool, visibility: str = "public") -> dict[str, Any]:
@@ -236,9 +239,19 @@ def repost(db: Session, viewer: User, status_id: str, on: bool, visibility: str 
 
 def bookmark(db: Session, viewer: User, status_id: str, on: bool) -> dict[str, Any]:
     """Bookmarks are private: only the member sees them, and the author is not told."""
+    seen = None
     if on:
-        _visible_status(db, viewer, status_id)
-    return _state(_engine(_bridge("bookmark").bookmark, _acct(viewer), status_id, on))
+        seen = _visible_status(db, viewer, status_id)
+    out = _state(_engine(_bridge("bookmark").bookmark, _acct(viewer), status_id, on))
+    _for_you_activity(db, viewer, status_id, "saved", on, seen)
+    return out
+
+
+def _for_you_activity(db: Session, viewer: User, status_id: str, kind: str, on: bool, status: dict[str, Any] | None) -> None:
+    """Tell For you, which keeps it only if the member opted in to learning from likes and saves (foryou/feedback.py)."""
+    from .foryou import feedback
+
+    feedback.on_activity(db, viewer, status_id, kind, on, status)
 
 
 def delete_post(db: Session, viewer: User, status_id: str) -> None:
@@ -249,6 +262,7 @@ def delete_post(db: Session, viewer: User, status_id: str) -> None:
         raise Forbidden("you can only delete your own posts")
     _engine(get_social_bridge().delete_status, status_id, _acct(viewer))
     db.execute(delete(FeedPost).where(FeedPost.status_id == status_id))
+    db.execute(delete(FeedSignal).where(FeedSignal.status_id == status_id))  # other members' feedback on it
     db.flush()
     events.publish(db, "feed.deleted", {"user_id": viewer.id, "status_id": status_id})
 

@@ -10,6 +10,7 @@ from typing import Any
 
 from agora.core.embeddings import Embedder
 
+from .. import ranking
 from .dataset import Dataset, Split, temporal_split
 from .harness import ProductionRun, run_production
 from .metrics import cluster_labels, ndcg_at, paired_bootstrap, recall_at, reciprocal_rank, summarize
@@ -174,6 +175,9 @@ def evaluate(ds: Dataset, systems: list[System], cutoff: int, horizon: int = 2, 
             agree = [run.full[q][:10] == run.top[q][10] for q in queries]
             entry["diagnostics"] = {
                 "fingerprints": run.n_fingerprints, "embedding_cache_misses": run.cache_misses,
+                "random_pair_cosine": run.unrelated_cosine,
+                "similarity_floor_used": (ranking.SIM_FLOOR if ranking.SIM_FLOOR is not None
+                                          else float(getattr(s.embedder, "similarity_floor", 0.0) or 0.0)),
                 "seconds_embedding": round(run.seconds_embedding, 2), "seconds_ranking": round(run.seconds_ranking, 2),
                 "queries_where_full_list_length_differs_from_candidate_count": len(mismatched),
                 "share_top10_equal_to_full_rerank_top10": round(sum(agree) / len(agree), 4),

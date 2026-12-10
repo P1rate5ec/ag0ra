@@ -148,7 +148,7 @@ PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.reconcile_engines", reconcile_engines, 900),
                  ("account.reconcile_member_roles", reconcile_member_roles, 3600),
                  ("account.reconcile_feed_privacy", reconcile_feed_privacy, 86400),
-                 ("account.sweep_feed_orphans", sweep_feed_orphans, 3600)]
+                 ("account.sweep_feed_orphans", sweep_feed_orphans, 300)]  # 300 s: younger members' hold (membership.py 4)
 
 
 # --- Age gates (the founder 2026-12-06: open from age 13, paid/money/contract features 18+, no age advertised) ---------

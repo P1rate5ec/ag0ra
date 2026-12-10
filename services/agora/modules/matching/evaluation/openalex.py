@@ -32,6 +32,7 @@ from .oa_http import (
     auth_status,
     default_inner_transport,
     fetch_history,
+    iter_pages,
 )
 from .paths import DEFAULT_HOME
 
@@ -65,10 +66,10 @@ def resolve_topics(client: SliceClient, terms: list[str], per_term: int) -> list
 def build_openalex_dataset(client: OpenAlexHttp, terms: list[str], years: tuple[int, int], n_authors: int = 300,
                            topic_ids: list[str] | None = None, topics_per_term: int = 3, seed_pages: int = 10,
                            max_team_seed: int = 25, min_slice_works: int = 2, horizon: int = 2,
-                           cutoff: int | None = None, max_works: int = HISTORY_HARD_LIMIT,
+                           cutoff: int | None = None, max_works: int = HISTORY_HARD_LIMIT, per_page_seed: int = 200,
                            log: Callable[[str], None] = print) -> Dataset:
     """Dense slice: the `n_authors` people with the most works (small teams only) in the slice's topics, counted
-    over the years BEFORE the cut-off only, each with their complete OpenAlex history (cursor paging, at most
+    over the years BEFORE the cut-off only, each with their complete OpenAlex history (`iter_pages`, at most
     `max_works` works). An author whose history cannot be fetched completely stays in the file with
     `history_complete: false`; the split excludes such authors as queries and as positives."""
     cutoff = cutoff if cutoff is not None else years[1] - horizon + 1
@@ -83,14 +84,10 @@ def build_openalex_dataset(client: OpenAlexHttp, terms: list[str], years: tuple[
     flt = f"primary_topic.id:{'|'.join(t['id'] for t in topics)},publication_year:{sel[0]}-{sel[1]}"
     counts: Counter[str] = Counter()
     orcids: dict[str, str] = {}
-    cursor: str | None = "*"
     seed_works = 0
-    for _ in range(seed_pages):
-        if not cursor:
-            break
-        data = client.get_json("/works", filter=flt, select="id,publication_year,authorships", cursor=cursor,
-                               **{"per-page": 200})
-        for w in data.get("results", []):
+    for results, _meta in iter_pages(client, "/works", per_page_seed, seed_pages, filter=flt,
+                                     select="id,publication_year,authorships"):
+        for w in results:
             seed_works += 1
             auths = w.get("authorships") or []
             if len(auths) > max_team_seed:
@@ -101,7 +98,6 @@ def build_openalex_dataset(client: OpenAlexHttp, terms: list[str], years: tuple[
                     counts[aid] += 1
                     if au.get("orcid"):
                         orcids[aid] = _orcid(au["orcid"])
-        cursor = (data.get("meta") or {}).get("next_cursor")
     chosen = [a for a, n in sorted(counts.items(), key=lambda x: (-x[1], x[0])) if n >= min_slice_works][:n_authors]
     log(f"seed works ({sel[0]}-{sel[1]}): {seed_works}; authors seen: {len(counts)}; chosen: {len(chosen)}")
     authors, failed, incomplete = [], 0, 0

@@ -13,12 +13,15 @@ import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { BotDmButton } from "@/components/BotDmButton";
 import { WhenEnabled } from "@/components/WhenEnabled";
+import { useFeatures } from "@/lib/useFeatures";
+import { isEnabled } from "@/lib/release";
 
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const g = useQuery(["groups", groupId], () => groups.get(groupId));
   const members = useQuery(["groups", groupId, "members"], () => groups.members(groupId));
-  const bs = useQuery(["bots", groupId], () => bots.forGroup(groupId));
+  const features = useFeatures();
+  const agentsOn = isEnabled(features.data, "agents");
 
   return (
     <Async state={g}>
@@ -48,27 +51,36 @@ export default function GroupPage() {
                 )}
               </Async>
             </section>
-            <WhenEnabled module="bots"><section className="card" aria-labelledby="bots-h">
-              <h2 id="bots-h">Bots</h2>
-              <Async state={bs} empty={(d) => d.length === 0}>
-                {(list) => (
-                  <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                    {list.map((b) => (
-                      <li key={b.id}>
-                        <div className="row"><strong>{b.name}</strong><span className="tag">{b.label}</span>{b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}</div>
-                        <span className="small muted">{b.description}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Async>
-            </section></WhenEnabled>
+            <WhenEnabled module="bots"><BotsSection groupId={group.id} /></WhenEnabled>
           </div>
           {group.my_role === "admin" && <GroupAdminPanel groupId={group.id} members={members.data ?? []} onChange={members.reload} visibility={group.visibility ?? "private"} />}
-          <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit={group.my_role === "admin"} />
+          {/* AI agents in groups are the agents module: no AI policy to set while it is off. */}
+          {agentsOn && <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit={group.my_role === "admin"} />}
         </>
       )}
     </Async>
+  );
+}
+
+/** Bots installed in the group (the bots module; mounted only while it is on). */
+function BotsSection({ groupId }: { groupId: string }) {
+  const bs = useQuery(["bots", groupId], () => bots.forGroup(groupId));
+  return (
+    <section className="card" aria-labelledby="bots-h">
+      <h2 id="bots-h">Bots</h2>
+      <Async state={bs} empty={(d) => d.length === 0}>
+        {(list) => (
+          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {list.map((b) => (
+              <li key={b.id}>
+                <div className="row"><strong>{b.name}</strong><span className="tag">{b.label}</span>{b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}</div>
+                <span className="small muted">{b.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Async>
+    </section>
   );
 }
 

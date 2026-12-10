@@ -61,7 +61,7 @@ def onboard(client, uid: str, name: str, fields: list[str], methods: list[str], 
 def world(client, db, chat, social):
     from agora.modules.integrations.clients_more import FakeClient, reset_clients, set_client
 
-    fake = FakeClient(works={"A-orcid": WORKS_A, "B-orcid": WORKS_B})
+    fake = FakeClient(works={"A1001": WORKS_A, "A1002": WORKS_B})
     set_client("openalex", fake)
     set_client("orcid", fake)
     yield {"client": client, "db": db, "chat": chat, "social": social, "fake": fake}
@@ -92,7 +92,7 @@ def test_mvp_loop(world):
     onboard(client, b, "Bo", ["Computer Science"], ["graph neural networks", "message passing"], ["molecules"])
 
     # 3. ORCID/OpenAlex import with a fake client
-    for uid, acct in ((a, "A-orcid"), (b, "B-orcid")):
+    for uid, acct in ((a, "A1001"), (b, "A1002")):
         h = auth(uid)
         r = client.post("/v1/integrations/openalex/connect", headers=h, json={"consent": True, "account_id": acct})
         assert r.status_code in (200, 201), r.text

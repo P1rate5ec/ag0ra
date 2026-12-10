@@ -98,8 +98,11 @@ export function makeFixtures() {
     status("s2", "u_lin", "Does anyone have a clean Julia implementation of an IMEX scheme for stiff reaction terms?", 4, 2, 0, 5),
   ];
   const forYou: FeedStatus[] = [
-    { ...status("s3", "u_sofia", "Our lab is starting a reading group on hierarchical models for single-cell counts. Ecologists welcome!", 6, 1, 3, 9), score: 0.77, in_network: false },
-    { ...timeline[1]!, score: 0.71, in_network: true },
+    { ...status("s3", "u_sofia", "Our lab is starting a reading group on hierarchical models for single-cell counts. Ecologists welcome!", 6, 1, 3, 9), score: 0.77, in_network: false,
+      why: { lead: "match", source: "similar", reasons: [{ code: "match", share: 0.34 }, { code: "topic", share: 0.31 }, { code: "field", share: 0.1, fields: ["Statistics"] }],
+        adjustments: [{ code: "out_of_network", factor: 0.75 }] } },
+    { ...timeline[1]!, score: 0.71, in_network: true,
+      why: { lead: "following", source: "following", reasons: [{ code: "asks", share: 0.3 }, { code: "follow", share: 0.27 }, { code: "fresh", share: 0.2 }], adjustments: [] } },
   ];
   const feedSuggestions: FeedSuggestions = {
     people: [{ ...ref("u_sofia"), why: "Needs your Bayesian skills", score: 0.74 }],

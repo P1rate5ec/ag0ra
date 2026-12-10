@@ -6,7 +6,8 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { groups } from "@/lib/api";
 import GroupPage from "@/app/(app)/chats/[groupId]/page";
 import ChatsPage from "@/app/(app)/chats/page";
-import { CHAT_PRIVACY_TEXT } from "../ChatPrivacyNote";
+import { CHAT_PRIVACY_SECURE_HINT, CHAT_PRIVACY_TEXT } from "../ChatPrivacyNote";
+import { resetFeatures, setMockFeatures } from "@/lib/api/mock/features";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -16,8 +17,25 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/chats", useSearchParams: () => new URLSearchParams(),
 }));
 
-beforeEach(() => { setMockMode(true); resetMock(); });
-afterEach(() => { setMockMode(null); vi.restoreAllMocks(); });
+// AI agents in groups belong to the agents module, which is off at launch: these screens show the AI policy only
+// while it is on (the launch case is in launch-core-calls.test.tsx and below).
+beforeEach(() => { setMockMode(true); resetMock(); setMockFeatures({ agents: "labs" }); });
+afterEach(() => { setMockMode(null); resetFeatures(); vi.restoreAllMocks(); });
+
+describe("group AI policy at launch (agents module off)", () => {
+  it("the group page and the new-group form offer no AI policy", async () => {
+    resetFeatures();
+    const user = userEvent.setup();
+    render(<GroupPage />);
+    await screen.findByRole("heading", { name: "Members" });
+    expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "AI policy" })).toBeNull();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole("button", { name: "New group" }));
+    expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
+    expect(screen.queryByText(/AI agents may post/)).toBeNull();
+  });
+});
 
 describe("group AI policy: reading and posting are separate opt-ins", () => {
   it("setAiPolicy sends confirm_post only for post, and the API (mock) refuses post without it", async () => {
@@ -74,6 +92,17 @@ describe("group chat privacy label (OPSEC P0-2)", () => {
     render(<GroupPage />);
     expect(await screen.findByTestId("chat-privacy")).toHaveTextContent(CHAT_PRIVACY_TEXT);
     expect(document.body.textContent).not.toMatch(/zulip/i);
+  });
+
+  it("points to Secure messages only while that feature is on", async () => {
+    const { unmount } = render(<ChatsPage />);
+    await screen.findByTestId("chat-privacy");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("chat-privacy")).not.toHaveTextContent(CHAT_PRIVACY_SECURE_HINT);
+    unmount();
+    setMockFeatures({ securemsg: "ga" });
+    render(<ChatsPage />);
+    await vi.waitFor(() => expect(screen.getByTestId("chat-privacy")).toHaveTextContent(CHAT_PRIVACY_SECURE_HINT));
   });
 });
 

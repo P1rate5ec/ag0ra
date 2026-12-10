@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import { security, type SecurityOverview, type SetupMethod, type SignedInSession } from "@/lib/api/security";
 import { isMock } from "@/lib/api/http";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
-import { getSession } from "@/lib/auth/session";
+import { clearSession, getSession } from "@/lib/auth/session";
+import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
 import { Glyph } from "@/components/Glyph";
@@ -34,6 +35,7 @@ function StatusRow({ title, status, on, children }: { title: string; status: str
 }
 
 function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange: () => void }) {
+  const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function run(fn: () => Promise<unknown>, done: string) {
@@ -74,7 +76,12 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
         <div className="row">
           <ConfirmButton label="Sign out everywhere" yesLabel="Sign out everywhere"
             question="Sign out on every device, including this one? You'll need to sign in again."
-            onConfirm={() => run(() => security.signOutEverywhere(), "Signed out everywhere. Sign in again to keep using Agora.")} />
+            onConfirm={() => run(async () => {
+              await security.signOutEverywhere();
+              // "Including this one": the tokens this tab holds are dropped too, not left working until they expire.
+              clearSession();
+              router.replace("/signin");
+            }, "Signed out everywhere. Sign in again to keep using Agora.")} />
         </div>
       )}
       <p className="small muted">See a device you don&apos;t recognise? Sign it out, then change your password.</p>

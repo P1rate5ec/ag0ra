@@ -12,17 +12,22 @@ import { FeedList, OfflineNote } from "@/components/feed/FeedList";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
+import { WhenEnabled } from "@/components/WhenEnabled";
+import { readSeen } from "@/lib/feed/seen";
 
 type Tab = "following" | "foryou" | "saved";
 
 export default function HomePage() {
   const t = useT();
-  const [tab, setTab] = useState<Tab>("following");
+  // Home opens on Following (newest first) unless the member chose For you in Settings > Home feed.
+  const prefs = useApi(() => feed.preferences());
+  const [picked, setTab] = useState<Tab | null>(null);
+  const tab: Tab = picked ?? (prefs.data?.home_default === "for_you" ? "foryou" : "following");
   // Your own new posts, shown at once: the feed engine adds a post to timelines in a background job, so the reload
   // right after posting can come back without it (seen on the test server under load).
   const [fresh, setFresh] = useState<FeedStatus[]>([]);
   const timeline = useApi(() => feed.homeTimeline());
-  const forYou = useApi(() => feed.forYouTimeline());
+  const forYou = useApi(() => feed.forYouTimeline(40, readSeen()));
   const saved = useApi(() => (tab === "saved" ? feed.bookmarks() : Promise.resolve({ items: [], feed_linked: true })), [tab]);
   const sugg = useApi(() => feed.suggestions());
   const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
@@ -39,7 +44,7 @@ export default function HomePage() {
         timeline.reload();
         setTab("following");
       }} />}
-      <BlindSpotCard />
+      <WhenEnabled module="rosetta"><BlindSpotCard /></WhenEnabled>
       <div className="tabs" role="tablist" aria-label={t("home.feedTabs")}>
         <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>{t("home.following")}</button>
         <button role="tab" id="tab-foryou" aria-controls="panel" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")}>{t("home.forYou")}</button>
@@ -48,8 +53,17 @@ export default function HomePage() {
       <div className="stack">
         <section id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "saved" && <p className="small muted">{t("post.savedPrivate")}</p>}
+          {tab === "following" && <p className="small muted">{t("home.followingNote")}</p>}
+          {tab === "foryou" && forYou.data?.ranker === "personal" && forYou.data.feed_linked !== false && (
+            <p className="small muted">
+              {forYou.data.cold_start ? <>{t("fy.cold")} <Link href="/profile">{t("fy.coldLink")}</Link>{" "}</>
+                : forYou.data.personalized === false ? `${t("fy.off")} ` : `${t("fy.note")} `}
+              <Link href="/settings#feed">{t("fy.settingsLink")}</Link>
+            </p>
+          )}
           {current.data?.feed_linked === false ? <p className="muted">{t("home.notLinked")}</p>
             : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} empty={tab === "saved" ? t("post.savedEmpty") : t("post.empty")}
+                trackSeen={tab === "foryou" && forYou.data?.ranker === "personal"}
                 onReplied={tab === "following" ? timeline.reload : undefined} />}
         </section>
         <aside aria-label={t("home.suggestions")} className="card">

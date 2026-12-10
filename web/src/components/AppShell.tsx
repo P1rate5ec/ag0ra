@@ -27,6 +27,12 @@ import { useFeatures } from "@/lib/useFeatures";
 import { channelOf, isEnabled, moduleForPath, releaseLabel, type FeatureSet } from "@/lib/release";
 
 const TIER_LABEL = { secondary: "shell.tier.secondary", account: "shell.tier.account", staff: "shell.tier.staff" } as const;
+/** Phone top-bar title of a screen outside the navigation (else the app name). */
+function otherTitle(t: T, pathname: string): string {
+  if (isCurrent(pathname, "/search")) return t("nav./search");
+  if (isCurrent(pathname, "/join")) return "Join a group";
+  return "Agora";
+}
 const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 /** Main nav labels are translated by href ("nav./home"); items without a translation (and the tool groups) keep
  * their English label for now. */
@@ -81,8 +87,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const m = me.data;
     if (!m) return;
-    if (!m.age_confirmed) router.replace("/signin?step=age");
-    else if (!m.onboarded) router.replace("/onboarding");
+    if (m.age_confirmed && m.onboarded) return;
+    // Keep where the member was going (an invite link, a profile): the age check and onboarding return there.
+    if (window.location.pathname !== "/home") saveReturnTo(window.location.pathname + window.location.search);
+    router.replace(m.age_confirmed ? "/onboarding" : "/signin?step=age");
   }, [me.data, router]);
 
   useEffect(() => {
@@ -106,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={drawer ? "shell drawer-open" : "shell"}>
       <a href="#main" className="skip-link">{t("shell.skip")}</a>
       <Shortcuts />
-      <MobileBar title={sectionHref ? navLabel(t, sectionHref, section?.label ?? "") : section?.label ?? "Agora"}
+      <MobileBar title={sectionHref ? navLabel(t, sectionHref, section?.label ?? "") : section?.label ?? otherTitle(t, pathname)}
         open={drawer} onMenu={() => setDrawer(!drawer)} menuRef={menuBtn} />
       {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={() => closeDrawer()} />}
       <nav id="app-drawer" className="sidebar" aria-label={t("shell.mainNav")}>

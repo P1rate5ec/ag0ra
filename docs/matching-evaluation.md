@@ -191,6 +191,37 @@ Passing this bar would mean "matching finds future collaborators better than tri
 not mean "matching is good": that needs design-partner ratings (proposal: at least 10 partners each rate their
 top 5 suggestions; at least 60% rated "worth a conversation").
 
+## Results so far (2026-12-10, test server, real OpenAlex data)
+
+Full reports: `docs/matching-eval-results/2026-12-10-compbio/` and `.../2026-12-10-compchem/`. Two dense slices of
+300 authors (computational biology: 81 scored queries; chemical physics: 93), cut-off 2022, recall@10 with 95%
+cluster-bootstrap intervals. Random picks score about 0.04.
+
+| system | comp bio | chem physics |
+|---|---|---|
+| word-overlap stand-in (hashing) | 0.234 [0.138, 0.393] | 0.238 [0.108, 0.375] |
+| real model, first 512 tokens only | 0.088 [0.000, 0.162] | 0.200 [0.112, 0.302] |
+| real model, 512-token chunks averaged | 0.185 [0.109, 0.339] | 0.182 [0.067, 0.260] |
+| random within the same field | 0.037 | 0.058 |
+
+Verdict against the proposed bar: matching clearly beats trivial picks (bar items 1, 2 and 4 hold for the model
+variants that were run), but the real model is **not** shown to beat the word-overlap stand-in (item 3 fails on
+both slices; the differences are within noise), both slices have fewer than 100 scored queries, and the second
+slice is not a different discipline (item 5 open). So: "better than random, not yet better than word overlap".
+
+Ranking defect found on the test server the same day: the model's random-pair cosine is high (unrelated texts
+score about 0.6), so the fixed bonuses, mainly cross-field, outweigh real similarity (a same-field near-twin at
+0.93 ranked below twenty cross-field strangers). `ranking.calibrate` now rescales similarity against a per-model
+floor (`SIMILARITY_FLOORS` in `agora/core/embeddings_local.py`). The floor is still 0 (no change in behaviour)
+until the run with `--vector-cache` reports the random-pair cosine and a `--sim-floor` rerun shows the effect;
+that run was in progress on the test server at the end of 2026-12-10 (`/tmp/eval/out/compbio-model`).
+
+What changed because of it: fingerprint texts are long (median 6,000 to 7,600 tokens; 98 to 100% exceed 512
+tokens, 13 to 31% exceed the model's 8,192 limit), and one full-length pass was OOM-killed at 10 GB. Production
+now embeds long texts as 512-token chunks averaged (`agora/core/embeddings_local.py`), the variant that measured
+best among the model runs and that bounds memory. Next: run the chunked model on the second slice and on a
+non-science slice with 100+ queries, try a hybrid score (model + word overlap), then design-partner ratings.
+
 ## Limits
 
 - Co-authorship is a proxy for "should meet". Good matches who never co-write count as misses; some co-authorships
@@ -233,7 +264,7 @@ top 5 suggestions; at least 60% rated "worth a conversation").
    their OpenAlex topics/fields become labels for everyone not fully `hidden_from_matching`; per-field privacy
    (`matchable_profile`) does not apply to works. This may be intended (importing is consented), but it is not
    covered by the per-field visibility promise; worth an explicit owner decision.
-5. Risk, unverified: `fingerprint.py:84` concatenates profile text and up to 30 abstracts into one string. If the
+5. Measured 2026-12-10 and fixed (see "Results so far"): `fingerprint.py:84` concatenates profile text and up to 30 abstracts into one string. If the
    model's tokenizer truncates (fastembed models commonly cut at 512 tokens), only the profile and the newest one
    or two works shape the vector. The real-model run should check this (e.g. compare with averaging per-work
    vectors).

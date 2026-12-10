@@ -27,7 +27,7 @@ from agora.core.models import User
 
 from .. import fingerprint
 from .dataset import Split
-from .harness import RecordingEmbedder, evaluation_world, use_embedder
+from .harness import RecordingEmbedder, _batch_embed, evaluation_world, use_embedder
 
 DEFAULT_CUT = 512
 
@@ -55,7 +55,11 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 
 def truncation_report(texts: list[str], embedder: Embedder, tokenizer: TokenizerLike,
-                      cut: int = DEFAULT_CUT) -> dict[str, Any]:
+                      cut: int = DEFAULT_CUT, full_cap: int | None = None,
+                      max_compare: int | None = None) -> dict[str, Any]:
+    """`full_cap`: compare the first `full_cap` tokens (not the whole text) with the first `cut`, where whole texts
+    do not fit in memory; `max_compare`: embed at most this many long texts (the first ones; token counts still
+    cover every text)."""
     texts = [t for t in texts if t]
     if not texts:
         return {"n_texts": 0}
@@ -63,16 +67,21 @@ def truncation_report(texts: list[str], embedder: Embedder, tokenizer: Tokenizer
     counts = [len(x) for x in ids]
     limit = tokenizer.max_length or None
     long_idx = [i for i, c in enumerate(counts) if c > cut]
+    n_over_cut = len(long_idx)
     cos: list[float] = []
     if long_idx:
-        full = embedder.embed([texts[i] for i in long_idx])
-        short = embedder.embed([tokenizer.decode(ids[i][:cut]) for i in long_idx])
+        long_idx = long_idx[:max_compare] if max_compare else long_idx
+        full_texts = [texts[i] if not full_cap or len(ids[i]) <= full_cap else tokenizer.decode(ids[i][:full_cap])
+                      for i in long_idx]
+        short_texts = [tokenizer.decode(ids[i][:cut]) for i in long_idx]
+        vecs = _batch_embed(embedder, full_texts + short_texts)  # memory-bounded: long texts go one at a time
+        full, short = [vecs[t] for t in full_texts], [vecs[t] for t in short_texts]
         cos = [cosine(a, b) for a, b in zip(full, short, strict=True)]
     return {
-        "n_texts": len(texts), "cut_tokens": cut, "model_max_length": limit,
+        "n_texts": len(texts), "cut_tokens": cut, "full_side_tokens": full_cap, "model_max_length": limit,
         "tokens": {"median": statistics.median(counts), "p95": percentile([float(c) for c in counts], 0.95),
                    "max": max(counts)},
-        "share_over_cut": round(len(long_idx) / len(texts), 4),
+        "share_over_cut": round(n_over_cut / len(texts), 4),
         "share_over_model_max": round(sum(c > limit for c in counts) / len(texts), 4) if limit else None,
         "n_compared": len(cos),
         "cosine_full_vs_cut": ({"median": statistics.median(cos), "mean": statistics.fmean(cos), "min": min(cos),
@@ -89,7 +98,8 @@ def render_truncation(r: dict[str, Any]) -> str:
               f"{r['model_max_length'] or 'unknown'}"),
              f"  over {r['cut_tokens']} tokens: {r['share_over_cut']:.1%}; over the model max: "
              + (f"{r['share_over_model_max']:.1%}" if r["share_over_model_max"] is not None else "unknown")]
-    lines.append(f"  cosine(full text, first {r['cut_tokens']} tokens), {r['n_compared']} long texts: "
+    side = f"first {r['full_side_tokens']} tokens" if r.get("full_side_tokens") else "full text"
+    lines.append(f"  cosine({side}, first {r['cut_tokens']} tokens), {r['n_compared']} long texts: "
                  + (f"median {c['median']:.3f}, p5 {c['p5']:.3f}, min {c['min']:.3f}" if c else "none over the cut"))
     lines.append("  (a cosine near 1 with texts over the model max means the model already cuts them itself: the "
                  "tail is invisible)")

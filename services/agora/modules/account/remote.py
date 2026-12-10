@@ -27,6 +27,8 @@ from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.ids import new_id
 from agora.core.models import User
 
+from .membership import is_minor
+
 log = logging.getLogger("agora.account.remote")
 KIND = "account.remote_state"
 TARGETS = ("chat", "feed")
@@ -105,6 +107,8 @@ def _apply_feed(user: User, off: bool) -> str:
     ids = _feed_ids(user)
     if not ids:
         return "skipped"
+    if not off and not user.mastodon_account_id and is_minor(user):
+        return "held"  # a younger member's unlinked account stays suspended until they connect it (membership.py 4)
     social = get_social_bridge()
     fn = social.suspend_account if off else getattr(social, "unsuspend_account", None)
     if fn is None:

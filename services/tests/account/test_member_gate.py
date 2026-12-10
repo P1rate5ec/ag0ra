@@ -197,9 +197,9 @@ def test_orphan_sweep_suspends_only_accounts_without_an_eligible_member(db, make
             {"id": "5", "username": "bridge", "email": "b@example.org", "suspended": False}]
     monkeypatch.setenv("AGORA_FEED_SWEEP_KEEP", "bridge")
     monkeypatch.setenv("AGORA_FEED_ORPHAN_SWEEP", "report")
-    assert api.sweep_feed_orphans(db) == {"mode": "report", "orphans": 2, "suspended": 0}
+    assert api.sweep_feed_orphans(db) == {"mode": "report", "orphans": 2, "suspended": 0, "minor_holds": 0}
     monkeypatch.setenv("AGORA_FEED_ORPHAN_SWEEP", "suspend")
-    assert api.sweep_feed_orphans(db) == {"mode": "suspend", "orphans": 2, "suspended": 2}
+    assert api.sweep_feed_orphans(db) == {"mode": "suspend", "orphans": 2, "suspended": 2, "minor_holds": 0}
     assert sorted(c[0][0] for c in social.called("suspend_account")) == ["2", "3"]
     assert member.status == "active"
 
@@ -211,7 +211,7 @@ def test_orphan_sweep_is_a_no_op_without_engine_support(db, social):
 def test_minor_feed_gets_the_teen_notification_policy_and_the_daily_job_reapplies_it(db, make_user, social,
                                                                                       feed_accounts):
     """Review safety #1: follows were gated but anyone could DM (direct visibility) or @mention a 13-17 member.
-    The engine's notification policy now drops private mentions and filters non-follows; re-applied daily."""
+    The engine's notification policy now drops private mentions and everyone the teen does not follow; re-applied daily."""
     kid = make_user(age_checked=True, adult_confirmed=False)
     adult = make_user(age_checked=True)
     membership.sync_feed_privacy(db, kid.id)
@@ -219,8 +219,12 @@ def test_minor_feed_gets_the_teen_notification_policy_and_the_daily_job_reapplie
     _run(db)
     assert social.notification_policies == {kid.mastodon_account_id: membership.TEEN_NOTIFICATION_POLICY}
     assert membership.TEEN_NOTIFICATION_POLICY["for_private_mentions"] == "drop"
-    assert {membership.TEEN_NOTIFICATION_POLICY[k] for k in
-            ("for_not_following", "for_not_followers", "for_new_accounts")} == {"filter"}
+    # Personas walk on the test server (2026-12-09): with "filter", an unconnected adult's @mention waited in the
+    # teen's filtered notifications, one tap away. Everyone the teen does not follow is dropped; the teen's follows
+    # are their own choice (and their followers pass the teen rule).
+    assert membership.TEEN_NOTIFICATION_POLICY["for_not_following"] == "drop"
+    assert {membership.TEEN_NOTIFICATION_POLICY[k] for k in ("for_not_followers", "for_new_accounts")} == {"filter"}
+    assert "accept" not in membership.TEEN_NOTIFICATION_POLICY.values()
     social.notification_policies[kid.mastodon_account_id]["for_private_mentions"] = "accept"  # member changed it
     assert api.reconcile_feed_privacy(db) == {"queued": 1}
     _run(db)

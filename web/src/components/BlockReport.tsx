@@ -16,15 +16,28 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
   const [muted, setMuted] = useState(false);
   const [restricted, setRestricted] = useState(false);
 
+  const [error, setError] = useState<string | null>(null);
+  /** Runs one action; a refusal or a network failure is shown, never swallowed (Kimi UI gate 6). Returns success. */
+  async function attempt(fn: () => Promise<unknown>, failed: string): Promise<boolean> {
+    setError(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setError(`${failed} ${e instanceof Error ? e.message : ""}`.trim());
+      return false;
+    }
+  }
+
   async function toggleMute() {
     if (!userId) return;
-    if (muted) await safety.unmute(userId); else await safety.mute(userId);
+    if (!(await attempt(() => (muted ? safety.unmute(userId) : safety.mute(userId)), "Could not change mute."))) return;
     setMuted(!muted);
     setStatus(muted ? `${name} is unmuted.` : `${name} is muted. Their posts and messages are hidden from you; they aren't told.`);
   }
   async function toggleRestrict() {
     if (!userId) return;
-    if (restricted) await safety.unrestrict(userId); else await safety.restrict(userId);
+    if (!(await attempt(() => (restricted ? safety.unrestrict(userId) : safety.restrict(userId)), "Could not change restrict."))) return;
     setRestricted(!restricted);
     setStatus(restricted ? `${name} is no longer restricted.`
       : `${name} is restricted. Their connect requests go quietly to your filtered requests; they aren't told.`);
@@ -32,13 +45,14 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
 
   async function block() {
     if (!userId) return;
-    await moderation.block(userId);
+    if (!(await attempt(() => moderation.block(userId), `Could not block ${name}.`))) return;
     setBlocked(true);
     setStatus(`${name} is blocked.`);
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await moderation.report({ kind: targetType, target_id: targetId, reason, details, target_user_id: userId });
+    if (!(await attempt(() => moderation.report({ kind: targetType, target_id: targetId, reason, details, target_user_id: userId }),
+      "Could not send the report."))) return;
     setOpen(false);
     setStatus("Thanks. Our moderators will review this report.");
   }
@@ -75,6 +89,7 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
           <div className="row"><button className="btn btn-primary btn-sm" type="submit">Send report</button></div>
         </form>
       )}
+      {error && <p role="alert" className="alert alert-error small">{error}</p>}
       {status && <p role="status" className="small muted">{status}</p>}
     </div>
   );

@@ -16,6 +16,8 @@ import { MyMembershipStates } from "@/components/groups/MembershipState";
 import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { ChatList } from "@/components/ChatList";
+import { useFeatures } from "@/lib/useFeatures";
+import { isEnabled } from "@/lib/release";
 
 export default function ChatsPage() {
   return <Suspense fallback={<p className="muted" role="status">Loading…</p>}><Chats /></Suspense>;
@@ -26,6 +28,7 @@ function Chats() {
   const gs = useQuery(["groups", "mine"], () => groups.mine());
   const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
+  const agentsOn = isEnabled(useFeatures().data, "agents");
   return (
     <>
       <PageHeader title="Chats & groups" subtitle="Your recent conversations. They open in the Agora chat app."
@@ -36,7 +39,7 @@ function Chats() {
         </div>} />
       <ChatPrivacyNote />
       <ChatList focus={focus} />
-      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
+      {creating && <NewGroupForm connections={dms.data ?? []} agentsOn={agentsOn} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
       <GroupInvitations onJoined={() => invalidate(["groups"])} />
       <MyMembershipStates />
       <section aria-labelledby="groups-h">
@@ -46,7 +49,7 @@ function Chats() {
             <article key={g.id} className="card spread">
               <div>
                 <h3 style={{ margin: 0 }}><Link href={`/chats/${encodeURIComponent(g.id)}`}>{g.name}</Link></h3>
-                <span className="small muted">{g.member_count} {g.member_count === 1 ? "member" : "members"}{g.ai_policy === "post" ? " · AI agents may post" : g.ai_policy === "read" ? " · AI agents read only" : " · Humans only"}</span>
+                <span className="small muted">{g.member_count} {g.member_count === 1 ? "member" : "members"}{!agentsOn ? "" : g.ai_policy === "post" ? " · AI agents may post" : g.ai_policy === "read" ? " · AI agents read only" : " · Humans only"}</span>
               </div>
               {g.chat_channel_id && <a className="btn btn-sm" href={channelUrl(g.chat_channel_id)} target="_blank" rel="noreferrer">Open in chat<span className="sr-only"> ({g.name})</span></a>}
             </article>
@@ -70,7 +73,7 @@ function Chats() {
   );
 }
 
-function NewGroupForm({ connections, onCreated }: { connections: Connection[]; onCreated: () => void }) {
+function NewGroupForm({ connections, agentsOn, onCreated }: { connections: Connection[]; agentsOn: boolean; onCreated: () => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [policy, setPolicy] = useState<AiPolicy>("humans_only");
@@ -112,7 +115,7 @@ function NewGroupForm({ connections, onCreated }: { connections: Connection[]; o
             </label>
           ))}
       </fieldset>
-      <AiPolicyOptIns idPrefix="ng-ai" value={policy} onChange={setPolicy} />
+      {agentsOn && <AiPolicyOptIns idPrefix="ng-ai" value={policy} onChange={setPolicy} />}
       {error && <p role="alert" className="alert alert-error">{error}</p>}
       <div className="row"><button className="btn btn-primary btn-sm" type="submit" disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create group"}</button></div>
     </form>

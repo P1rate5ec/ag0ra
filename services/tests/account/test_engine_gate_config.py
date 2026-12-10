@@ -99,8 +99,17 @@ def test_caddy_hides_feed_discovery_and_the_anonymous_instance_api():
     for path in ("/.well-known/webfinger", "/.well-known/host-meta", "/.well-known/nodeinfo", "/nodeinfo/*"):
         assert path in social
     assert "respond @feed_discovery 404" in social
-    assert re.search(r"@feed_instance_anon \{[^}]*/api/v2/instance[^}]*not header Authorization \*", social)
-    assert social.index("respond @feed_instance_anon 404") < social.index("reverse_proxy engine-edge:8082")
+    # The instance API is reached only with a token the engine accepts: a header that merely exists is not enough
+    # (personas walk on the test server 2026-12-09: a forged bearer or session cookie got 200 and the engine version).
+    block = social[social.index("handle @feed_instance {"):]
+    block = block[:block.index("\n\t}\n")]
+    assert re.search(r"@feed_instance path [^\n]*/api/v1/instance[^\n]*/api/v2/instance", social)
+    assert "forward_auth engine-edge:8082" in block and "uri /api/v1/accounts/verify_credentials" in block
+    assert re.search(r"@denied status 3xx 4xx 5xx\s+handle_response @denied \{\s+respond 404", block)
+    code = "\n".join(line for line in social.splitlines() if not line.strip().startswith("#"))
+    assert "_mastodon_session" not in code and "not header Authorization" not in code
+    assert block.index("forward_auth") < block.index("reverse_proxy engine-edge:8082")
+    assert social.index("handle @feed_instance") < social.rindex("reverse_proxy engine-edge:8082")
 
 
 def test_feed_engine_source_link_and_offer_are_wired():
@@ -129,3 +138,12 @@ def test_realm_json_has_no_duplicate_keys():
         return dict(pairs)
 
     json.loads((Path(__file__).resolve().parents[3] / "infra/keycloak/agora-realm.json").read_text(), object_pairs_hook=hook)
+
+
+def test_password_reset_mail_can_go_through_an_smtp_server_without_a_password(realm):
+    """Personas walk on the test server (2026-12-09): the realm's SMTP had "auth": "true" with an empty user, so every
+    Keycloak mail (password reset) failed ("Password based SMTP connect failed") against the test mail catcher. Auth
+    stays on by default (production SMTP needs it); SMTP_AUTH=false turns it off where the relay takes no password."""
+    smtp = realm["smtpServer"]
+    assert smtp["auth"] == "${SMTP_AUTH:true}"
+    assert smtp["user"] == "${SMTP_USER}" and smtp["password"] == "${SMTP_PASSWORD}"

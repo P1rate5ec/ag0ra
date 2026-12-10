@@ -36,13 +36,19 @@ function SignIn() {
   const [birthDate, setBirthDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const ageStep = params.get("step") === "age" || !!session;
+  // Signed in: the account says whether the one-time check is still needed. Until it answers, the form is not shown
+  // (a returning member must not see, or start filling in, a check they already did).
+  const [needsCheck, setNeedsCheck] = useState<boolean | null>(null);
 
   // Already signed in and confirmed: skip the age step.
   useEffect(() => {
     if (!session) return;
     account.me()
-      .then((me) => { if (me.age_confirmed) router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding"); })
-      .catch(() => undefined);
+      .then((me) => {
+        if (me.age_confirmed) router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding");
+        else setNeedsCheck(true);
+      })
+      .catch(() => setNeedsCheck(true));
   }, [session, router]);
 
   async function oidc(idpHint?: string) {
@@ -83,7 +89,9 @@ function SignIn() {
         </div>
         <p className="lead">{t("signin.lead")}</p>
         <div className="landing-panel stack">
-          {!ageStep ? (
+          {session && needsCheck !== true ? (
+            <p className="muted" aria-live="polite">{t("signin.loading")}</p>
+          ) : !ageStep ? (
             <>
               {config.devAuth ? (
                 <form className="stack" onSubmit={(e) => { e.preventDefault(); signInDev(devUser); }}>

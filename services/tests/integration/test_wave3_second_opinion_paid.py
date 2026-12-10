@@ -25,7 +25,7 @@ def _world(monkeypatch):
     monkeypatch.setenv("AGORA_FLAG_SECONDOPINION_PAID", "1")
     providers.set_providers()
     compliance.set_config()
-    fake = FakeClient(works={"EX-orcid": WORKS})
+    fake = FakeClient(works={"A1003": WORKS})
     set_client("openalex", fake)
     set_client("orcid", fake)
     yield
@@ -35,7 +35,7 @@ def _world(monkeypatch):
 
 def _expert(client, user, price: int) -> None:
     h = auth(user)
-    r = client.post("/v1/integrations/openalex/connect", headers=h, json={"consent": True, "account_id": "EX-orcid"})
+    r = client.post("/v1/integrations/openalex/connect", headers=h, json={"consent": True, "account_id": "A1003"})
     assert r.status_code in (200, 201), r.text
     assert client.post("/v1/integrations/openalex/sync", headers=h, json={}).json()["count"] == 3
     r = client.put("/v1/secondopinion/expert", headers=h, json={"fields": ["CRISPR genome editing"], "price_minor": price})

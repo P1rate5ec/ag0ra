@@ -1,0 +1,20 @@
+{
+  "cosine_full_vs_cut": {
+    "mean": 0.9527029332317862,
+    "median": 0.9558457218199694,
+    "min": 0.9137263950923213,
+    "p5": 0.9301112268278885
+  },
+  "cut_tokens": 512,
+  "full_side_tokens": 2048,
+  "model_max_length": 8192,
+  "n_compared": 40,
+  "n_texts": 100,
+  "share_over_cut": 0.98,
+  "share_over_model_max": 0.31,
+  "tokens": {
+    "max": 11743,
+    "median": 7581.0,
+    "p95": 10977.15
+  }
+}

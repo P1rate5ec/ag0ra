@@ -13,6 +13,7 @@ from .deps import Unavailable, blocked, lazy, log, teen_hidden, users_by
 from .text import contains, like_pattern, plain, result, snippet, title_score
 
 CANDIDATES = 200
+MAX_WORDS = 8
 __all__ = ["Unavailable", "search_messages", "search_papers", "search_posts"]
 
 
@@ -33,8 +34,10 @@ def _indexed_statuses(db: Session, q: str, viewer_id: str) -> list[dict[str, Any
     post = getattr(models, "FeedPost", None) if models else None
     if post is None:
         return []
-    rows = db.execute(select(post).where(func.lower(post.text).like(like_pattern(q).lower(), escape="\\"),
-                                         or_(post.visibility == "public", post.user_id == viewer_id))
+    # Every word of the query, in any order ("drought hubs" finds "Drought shifts mycorrhizal hubs").
+    words = q.split()[:MAX_WORDS] or [q]
+    text_ok = [func.lower(post.text).like(like_pattern(w).lower(), escape="\\") for w in words]
+    rows = db.execute(select(post).where(*text_ok, or_(post.visibility == "public", post.user_id == viewer_id))
                       .order_by(post.posted_at.desc()).limit(CANDIDATES)).scalars().all()
     return [{"id": p.status_id, "account_id": p.account_id, "user_id": p.user_id, "text": p.text,
              "visibility": p.visibility} for p in rows]
@@ -60,7 +63,7 @@ def search_posts(db: Session, viewer: User, q: str, limit: int) -> list[dict[str
         if author is not None and (author.id in hidden or author.status != "active"):
             continue
         name = author.display_name if author is not None and author.display_name else "a member"
-        score = 0.7 if contains(s.get("text"), q) else 0.5
+        score = 0.7 if contains(s.get("text"), q) else 0.6 if all(contains(s.get("text"), w) for w in q.split()) else 0.5
         out.append(result("posts", sid, f"Post by {name}", snippet(s.get("text"), q), f"/home?status={sid}", score))
     return out[:limit]
 

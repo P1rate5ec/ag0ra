@@ -67,3 +67,74 @@ def test_setting_selects_local_model(monkeypatch):
 def test_default_is_hashing():
     embeddings.set_embedder(None)  # type: ignore[arg-type]
     assert isinstance(embeddings.get_embedder(), embeddings.HashingEmbedder)
+
+
+class _WordTokenizer:
+    """Stand-in for `tokenizers.Tokenizer`: one token per word."""
+
+    def __init__(self) -> None:
+        self.truncation = {"max_length": 8192}
+
+    def to_str(self) -> str:
+        return "words"
+
+    @classmethod
+    def from_str(cls, _s: str) -> _WordTokenizer:
+        return cls()
+
+    def no_truncation(self) -> None:
+        self.truncation = None
+
+    def no_padding(self) -> None:
+        pass
+
+    def encode(self, text: str, add_special_tokens: bool = True):
+        return types.SimpleNamespace(ids=text.split())
+
+    def decode(self, ids) -> str:
+        return " ".join(ids)
+
+
+class _StubWithTokenizer(_StubTextEmbedding):
+    def __init__(self, model_name, cache_dir=None):
+        super().__init__(model_name, cache_dir)
+        self.model = types.SimpleNamespace(tokenizer=_WordTokenizer())
+
+
+def _install_tokenizer_stub(monkeypatch):
+    mod = types.ModuleType("fastembed")
+    mod.TextEmbedding = _StubWithTokenizer
+    monkeypatch.setitem(sys.modules, "fastembed", mod)
+    tok = types.ModuleType("tokenizers")
+    tok.Tokenizer = _WordTokenizer
+    monkeypatch.setitem(sys.modules, "tokenizers", tok)
+    _StubTextEmbedding.seen = []
+
+
+def test_long_text_is_chunked_and_averaged(monkeypatch):
+    _install_tokenizer_stub(monkeypatch)
+    emb = FastEmbedEmbedder("nomic-ai/nomic-embed-text-v1.5", 256, chunk_tokens=3)
+    vecs = emb.embed(["a b c d e f g", "short one"])
+    # the long text becomes three pieces of at most three tokens, each prefixed; the short one stays whole
+    assert _StubTextEmbedding.seen == ["clustering: a b c", "clustering: d e f", "clustering: g",
+                                       "clustering: short one"]
+    assert [len(v) for v in vecs] == [256, 256]
+    assert all(math.isclose(sum(x * x for x in v), 1.0, rel_tol=1e-9) for v in vecs)
+
+
+def test_no_piece_exceeds_the_chunk_size(monkeypatch):
+    _install_tokenizer_stub(monkeypatch)
+    emb = FastEmbedEmbedder("some/model", 256, chunk_tokens=512)
+    text = " ".join(f"w{i}" for i in range(5000))
+    pieces = emb.chunker().split(text)
+    assert len(pieces) == 10 and all(len(p.split()) <= 512 for p in pieces)
+    assert " ".join(pieces) == text
+
+
+def test_without_a_tokenizer_pieces_are_bounded_by_characters(monkeypatch):
+    _install_stub(monkeypatch)  # no .model.tokenizer on the stand-in
+    emb = FastEmbedEmbedder("some/model", 256)
+    text = "word " * 2000
+    pieces = emb.chunker().split(text)
+    assert len(pieces) > 1 and all(len(p) <= 2000 for p in pieces)
+    assert "".join(pieces) == text

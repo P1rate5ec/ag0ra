@@ -1,14 +1,19 @@
 /** Mock of the Home interaction routes (services/agora/modules/feed/router.py: likes, reposts, bookmarks, replies,
  * threads, photos). Works on the shared mock timeline so a like shows on Home and in the thread alike. */
-import type { FeedMedia, FeedStatus } from "../feed";
+import type { FeedMedia, FeedPrefs, FeedStatus } from "../feed";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, out: null, status, error });
 const miss: Res = { hit: false };
 
-interface St { bookmarks: string[]; media: Record<string, FeedMedia>; extra: FeedStatus[]; failNext: string | null }
-const fresh = (): St => ({ bookmarks: [], media: {}, extra: [], failNext: null });
+type Prefs = Pick<FeedPrefs, "home_default" | "personalize" | "learn_from_activity" | "recommendable">;
+interface St {
+  bookmarks: string[]; media: Record<string, FeedMedia>; extra: FeedStatus[]; failNext: string | null;
+  prefs: Prefs; signals: Record<string, "less" | "more">; ranker: "classic" | "personal";
+}
+const fresh = (): St => ({ bookmarks: [], media: {}, extra: [], failNext: null, signals: {}, ranker: "personal",
+  prefs: { home_default: "following", personalize: true, learn_from_activity: false, recommendable: true } });
 let st = fresh();
 export function resetFeedSocial(): void {
   st = fresh();
@@ -16,6 +21,10 @@ export function resetFeedSocial(): void {
 /** Tests: make the next interaction of this kind fail (like, repost, bookmark, reply, media, post). */
 export function failNextFeedAction(kind: string | null): void {
   st.failNext = kind;
+}
+/** Tests: which ranker the mock server runs ("classic" = no explanations, as on a server without the switch). */
+export function setMockRanker(ranker: "classic" | "personal"): void {
+  st.ranker = ranker;
 }
 function failing(kind: string): boolean {
   if (st.failNext !== kind) return false;
@@ -35,6 +44,54 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
     bookmarked: st.bookmarks.includes(s.id), favourites: s.favourites ?? 0, reblogs: s.reblogs ?? 0, replies: s.replies ?? 0 });
   const b = (body ?? {}) as Record<string, unknown>;
 
+  // ---- For you (services/agora/modules/feed/foryou/routes.py)
+  const prefsView = (): FeedPrefs => {
+    const kinds = Object.values(st.signals);
+    return { ...st.prefs, recommendable_locked: false, ranker: st.ranker,
+      signals: { less: kinds.filter((k) => k === "less").length, more: kinds.filter((k) => k === "more").length, liked: 0, saved: 0 } };
+  };
+  if (path === "/feed/for-you" && (method === "GET" || method === "POST")) {
+    const seen = new Set(((b.seen as string[]) ?? []));
+    let items = lists.forYou.filter((s) => st.signals[s.id] !== "less");
+    if (st.ranker === "classic") items = items.map((s) => ({ ...s, why: undefined }));
+    else if (!st.prefs.personalize) {
+      items = items.map((s) => (s.why ? { ...s, why: { ...s.why, lead: s.in_network ? "following" as const : "recent" as const,
+        reasons: s.why.reasons.filter((r) => !["answers", "asks", "match", "topic", "taste", "field"].includes(r.code)) } } : s));
+    }
+    items = [...items.filter((s) => !seen.has(s.id)), ...items.filter((s) => seen.has(s.id))];  // seen posts sink
+    return ok({ items: items.map(view), feed_linked: true, ranker: st.ranker,
+      ...(st.ranker === "personal" ? { personalized: st.prefs.personalize, cold_start: false } : {}) });
+  }
+  if (path === "/feed/for-you/about" && method === "GET") {
+    const w: [string, number][] = [["answers", 2], ["asks", 1], ["match", 1.2], ["topic", 3], ["taste", 2], ["follow", 1.2], ["tie", 1],
+      ["field", 0.6], ["fresh", 1.5], ["discussion", 0.8]];
+    return ok({ mode: st.ranker, signals: w.map(([code, weight]) => ({ code, name: code, description: "", weight })),
+      adjustments: ["out_of_network", "author_repeat", "redundancy", "seen", "less"].map((code) => ({ code, description: "" })),
+      never_used: ["what you look at or how long (no view, click or dwell tracking)"] });
+  }
+  if (path === "/feed/preferences" && method === "GET") return ok(prefsView());
+  if (path === "/feed/preferences" && method === "PUT") {
+    if (failing("preferences")) return err(500, "Agora had a problem on its side. Try again in a moment.");
+    for (const k of ["home_default", "personalize", "learn_from_activity", "recommendable"] as const) {
+      if (b[k] !== undefined && b[k] !== null) (st.prefs as Record<string, unknown>)[k] = b[k];
+    }
+    return ok(prefsView());
+  }
+  if (path === "/feed/signals" && method === "DELETE") {
+    const deleted = Object.keys(st.signals).length;
+    st.signals = {};
+    return ok({ deleted });
+  }
+  const fb = /^\/feed\/posts\/([^/]+)\/feedback$/.exec(path);
+  if (fb) {
+    const id = decodeURIComponent(fb[1]!);
+    if (failing("feedback")) return err(500, "Agora had a problem on its side. Try again in a moment.");
+    if (!find(id).length) return err(404, "post not found");
+    if (method === "DELETE") { delete st.signals[id]; return ok({ status_id: id, feedback: null }); }
+    if (b.kind !== "less" && b.kind !== "more") return err(422, "kind must be 'less' or 'more'");
+    st.signals[id] = b.kind;
+    return ok({ status_id: id, feedback: b.kind });
+  }
   if (path === "/feed/bookmarks" && method === "GET") {
     const items = st.bookmarks.map((id) => find(id)[0]).filter((s): s is FeedStatus => !!s).reverse().map(view);
     return ok({ items, feed_linked: true });

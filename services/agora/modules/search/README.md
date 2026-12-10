@@ -23,7 +23,7 @@ or the source's URL). Snippets are plain text; clients escape them. Extras: grou
   block with the viewer). Never a private group for a non-member. Each hit has `state` (the viewer's membership state); banned
   viewers get no hit; a non-member's `url` is `/join/{id}` (preview + ask to join), a member's `/chats/{id}`.
 - **Posts**: the social bridge's `search_statuses` (as the viewer when their feed token is known) merged with Agora's
-  own feed index (`feed_posts`), de-duplicated; only statuses with an explicit `public` visibility or the viewer's own (fail
+  own feed index (`feed_posts`, every word of the query in any order, at most 8 words), de-duplicated; only statuses with an explicit `public` visibility or the viewer's own (fail
   closed); blocked or inactive authors dropped; a 13 to 17 author's posts are dropped for viewers the teen rule
   (`moderation.api.teen_pair_allowed`) does not allow, so posts are not a side door to people search's teen protection.
 - Groups, posts, papers and messages read blocks strictly: if blocks cannot be read the type is listed in `unavailable`.

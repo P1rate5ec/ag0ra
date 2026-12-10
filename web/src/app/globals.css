@@ -299,12 +299,13 @@ details.nav-group .nav { border-top: 0; padding-left: var(--space-2); }
 .side-foot .en { margin-top: calc(var(--space-2) * -1); }
 .side-foot .btn { align-self: flex-start; }
 .main { min-width: 0; width: 100%; }
-/* Mobile-only shell parts (shown in the max-width: 860px block). */
-.mobile-bar, .bottom-nav, .drawer-close, .drawer-backdrop, .drawer-only { display: none; }
-.nav a { min-height: 44px; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0;
   border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--text); font: 500 22px/1 var(--font);
   text-decoration: none; cursor: pointer; }
+/* Mobile-only shell parts (shown in the max-width: 860px block). After .icon-btn, which would otherwise show the
+   drawer's close button on wide screens. */
+.mobile-bar, .bottom-nav, .drawer-close, .drawer-backdrop, .drawer-only { display: none; }
+.nav a { min-height: 44px; }
 .icon-btn:hover { border-color: var(--line-2); }
 .burger { display: inline-flex; flex-direction: column; gap: 4px; width: 18px; }
 .burger > span { display: block; height: 2px; background: currentColor; }
@@ -329,6 +330,17 @@ details.nav-group .nav { border-top: 0; padding-left: var(--space-2); }
 .centered { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
 .onboarding-page { flex-direction: column; gap: var(--space-5); }
 .onboarding-head { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; }
+/* Phones: onboarding starts at the top (not centred under a blank band) and the chapter row stays one line: the
+   other chapters show their number only (their names stay in the accessible name). */
+@media (max-width: 640px) {
+  .onboarding-page { justify-content: flex-start; }
+  .ob-chapters { flex-wrap: nowrap; }
+  .ob-chapters li:has([aria-current]) { flex: 1; min-width: 0; }
+  .ob-chapters [aria-current] { white-space: normal; text-align: left; width: 100%; }
+  .ob-chapters .btn:not([aria-current]) { min-width: 44px; justify-content: center; }
+  .ob-chapters .btn:not([aria-current]) .ob-ch-name { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
 .narrow { max-width: 560px; width: 100%; }
 .progress { height: 2px; background: var(--line-1); overflow: hidden; }
 .progress > div { height: 100%; background: var(--primary); }
@@ -367,6 +379,20 @@ details.nav-group .nav { border-top: 0; padding-left: var(--space-2); }
 .post-acts a:hover { color: var(--text); }
 .post-acts .btn { letter-spacing: 0.18em; padding: 0; min-height: 24px; border: 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
 .post-acts .btn:hover { color: var(--text); background: none; }
+/* "Why this post?" on For you cards, and "How For you works" in settings: a quiet disclosure. */
+.fy-why { margin-top: var(--space-2); border-top: 1px dotted var(--line-2); }
+.fy-why > summary { cursor: pointer; min-height: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr) 1em; align-items: center; gap: var(--space-3); color: var(--muted); list-style: none; }
+.fy-why > summary::-webkit-details-marker { display: none; }
+.fy-why > summary::after { content: "+"; justify-self: end; }
+.fy-why[open] > summary::after { content: "−"; }
+.fy-why > summary:hover, .fy-why[open] > summary { color: var(--text); }
+.fy-why > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fy-why-body { padding-bottom: var(--space-3); }
+.fy-why-body .btn, .fy-less .btn { min-height: 44px; }
+.fy-why-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fy-why-list li { display: flex; justify-content: space-between; gap: var(--space-3); align-items: baseline; }
+.fy-why-list li .lbl { flex: none; }
+@media (max-width: 480px) { .fy-why > summary { grid-template-columns: minmax(0, 1fr) 1em; } .fy-why > summary > .lbl { grid-column: 1 / -1; padding-top: var(--space-2); } }
 /* Post actions: text buttons, each at least 44x44 for touch (audit UI gate 3); state shown by colour AND words. */
 .post-acts { gap: 0 var(--space-2); }
 .post-acts .act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--space-2);

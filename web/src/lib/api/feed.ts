@@ -28,6 +28,8 @@ export interface FeedStatus {
   discuss_group_id?: string | null;
   score?: number;
   in_network?: boolean;
+  /** For you only (personal ranker): why this post was picked. */
+  why?: Why;
   visibility?: Audience;
   in_reply_to_id?: string | null;
   /** Content warning: when set, the body stays folded until the reader opens it. */
@@ -43,6 +45,40 @@ export interface FeedStatus {
   /** Set when the post reached the timeline as someone's repost. */
   boosted_by?: UserRef | null;
   timeline_id?: string;
+}
+
+export type WhyLead = "yours" | "following" | "repost" | "connection" | "group" | "answers" | "asks" | "match" | "topic" | "taste" | "recent";
+export type WhySignal = "answers" | "asks" | "match" | "topic" | "taste" | "follow" | "tie" | "field" | "fresh" | "discussion";
+export type WhyAdjustment = "out_of_network" | "seen" | "less" | "author_repeat" | "redundancy";
+
+/** "Why this post?": built only from your own data and things you can already see. */
+export interface Why {
+  lead: WhyLead;
+  source: "following" | "circle" | "similar" | "recent";
+  /** Strongest first; `share` is the part of the score this signal carried (0..1). */
+  reasons: { code: WhySignal; share: number; fields?: string[]; tie?: "connection" | "group" }[];
+  adjustments: { code: WhyAdjustment; factor: number }[];
+}
+
+export interface FeedPrefs {
+  home_default: "following" | "for_you";
+  /** Rank For you with your research profile. */
+  personalize: boolean;
+  /** Also learn from your likes and saves (off unless you switch it on). */
+  learn_from_activity: boolean;
+  /** Let For you suggest your public posts to people who don't follow you. */
+  recommendable: boolean;
+  recommendable_locked: boolean;
+  /** Which ranker the server runs: "personal" explains every post; "classic" is the launch ranker. */
+  ranker: "classic" | "personal";
+  signals: { less: number; more: number; liked: number; saved: number };
+}
+
+export interface ForYouAbout {
+  mode: "classic" | "personal";
+  signals: { code: WhySignal; name: string; description: string; weight: number }[];
+  adjustments: { code: WhyAdjustment; description: string }[];
+  never_used: string[];
 }
 
 /** The counters and own-state an interaction returns. */
@@ -89,6 +125,11 @@ export interface FeedSuggestions {
 export interface Timeline {
   items: FeedStatus[];
   feed_linked?: boolean;
+  /** For you only. */
+  ranker?: "classic" | "personal";
+  personalized?: boolean;
+  /** Personalisation is on but there is no research profile to rank with yet. */
+  cold_start?: boolean;
 }
 
 const sid = (id: string) => encodeURIComponent(id);
@@ -124,7 +165,19 @@ export const feed = {
   forYou: async (limit = 40) => (await http.get<Timeline>("/feed/for-you", { limit })).items,
   /** Same lists with `feed_linked` (false until the member connects their feed: show "Connect your feed"). */
   homeTimeline: (limit = 40) => http.get<Timeline>("/feed/home", { limit }),
-  forYouTimeline: (limit = 40) => http.get<Timeline>("/feed/for-you", { limit }),
+  /** `seen`: posts already shown in this tab (kept in the tab only). They go in the request body, never the URL. */
+  forYouTimeline: (limit = 40, seen: string[] = []) =>
+    seen.length ? http.post<Timeline>("/feed/for-you", { limit, seen }) : http.get<Timeline>("/feed/for-you", { limit }),
+  forYouAbout: () => http.get<ForYouAbout>("/feed/for-you/about"),
+  preferences: () => http.get<FeedPrefs>("/feed/preferences"),
+  setPreferences: (changes: Partial<Pick<FeedPrefs, "home_default" | "personalize" | "learn_from_activity" | "recommendable">>) =>
+    http.put<FeedPrefs>("/feed/preferences", changes),
+  /** "Show less / more like this" (null takes it back). Private: the author is never told. */
+  feedback: (statusId: string, kind: "less" | "more" | null) =>
+    kind ? http.post<{ status_id: string; feedback: "less" | "more" }>(`/feed/posts/${sid(statusId)}/feedback`, { kind })
+      : http.del<{ status_id: string; feedback: null }>(`/feed/posts/${sid(statusId)}/feedback`),
+  /** Forget everything For you learned from your feedback, likes and saves. */
+  resetSignals: () => http.del<{ deleted: number }>("/feed/signals"),
   suggestions: (limit = 5) => http.get<FeedSuggestions>("/feed/suggestions", { limit }),
   follow: (userId: string) => http.post<{ following: boolean }>(`/feed/follow/${encodeURIComponent(userId)}`),
   unfollow: (userId: string) => http.del<{ following: boolean }>(`/feed/follow/${encodeURIComponent(userId)}`),

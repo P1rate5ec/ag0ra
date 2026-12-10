@@ -14,8 +14,16 @@ export default function RequestsPage() {
   // Accepted requests leave the pending lists, so both sides find their intro call (and its link) here.
   const calls = useQuery(["requests", "interviews"], () => requests.interviews());
 
+  const [err, setErr] = useState<string | null>(null);
   async function act(r: ConnectRequest, action: "accept" | "decline" | "withdraw") {
-    const updated = await requests[action](r.id);
+    setErr(null);
+    let updated: ConnectRequest;
+    try {
+      updated = await requests[action](r.id);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not update the request. Try again.");
+      return;
+    }
     list.setData((list.data ?? []).map((x) => (x.id === r.id ? updated : x)));
     // An accepted request is a new connection (Chats, group invites) and an intro call.
     if (action === "accept") invalidate(["connections"], ["requests", "interviews"], ["groups"]);
@@ -43,6 +51,7 @@ export default function RequestsPage() {
           <button key={b} role="tab" aria-selected={box === b} onClick={() => setBox(b)}>{b === "incoming" ? "Incoming" : "Outgoing"}</button>
         ))}
       </div>
+      {err && <p role="alert" className="alert alert-error">{err}</p>}
       <Async state={list} empty={(d) => d.length === 0}>
         {(items) => items.map((r) => {
           const other = box === "incoming" ? r.from_user : r.to_user;
